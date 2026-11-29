@@ -54,7 +54,8 @@ jobs:
         env:
           PLUGGY_CLIENT_ID: ${{ secrets.PLUGGY_CLIENT_ID }}
           PLUGGY_CLIENT_SECRET: ${{ secrets.PLUGGY_CLIENT_SECRET }}
-          PLUGGY_ITEM_IDS: ${{ secrets.PLUGGY_ITEM_IDS }}
+          # Os ids das conexões não são senhas: podem ficar em Variables ou em Secrets.
+          PLUGGY_ITEM_IDS: ${{ vars.PLUGGY_ITEM_IDS || secrets.PLUGGY_ITEM_IDS }}
           PRUMO_SEGREDO: ${{ secrets.PRUMO_SEGREDO }}
           PRUMO_CHAVE_APP: ${{ secrets.PRUMO_CHAVE_APP }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
