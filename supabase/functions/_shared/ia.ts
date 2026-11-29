@@ -28,8 +28,10 @@ export async function categorizarComIA(itens: ItemParaIA[]): Promise<Map<string,
   const client = new Anthropic({ apiKey: chave });
   const modelo = Deno.env.get("PRUMO_MODELO_IA") || "claude-opus-5-5";
 
-  for (let i = 0; i < itens.length; i += 50) {
-    const lote = itens.slice(i, i + 50);
+  // Lotes de 50, até 5 ao mesmo tempo: em sequência, mil transações passavam do tempo da função.
+  let parar = false;
+  const umLote = async (lote: ItemParaIA[]) => {
+    if (parar) return;
     const entrada = lote
       .map((t, n) => `${n}. [${t.direcao}] ${t.conta} | ${t.descricao} | R$ ${t.valor.toFixed(2)}`)
       .join("\n");
@@ -71,7 +73,7 @@ export async function categorizarComIA(itens: ItemParaIA[]): Promise<Map<string,
 
       if (resp.stop_reason === "refusal" || resp.stop_reason === "max_tokens") {
         console.warn("IA não classificou o lote:", resp.stop_reason);
-        continue;
+        return;
       }
       const texto = resp.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
       const dados = JSON.parse(texto) as { itens: Array<{ indice: number; categoria: string }> };
@@ -82,14 +84,17 @@ export async function categorizarComIA(itens: ItemParaIA[]): Promise<Map<string,
     } catch (e) {
       if (e instanceof Anthropic.RateLimitError) {
         console.warn("IA com limite de uso; tenta de novo na próxima sincronização.");
-        break;
+        parar = true; return;
       }
       if (e instanceof Anthropic.APIError) {
         console.error("Erro da API do Claude:", e.status, e.message);
-        break;
+        parar = true; return;
       }
       console.error("Falha ao interpretar a resposta da IA:", String(e));
     }
-  }
+  };
+  const lotes: ItemParaIA[][] = [];
+  for (let i = 0; i < itens.length; i += 50) lotes.push(itens.slice(i, i + 50));
+  for (let i = 0; i < lotes.length && !parar; i += 5) await Promise.all(lotes.slice(i, i + 5).map(umLote));
   return resultado;
 }

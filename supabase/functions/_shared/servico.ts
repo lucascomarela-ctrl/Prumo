@@ -189,6 +189,9 @@ export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras
   const docsProprios = new Set(docs.map((d) => d.documento_titular ?? "").filter(Boolean));
 
   const paraIA: any[] = [];
+  // Agrupa as que recebem a mesma categoria e grava em lotes: uma chamada por transação estourava
+  // o tempo da função quando chegavam centenas de compras de uma vez.
+  const lotes = new Map<string, { campos: Record<string, unknown>; ids: string[] }>();
   let porRegra = 0;
   for (const t of pendentes) {
     const conta = t.contas ?? {};
@@ -207,22 +210,24 @@ export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras
       docsProprios,
     );
     if (r) {
-      verificar(
-        await sb
-          .from("transacoes")
-          .update({
-            categoria: r.categoria,
-            origem_categoria: r.origem,
-            subcategoria: r.subcategoria ?? null,
-            essencial: r.essencial ?? null,
-            grupo: r.grupo ?? null,
-          })
-          .eq("id", t.id),
-        "categorizar",
-      );
+      const campos = {
+        categoria: r.categoria,
+        origem_categoria: r.origem,
+        subcategoria: r.subcategoria ?? null,
+        essencial: r.essencial ?? null,
+        grupo: r.grupo ?? null,
+      };
+      const k = JSON.stringify(campos);
+      if (!lotes.has(k)) lotes.set(k, { campos, ids: [] });
+      lotes.get(k)!.ids.push(t.id);
       porRegra++;
     } else {
       paraIA.push(t);
+    }
+  }
+  for (const l of lotes.values()) {
+    for (let i = 0; i < l.ids.length; i += 200) {
+      verificar(await sb.from("transacoes").update(l.campos).in("id", l.ids.slice(i, i + 200)), "categorizar");
     }
   }
 
@@ -235,8 +240,12 @@ export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras
       conta: `${t.contas?.instituicao ?? ""} ${t.contas?.tipo === "CREDIT" ? "cartão" : "conta"}`.trim(),
     })),
   );
-  for (const [id, categoria] of sugestoes) {
-    verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "ia" }).eq("id", id), "categorizar (IA)");
+  const porCat = new Map<string, string[]>();
+  for (const [id, categoria] of sugestoes) { if (!porCat.has(categoria)) porCat.set(categoria, []); porCat.get(categoria)!.push(id); }
+  for (const [categoria, ids] of porCat) {
+    for (let i = 0; i < ids.length; i += 200) {
+      verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "ia" }).in("id", ids.slice(i, i + 200)), "categorizar (IA)");
+    }
   }
   return { regras: porRegra, ia: sugestoes.size, restantes: paraIA.length - sugestoes.size };
 }
@@ -356,8 +365,9 @@ export async function sincronizarTudo(sb: SupabaseClient) {
       }
     }
   }
-  const categorizacao = await categorizarPendentes(sb);
+  // O dono vem antes da categorização, que pode demorar (IA) e não deve impedir esta etapa.
   const titulares = await atribuirTitulares(sb);
+  const categorizacao = await categorizarPendentes(sb);
   return { itens: resultados, categorizacao, titulares };
 }
 
@@ -381,15 +391,25 @@ export async function atribuirTitulares(sb: SupabaseClient): Promise<number> {
     await sb.from("transacoes").select("id, descricao, final_cartao").in("conta_id", contas).is("titular", null).limit(5000),
     "listar sem titular",
   ) as Array<{ id: string; descricao: string; final_cartao: string | null }>;
-  let n = 0;
+  // Junta por dono e origem e grava em lotes de 200: uma chamada por transação estourava o tempo
+  // da função quando chegavam muitas compras de uma vez.
+  const lotes = new Map<string, { titular: string; origem: string; ids: string[] }>();
   for (const t of pendentes) {
     const s = sugerirTitular({ descricao: t.descricao, finalCartao: t.final_cartao }, regras);
     if (!s) continue;
-    verificar(
-      await sb.from("transacoes").update({ titular: s.titular, origem_titular: s.origem }).eq("id", t.id).is("titular", null),
-      "aplicar titular",
-    );
-    n++;
+    const k = `${s.titular}|${s.origem}`;
+    if (!lotes.has(k)) lotes.set(k, { titular: s.titular, origem: s.origem, ids: [] });
+    lotes.get(k)!.ids.push(t.id);
+  }
+  let n = 0;
+  for (const l of lotes.values()) {
+    for (let i = 0; i < l.ids.length; i += 200) {
+      verificar(
+        await sb.from("transacoes").update({ titular: l.titular, origem_titular: l.origem }).in("id", l.ids.slice(i, i + 200)).is("titular", null),
+        "aplicar titular",
+      );
+    }
+    n += l.ids.length;
   }
   return n;
 }
