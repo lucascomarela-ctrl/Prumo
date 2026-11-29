@@ -164,6 +164,26 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 .acoes .btn.curto{flex:0 0 auto;width:auto;padding:0 20px}
 .mais{display:block;width:100%;background:none;border:0;color:var(--acc-tx);font:600 14px var(--fd);padding:10px 0 2px}
 .seg-rev button{font-size:14px;padding:0 4px}
+/* Detalhamento: filtros compactos, caixinhas de seleção e barra do pacote */
+.filtros{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+.filtros.um{grid-template-columns:1fr}
+.filtro span{display:block;font:600 11.5px/1 var(--fd);letter-spacing:.5px;text-transform:uppercase;color:var(--faint);margin:0 2px}
+.filtro select{min-height:42px;padding:8px 11px;font-size:15px;margin-top:4px}
+.resumo-det{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:12px 2px 0;font-size:13.5px;color:var(--dim)}
+.resumo-det b{color:var(--tx);font-family:var(--fd)}
+.link{background:none;border:0;color:var(--acc-tx);font:600 14px var(--fd);padding:6px 0 6px 12px}
+.txs{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.txs:last-child{border-bottom:none}
+.txs .tx{border-bottom:0;flex:1;min-width:0}
+.txs.on .tx .d div{color:var(--acc-tx)}
+.caixa{flex:0 0 auto;width:26px;height:26px;border-radius:8px;border:1.5px solid var(--line2);background:var(--card2);color:var(--on-acc);font:700 15px/1 var(--fd);display:grid;place-items:center;padding:0}
+.txs.on .caixa{background:var(--acc);border-color:var(--acc)}
+.barra-sel{position:sticky;bottom:0;margin:12px -4px 0;display:flex;align-items:center;gap:8px;background:var(--card3);border:1px solid var(--line2);border-radius:18px;padding:8px 8px 8px 14px;box-shadow:0 -6px 20px rgba(0,0,0,.25);z-index:5}
+.barra-sel span{font-size:13.5px;color:var(--dim);white-space:nowrap}
+.barra-sel b{color:var(--tx);font-family:var(--fd);font-size:17px}
+.barra-sel .btn{margin-top:0;min-height:44px;font-size:15.5px;flex:1;padding:0 8px}
+.barra-sel .x{background:none;border:0;color:var(--faint);font-size:18px;width:32px;height:44px}
+.voltar{display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:var(--acc-tx);font:600 15px var(--fd);padding:8px 2px 0}
 .prog{height:5px;border-radius:3px;background:var(--card2);margin-top:10px;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--green)}
 .orig{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line2);color:var(--faint);margin-left:4px;vertical-align:1px}
@@ -326,7 +346,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-29-9";
+const VERSAO = "2026-11-29-10";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -504,8 +524,10 @@ function totais(txs) {
   }
   return { ent, desp, cat, sem };
 }
-const entre = (de, ate) => D.transacoes.filter((t) => t.data >= de && t.data <= ate);
-const doMes = (ym) => D.transacoes.filter((t) => mesDe(t.data) === ym);
+// Filtro de origem do Painel (todas as contas ou uma só).
+const noPainel = (t) => !UI.pConta || t.conta_id === UI.pConta;
+const entre = (de, ate) => D.transacoes.filter((t) => t.data >= de && t.data <= ate && noPainel(t));
+const doMes = (ym) => D.transacoes.filter((t) => mesDe(t.data) === ym && noPainel(t));
 
 // Quanto cada pessoa ou a empresa deve: compras dela no cartão, menos estornos, ainda não acertadas.
 function valorDevido(t) { return t.direcao === "DEBIT" ? t.valor : -t.valor; }
@@ -647,16 +669,22 @@ function prontoSplash() { SPLASH.pronto = true; montarSplash(); const falta = 16
 function fecharSplash() { if (SPLASH.fechado) return; SPLASH.fechado = true; $("splash").classList.add("sai"); setTimeout(() => $("splash").remove(), 400); }
 
 /* ============================ estado de tela ============================ */
-let UI = { aba: "inicio", visao: "mes", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), filtro: "todas", conta: "", dono: "", busca: "", diaSel: null, acerto: "", histCat: "", histMes: null, revModo: "cat" };
+let UI = { aba: "inicio", visao: "mes", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), conta: "", dono: "", busca: "", diaSel: null, acerto: "", histCat: "", histMes: null, dPer: "3m", dTipo: "", dCat: "", dSub: "", dSit: "", pConta: "" };
 try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), diaSel: null }); } catch (e) {}
-const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ aba: UI.aba === "revisar" ? "inicio" : UI.aba, filtro: UI.filtro, conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, revModo: UI.revModo })); } catch (e) {} };
+const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ aba: ["inicio", "extrato", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dSit: UI.dSit, pConta: UI.pConta })); } catch (e) {} };
 
-const ABAS = [["inicio", "Início"], ["revisar", "Revisar"], ["extrato", "Extrato"], ["relatorio", "Relatório"], ["acertos", "Acertos"], ["perfil", "Perfil"]];
+// Três abas (29/11/2026): Painel gerencial, Detalhamento (com a revisão) e Perfil.
+const ABAS = [["inicio", "Painel"], ["extrato", "Detalhamento"], ["perfil", "Perfil"]];
 function renderAbas() {
   const n = D ? fila().length : 0;
-  $("abas").innerHTML = ABAS.map(([id, nome]) => `<button class="${UI.aba === id ? "on" : ""}" onclick="irPara('${id}')">${ic(id, 23)}${nome}${id === "revisar" && n ? ` <span class="dot" style="background:var(--gold);width:8px;height:8px;margin:0"></span>` : ""}</button>`).join("");
+  $("abas").innerHTML = ABAS.map(([id, nome]) => `<button class="${UI.aba === id ? "on" : ""}" onclick="irPara('${id}')">${ic(id, 23)}${nome}${id === "extrato" && n ? ` <span class="dot" style="background:var(--gold);width:8px;height:8px;margin:0"></span>` : ""}</button>`).join("");
 }
-function irPara(aba) { UI.aba = aba; guardarUI(); render(); $("app").scrollTop = 0; }
+function irPara(aba) {
+  // Atalhos antigos: Revisar vira o filtro "A revisar" do Detalhamento; Relatório, a visão Análise do Painel.
+  if (aba === "revisar") { aba = "extrato"; UI.dSit = "revisar"; UI.dPer = "tudo"; SELECAO.clear(); }
+  if (aba === "relatorio") { aba = "inicio"; UI.visao = "analise"; }
+  UI.aba = aba; guardarUI(); render(); $("app").scrollTop = 0;
+}
 
 function render() {
   renderAbas();
@@ -664,7 +692,7 @@ function render() {
   $("topoJogo").innerHTML = D && configurado() ? pillsJogo(jogo()) : "";
   if (!configurado()) { el.innerHTML = telaConexao(); return; }
   if (!D) { el.innerHTML = `<div class="vazio">${prumi("dorme", 60)}<div style="margin-top:8px">Carregando…</div></div>`; return; }
-  el.innerHTML = ({ inicio: telaInicio, revisar: telaRevisar, extrato: telaExtrato, relatorio: telaRelatorio, acertos: telaAcertos, perfil: telaPerfil }[UI.aba] || telaInicio)();
+  el.innerHTML = ({ inicio: telaInicio, extrato: telaExtrato, acertos: () => `<button class="voltar" onclick="irPara('inicio')">${ic("esq", 18)} Painel</button>` + telaAcertos(), perfil: telaPerfil }[UI.aba] || telaInicio)();
 }
 
 /* ============================ componentes ============================ */
@@ -690,7 +718,7 @@ function barrasCategorias(cat, media, rotuloMedia) {
   const tabela = `<details><summary>Ver como tabela</summary><table class="tab"><tr><th>Categoria</th><th>Período</th><th>${rotuloMedia}</th></tr>${linhas.map(([c, v]) => `<tr><td>${esc(c)}</td><td class="num">${brl(v)}</td><td class="num">${brl(media.get(c) || 0)}</td></tr>`).join("")}</table></details>`;
   return `<div class="barras">${html}</div><div class="legenda"><span><i class="q"></i>gasto</span><span><i class="t"></i>${rotuloMedia}</span></div>${tabela}`;
 }
-function verCategoria(c) { UI.filtro = "cat:" + c; UI.busca = ""; irPara("extrato"); }
+function verCategoria(c) { Object.assign(UI, { dCat: c, dSub: "", dTipo: "", dSit: "", busca: "", dPer: UI.visao === "mes" && UI.mes === mesDe(hojeISO()) ? "mes" : "12m" }); SELECAO.clear(); irPara("extrato"); }
 function variacao(atual, ref, maiorEhBom) {
   if (!ref) return "";
   const p = Math.round(((atual - ref) / ref) * 100);
@@ -706,7 +734,10 @@ function marcaDono(t) {
 
 /* ============================ Início ============================ */
 function alternar() {
-  return `<div class="seg topo"><button class="${UI.visao === "mes" ? "on" : ""}" onclick="UI.visao='mes';guardarUI();render()">Mês</button><button class="${UI.visao === "semana" ? "on" : ""}" onclick="UI.visao='semana';guardarUI();render()">Semana</button><button class="${UI.visao === "hist" ? "on" : ""}" onclick="UI.visao='hist';guardarUI();render()">Histórico</button></div>`;
+  const vis = [["mes", "Mês"], ["semana", "Semana"], ["hist", "Histórico"], ["analise", "Análise"]];
+  const contas = [...new Set(D.transacoes.map((t) => t.conta_id))].sort((a, b) => nomeConta(a).localeCompare(nomeConta(b), "pt-BR"));
+  return `<div class="seg topo">${vis.map(([v, n]) => `<button class="${UI.visao === v ? "on" : ""}" onclick="UI.visao='${v}';guardarUI();render()">${n}</button>`).join("")}</div>
+  <div class="filtros um">${filtroSel("Origem", "pConta", [["", "Todas as contas"], ...contas.map((c) => [c, nomeConta(c)])])}</div>`;
 }
 function falaPrumi(humor, texto) { return `<div class="fala">${prumi(humor, 36)}<p>${texto}</p></div>`; }
 function cartaoEssencial(txs) {
@@ -741,7 +772,7 @@ function cartaoMetas(t, ym) {
     return `<div style="margin-top:10px"><div class="lin" style="display:flex;justify-content:space-between;font-size:14px"><span style="color:var(--tx2)">${esc(x.c)}</span><b class="num fd" style="font-size:15.5px">${brl(x.v)} <span class="faint" style="font-weight:500">de ${brl(x.teto)}</span></b></div><div class="xp ${cls}"><i style="width:${Math.min(100, p * 100)}%"></i></div></div>`;
   }).join("")}</div>`;
 }
-function telaInicio() { return alternar() + (UI.visao === "semana" ? telaSemana() : UI.visao === "hist" ? telaHistorico() : telaMes()); }
+function telaInicio() { return alternar() + (UI.visao === "semana" ? telaSemana() : UI.visao === "hist" ? telaHistorico() : UI.visao === "analise" ? telaRelatorio() : telaMes()); }
 function telaMes() {
   const ym = UI.mes, atual = mesDe(hojeISO());
   const t = totais(doMes(ym));
@@ -827,35 +858,94 @@ function linhaTx(t) {
   const cat = t.categoria ? esc(t.categoria) + (t.subcategoria ? " › " + esc(t.subcategoria) : "") + (t.origem_categoria === "ia" ? `<span class="orig ia">IA</span>` : "") : `<span>a revisar</span>`;
   return `<button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(t.descricao)}</div><small class="${t.categoria ? "" : "sem"}">${marcaDono(t)}${esc(nomeConta(t.conta_id))} · ${cat}${t.parcela ? " · " + esc(t.parcela) : ""}${t.status === "PENDING" ? " · pendente" : ""}</small></div><b class="num ${cls}">${sinal} ${brl(t.valor)}</b></button>`;
 }
+/* ============================ Detalhamento ============================ */
+// Lista com filtros por situação, período, origem, dono, tipo, categoria e subcategoria.
+// Cada linha tem uma caixinha: marcadas, viram um pacote para confirmar ou reclassificar de uma vez.
+const SELECAO = new Set();
+const tipoCod = (t) => (t.categoria && TIPO[t.categoria]) || (t.direcao === "CREDIT" ? "receita" : "despesa");
+const PERIODOS = [["mes", "Este mês"], ["mesant", "Mês passado"], ["3m", "Últimos 3 meses"], ["12m", "Últimos 12 meses"], ["tudo", "Tudo"]];
+function filtrarDetalhe() {
+  const hoje = hojeISO(), ym = mesDe(hoje), ant = somarMeses(ym, -1);
+  const per = UI.dPer || "3m", q = (UI.busca || "").trim().toLowerCase();
+  return D.transacoes.filter((t) => {
+    if (UI.dSit === "revisar" && !(precisaCategoria(t) || precisaDono(t))) return false;
+    if (per === "mes" && mesDe(t.data) !== ym) return false;
+    if (per === "mesant" && mesDe(t.data) !== ant) return false;
+    if (per === "3m" && t.data < somarDias(hoje, -92)) return false;
+    if (per === "12m" && t.data < somarDias(hoje, -365)) return false;
+    if (UI.conta && t.conta_id !== UI.conta) return false;
+    if (UI.dono && !(temDono(t) && donoDe(t) === UI.dono)) return false;
+    if (UI.dTipo && tipoCod(t) !== UI.dTipo) return false;
+    if (UI.dCat === "_sem" ? t.categoria : UI.dCat && t.categoria !== UI.dCat) return false;
+    if (UI.dSub && t.subcategoria !== UI.dSub) return false;
+    if (q && !(t.descricao.toLowerCase().includes(q) || String(t.valor).includes(q.replace(",", ".")))) return false;
+    return true;
+  });
+}
+function filtroSel(rotulo, campo, opcoes) {
+  return `<label class="filtro"><span>${rotulo}</span><select data-campo="${campo}" onchange="mudarFiltro(this)">${opcoes.map(([v, n]) => `<option value="${esc(v)}" ${String(UI[campo] || "") === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
+}
+function mudarFiltro(el) {
+  UI[el.dataset.campo] = el.value;
+  if (el.dataset.campo === "dCat") UI.dSub = "";
+  SELECAO.clear(); guardarUI(); render();
+}
+function limparFiltros() { Object.assign(UI, { dSit: "", dPer: "3m", conta: "", dono: "", dTipo: "", dCat: "", dSub: "", busca: "" }); SELECAO.clear(); guardarUI(); render(); }
 function telaExtrato() {
   const contas = [...new Set(D.transacoes.map((t) => t.conta_id))].sort((a, b) => nomeConta(a).localeCompare(nomeConta(b), "pt-BR"));
   const comDono = D.transacoes.some(temDono);
-  let txs = D.transacoes;
-  if (UI.filtro === "sem") txs = txs.filter((t) => precisaCategoria(t) || precisaDono(t));
-  else if (UI.filtro.startsWith("cat:")) txs = txs.filter((t) => t.categoria === UI.filtro.slice(4));
-  if (UI.conta) txs = txs.filter((t) => t.conta_id === UI.conta);
-  if (UI.dono && comDono) txs = txs.filter((t) => temDono(t) && donoDe(t) === UI.dono);
-  const q = UI.busca.trim().toLowerCase();
-  if (q) txs = txs.filter((t) => t.descricao.toLowerCase().includes(q) || String(t.valor).includes(q.replace(",", ".")));
-  const mostrar = txs.slice(0, 300);
+  const cats = (D.categorias || []).filter((c) => !UI.dTipo || c.tipo === UI.dTipo).map((c) => c.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const subs = UI.dCat && UI.dCat !== "_sem" ? SUBS[UI.dCat] || [] : [];
+  const txs = filtrarDetalhe(), mostrar = txs.slice(0, 300), nRev = fila().length;
+  const soma = txs.reduce((s, t) => s + (t.direcao === "CREDIT" ? t.valor : -t.valor), 0);
+  const ativos = ["dSit", "conta", "dono", "dTipo", "dCat", "dSub", "busca"].some((k) => UI[k]) || (UI.dPer || "3m") !== "3m";
   let html = "", dia = "";
   for (const t of mostrar) {
     if (t.data !== dia) { dia = t.data; html += `<div class="grupo"><span>${diaLongo(dia)}</span></div>`; }
-    html += linhaTx(t);
+    html += linhaDet(t);
   }
-  const chipCat = UI.filtro.startsWith("cat:") ? `<button class="chip on" onclick="UI.filtro='todas';render()">${esc(UI.filtro.slice(4))} ✕</button>` : "";
+  const todasMarcadas = mostrar.length && mostrar.every((t) => SELECAO.has(t.id));
   return `
-  <input class="busca" type="search" placeholder="Buscar descrição ou valor" value="${esc(UI.busca)}" oninput="UI.busca=this.value;clearTimeout(window._tb);window._tb=setTimeout(()=>{const p=this.selectionStart;render();const i=document.querySelector('.busca');i.focus();i.setSelectionRange(p,p)},250)">
+  <input class="busca" type="search" placeholder="Buscar descrição ou valor" value="${esc(UI.busca || "")}" oninput="UI.busca=this.value;clearTimeout(window._tb);window._tb=setTimeout(()=>{const p=this.selectionStart;SELECAO.clear();render();const i=document.querySelector('.busca');i.focus();i.setSelectionRange(p,p)},250)">
   <div class="chips">
-    <button class="chip ${UI.filtro === "todas" ? "on" : ""}" onclick="UI.filtro='todas';guardarUI();render()">Todas</button>
-    <button class="chip ${UI.filtro === "sem" ? "on" : ""}" onclick="UI.filtro='sem';guardarUI();render()">A revisar</button>
-    ${chipCat}
-    <button class="chip ${!UI.conta ? "on" : ""}" onclick="UI.conta='';guardarUI();render()">Todas as contas</button>
-    ${contas.map((c) => `<button class="chip ${UI.conta === c ? "on" : ""}" data-c="${esc(c)}" onclick="UI.conta=this.dataset.c;guardarUI();render()">${esc(nomeConta(c))}</button>`).join("")}
+    <button class="chip ${UI.dSit !== "revisar" ? "on" : ""}" onclick="UI.dSit='';SELECAO.clear();guardarUI();render()">Todas</button>
+    <button class="chip ${UI.dSit === "revisar" ? "on" : ""}" onclick="UI.dSit='revisar';UI.dPer='tudo';SELECAO.clear();guardarUI();render()">A revisar${nRev ? ` · ${nRev}` : ""}</button>
   </div>
-  ${comDono ? `<div class="chips" style="margin-top:2px"><button class="chip ${!UI.dono ? "on" : ""}" onclick="UI.dono='';guardarUI();render()">Todos os donos</button>${TITS.map((x) => `<button class="chip ${UI.dono === x.nome ? "on" : ""}" data-n="${esc(x.nome)}" onclick="UI.dono=this.dataset.n;guardarUI();render()"><i class="dot" style="background:${corDono(x.nome)}"></i>${esc(x.nome)}</button>`).join("")}</div>` : ""}
-  <div class="card" style="padding-top:4px">${html || `<div class="vazio">Nada por aqui.</div>`}</div>
-  ${txs.length > 300 ? `<div class="sub" style="text-align:center;margin-top:10px">Mostrando 300 de ${txs.length}. Use a busca para achar o resto.</div>` : ""}`;
+  <div class="filtros">
+    ${filtroSel("Período", "dPer", PERIODOS)}
+    ${filtroSel("Origem", "conta", [["", "Todas as contas"], ...contas.map((c) => [c, nomeConta(c)])])}
+    ${comDono ? filtroSel("Dono", "dono", [["", "Todos"], ...TITS.map((x) => [x.nome, x.nome])]) : ""}
+    ${filtroSel("Tipo", "dTipo", [["", "Todos"], ["despesa", "Custos"], ["receita", "Receitas"], ["neutro", "Não entram"]])}
+    ${filtroSel("Categoria", "dCat", [["", "Todas"], ["_sem", "Sem categoria"], ...cats.map((c) => [c, c])])}
+    ${subs.length ? filtroSel("Subcategoria", "dSub", [["", "Todas"], ...subs.map((s) => [s, s])]) : ""}
+  </div>
+  <div class="resumo-det"><span>${plural(txs.length, "transação", "transações")} · <b class="num">${soma < 0 ? "−" : "+"} ${brl(Math.abs(soma))}</b></span>
+    <span>${ativos ? `<button class="link" onclick="limparFiltros()">Limpar filtros</button>` : ""}${mostrar.length ? `<button class="link" onclick="marcarTodas(${todasMarcadas ? 0 : 1})">${todasMarcadas ? "Desmarcar" : "Marcar todas"}</button>` : ""}</span></div>
+  <div class="card" style="padding-top:4px">${html || `<div class="vazio">${UI.dSit === "revisar" ? `${prumi("festa", 60)}<div>Nada para revisar. Tá no prumo.</div>` : "Nada com esses filtros."}</div>`}</div>
+  ${txs.length > 300 ? `<div class="sub" style="text-align:center;margin-top:10px">Mostrando 300 de ${txs.length}. Use os filtros para achar o resto.</div>` : ""}
+  ${SELECAO.size ? `<div class="barra-sel"><span><b>${SELECAO.size}</b> ${SELECAO.size === 1 ? "marcada" : "marcadas"}</span><button class="btn" onclick="confirmarSelecao(this)">Confirmar</button><button class="btn sec" onclick="reclassificarSelecao()">Reclassificar</button><button class="x" aria-label="Desmarcar" onclick="SELECAO.clear();render()">✕</button></div>` : ""}`;
+}
+function linhaDet(t) {
+  const { tp } = assinado(t);
+  const cls = !t.categoria ? "" : tp === "neutro" ? "neu" : t.direcao === "CREDIT" ? "ent" : "";
+  const sinal = t.direcao === "CREDIT" ? "+" : "−";
+  const cat = t.categoria ? esc(t.categoria) + (t.subcategoria ? " › " + esc(t.subcategoria) : "") + (t.origem_categoria === "ia" ? `<span class="orig ia">IA</span>` : "") : `<span>a revisar</span>`;
+  const on = SELECAO.has(t.id);
+  return `<div class="txs ${on ? "on" : ""}"><button class="caixa" data-id="${esc(t.id)}" onclick="alternarSel(this.dataset.id)" aria-label="Marcar" aria-pressed="${on}">${on ? "✓" : ""}</button><button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(t.descricao)}</div><small class="${t.categoria ? "" : "sem"}">${marcaDono(t)}${esc(nomeConta(t.conta_id))} · ${cat}${t.parcela ? " · " + esc(t.parcela) : ""}</small></div><b class="num ${cls}">${sinal} ${brl(t.valor)}</b></button></div>`;
+}
+function alternarSel(id) { SELECAO.has(id) ? SELECAO.delete(id) : SELECAO.add(id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
+function marcarTodas(on) { const ts = filtrarDetalhe().slice(0, 300); for (const t of ts) on ? SELECAO.add(t.id) : SELECAO.delete(t.id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
+const selecionadas = () => D.transacoes.filter((t) => SELECAO.has(t.id));
+function confirmarSelecao(b) {
+  const ts = selecionadas().filter((t) => t.categoria);
+  if (!ts.length) { avisar("As marcadas não têm categoria. Use Reclassificar."); return; }
+  if (ts.length > 1 && !doisToques(b, `Toque de novo: ${ts.length}`)) return;
+  confirmarLista(ts); SELECAO.clear(); render();
+}
+function reclassificarSelecao() {
+  const ts = selecionadas(); if (!ts.length) return;
+  GRUPOS_REV = [{ nome: plural(ts.length, "transação marcada", "transações marcadas"), ts }];
+  abrirGrupo(0);
 }
 
 /* ============================ painel da transação ============================ */
@@ -1090,6 +1180,10 @@ function confirmarGrupo(b) {
   const g = GRUPOS_REV[b.dataset.i]; if (!g) return;
   const ts = g.ts.filter((t) => t.categoria); if (!ts.length) return;
   if (ts.length > 1 && !doisToques(b, `Toque de novo: confirma ${ts.length}`)) return;
+  confirmarLista(ts);
+}
+// Confirma a categoria (e o dono sugerido nas compras do C6) de uma lista de transações.
+function confirmarLista(ts) {
   const agora = new Date().toISOString(); let xp = 0;
   const ia = ts.filter((t) => t.origem_categoria === "ia");
   if (ia.length) enviar("confirmar", { ids: ia.map((t) => t.id) });
@@ -1131,7 +1225,7 @@ function aplicarGrupo() {
     Object.assign(t, { titular: SELG.dono, origem_titular: "manual", revisado_em: agora });
   }
   fecharPainel(); ganhou(Math.min(300, 10 * ts.length)); avisar(`${plural(ts.length, "transação atualizada", "transações atualizadas")}`);
-  GRP = null; if (!fila().length) registrarDia(); render(); conferirConquistas();
+  GRP = null; SELECAO.clear(); if (!fila().length) registrarDia(); render(); conferirConquistas();
 }
 function confirmarRev() {
   const t = fila()[0]; if (!t || !REV || REV.id !== t.id || !REV.cat) return;
@@ -1232,7 +1326,7 @@ function telaHistorico() {
   // anos completos ou até o mês atual, com comparação do mesmo período
   const hoje = hojeISO(), anoAtual = hoje.slice(0, 4), mesAtual = hoje.slice(5, 7);
   const anos = [...new Set(D.transacoes.map((t) => t.data.slice(0, 4)))].sort().reverse();
-  const doAno = (a, ateMes) => totais(D.transacoes.filter((t) => t.data.slice(0, 4) === a && (!ateMes || t.data.slice(5, 7) <= ateMes)));
+  const doAno = (a, ateMes) => totais(D.transacoes.filter((t) => noPainel(t) && t.data.slice(0, 4) === a && (!ateMes || t.data.slice(5, 7) <= ateMes)));
   const linhasAno = anos.map((a) => { const t = doAno(a); return { a, ...t, parcial: a === anoAtual }; });
   const ytd = doAno(anoAtual, mesAtual), ytdAnt = doAno(String(+anoAtual - 1), mesAtual);
   const temAnt = ytdAnt.ent > 0 || ytdAnt.desp > 0;
@@ -1577,7 +1671,7 @@ function cartaoContas() {
   const totalInv = inv.reduce((s, i) => s + Number(i.saldo || 0), 0);
   const atualizado = D.geradoEm ? new Date(D.geradoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
   return `<div class="card"><h2>Contas <small>${atualizado ? "atualizado " + atualizado : ""}</small></h2>
-    ${Object.entries(porBanco).sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).map(([banco, cs]) => cs.map((c) => `<button class="tx" data-c="${esc(c.id)}" onclick="UI.conta=this.dataset.c;UI.filtro='todas';UI.dono='';irPara('extrato')"><div class="d"><div>${esc(banco)} ${esc(tipoDe(c))}</div><small>${esc(c.nome)}${c.tipo === "CREDIT" ? " · fatura atual" : ""}</small></div><b class="num">${c.saldo == null ? "" : brl(Number(c.saldo))}</b></button>`).join("")).join("") || `<div class="vazio">Nenhuma conta conectada ainda.</div>`}
+    ${Object.entries(porBanco).sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).map(([banco, cs]) => cs.map((c) => `<button class="tx" data-c="${esc(c.id)}" onclick="UI.conta=this.dataset.c;UI.dSit='';UI.dCat='';UI.dSub='';UI.dTipo='';UI.dono='';UI.dPer='3m';SELECAO.clear();irPara('extrato')"><div class="d"><div>${esc(banco)} ${esc(tipoDe(c))}</div><small>${esc(c.nome)}${c.tipo === "CREDIT" ? " · fatura atual" : ""}</small></div><b class="num">${c.saldo == null ? "" : brl(Number(c.saldo))}</b></button>`).join("")).join("") || `<div class="vazio">Nenhuma conta conectada ainda.</div>`}
     ${inv.length ? `<div class="grupo">Investimentos <span class="num">${brl(totalInv)}</span></div>${inv.map((i) => `<div class="mrow"><span>${esc(i.nome)}</span><b class="num">${brl(Number(i.saldo || 0))}</b></div>`).join("")}` : ""}</div>`;
 }
 
