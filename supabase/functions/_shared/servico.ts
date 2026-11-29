@@ -58,14 +58,17 @@ export async function todosOsItens(sb: SupabaseClient): Promise<string[]> {
 // Atualiza item, contas e investimentos. Devolve as contas do item.
 export async function atualizarItem(sb: SupabaseClient, p: Pluggy, itemId: string) {
   const item = await p.item(itemId);
-  const instituicao = item.connector?.name ?? null;
+  const conector = item.connector?.name ?? null;
+  const contas = await p.contas(itemId);
+  const linhas = contas.map((c) => linhaConta(c, conector));
+  // O conector do MeuPluggy se chama "MeuPluggy" para todos; o banco real vem das contas.
+  const instituicao = linhas.find((l) => l.instituicao && !/pluggy/i.test(l.instituicao))?.instituicao ?? conector;
   verificar(
     await sb.from("itens").upsert({ id: itemId, instituicao, status: item.status ?? null, atualizado_em: item.updatedAt ?? null }),
     "gravar item",
   );
-  const contas = await p.contas(itemId);
-  if (contas.length) {
-    verificar(await sb.from("contas").upsert(contas.map((c) => linhaConta(c, instituicao))), "gravar contas");
+  if (linhas.length) {
+    verificar(await sb.from("contas").upsert(linhas), "gravar contas");
   }
   const invest = await p.investimentos(itemId);
   if (invest.length) {
@@ -170,7 +173,10 @@ export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras
   ) as any[];
   if (!pendentes.length) return { regras: 0, ia: 0, restantes: 0 };
 
-  const regras = verificar(await sb.from("regras").select("padrao, categoria, prioridade"), "listar regras") as Regra[];
+  const regras = verificar(
+    await sb.from("regras").select("padrao, categoria, prioridade, subcategoria, essencial, grupo"),
+    "listar regras",
+  ) as Regra[];
   const docs = verificar(await sb.from("contas").select("documento_titular"), "listar titulares") as Array<{ documento_titular: string | null }>;
   const docsProprios = new Set(docs.map((d) => d.documento_titular ?? "").filter(Boolean));
 
@@ -193,7 +199,19 @@ export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras
       docsProprios,
     );
     if (r) {
-      verificar(await sb.from("transacoes").update({ categoria: r.categoria, origem_categoria: r.origem }).eq("id", t.id), "categorizar");
+      verificar(
+        await sb
+          .from("transacoes")
+          .update({
+            categoria: r.categoria,
+            origem_categoria: r.origem,
+            subcategoria: r.subcategoria ?? null,
+            essencial: r.essencial ?? null,
+            grupo: r.grupo ?? null,
+          })
+          .eq("id", t.id),
+        "categorizar",
+      );
       porRegra++;
     } else {
       paraIA.push(t);
@@ -217,25 +235,45 @@ export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras
 
 // Correção manual: grava a categoria e, se pedido, cria uma regra e aplica às
 // transações parecidas que ainda não foram corrigidas à mão.
-export async function corrigirCategoria(sb: SupabaseClient, id: string, categoria: string, criarRegra = true) {
+export interface ExtrasCategoria {
+  subcategoria?: string | null;
+  essencial?: boolean | null;
+  grupo?: "Pessoal" | "Compartilhado" | "Casamento" | null;
+}
+
+export async function corrigirCategoria(
+  sb: SupabaseClient,
+  id: string,
+  categoria: string,
+  criarRegra = true,
+  extras: ExtrasCategoria = {},
+) {
   const t = verificar(
     await sb.from("transacoes").select("id, descricao").eq("id", id).maybeSingle(),
     "buscar transação",
   ) as { id: string; descricao: string } | null;
   if (!t) return null;
-  verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "manual" }).eq("id", t.id), "corrigir");
+  const detalhes = {
+    subcategoria: extras.subcategoria ?? null,
+    essencial: extras.essencial ?? null,
+    grupo: extras.grupo ?? null,
+  };
+  verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "manual", ...detalhes }).eq("id", t.id), "corrigir");
 
   const padrao = padraoDaDescricao(t.descricao);
   let afetadas = 0;
   if (criarRegra && padrao.length >= 3) {
-    verificar(await sb.from("regras").upsert({ padrao, categoria, prioridade: 100 }, { onConflict: "padrao" }), "gravar regra");
+    verificar(
+      await sb.from("regras").upsert({ padrao, categoria, prioridade: 100, ...detalhes }, { onConflict: "padrao" }),
+      "gravar regra",
+    );
     const parecidas = verificar(
       await sb.from("transacoes").select("id, descricao").or("origem_categoria.is.null,origem_categoria.neq.manual").ilike("descricao", `%${padrao.split(" ")[0]}%`),
       "buscar parecidas",
     ) as Array<{ id: string; descricao: string }>;
     const alvo = parecidas.filter((p) => padraoDaDescricao(p.descricao).includes(padrao) && p.id !== t.id);
     for (const p of alvo) {
-      verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "regra" }).eq("id", p.id), "aplicar regra");
+      verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "regra", ...detalhes }).eq("id", p.id), "aplicar regra");
     }
     afetadas = alvo.length;
   }
@@ -247,11 +285,12 @@ export async function corrigirCategoria(sb: SupabaseClient, id: string, categori
 // Tudo o que o app precisa para montar as telas. O app calcula os painéis no aparelho,
 // então novas visões não exigem mudar o servidor.
 export async function dadosDoApp(sb: SupabaseClient, desde: string) {
-  const [contas, investimentos, categorias, itens] = await Promise.all([
+  const [contas, investimentos, categorias, itens, subcategorias] = await Promise.all([
     sb.from("contas").select("id, tipo, subtipo, nome, instituicao, saldo, atualizado_em"),
     sb.from("investimentos").select("id, item_id, nome, tipo, saldo, atualizado_em"),
     sb.from("categorias").select("nome, tipo, ordem").order("ordem"),
     sb.from("itens").select("id, instituicao, status, atualizado_em"),
+    sb.from("subcategorias").select("categoria, nome").order("categoria").order("nome"),
   ]);
 
   // O PostgREST devolve no máximo 1000 linhas por página.
@@ -260,7 +299,7 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string) {
     const pagina = verificar(
       await sb
         .from("transacoes")
-        .select("id, codigo, conta_id, data, descricao, valor, direcao, status, categoria, origem_categoria, parcela")
+        .select("id, codigo, conta_id, data, descricao, valor, direcao, status, categoria, subcategoria, essencial, grupo, origem_categoria, parcela")
         .gte("data", desde)
         .order("data", { ascending: false })
         .order("codigo", { ascending: false })
@@ -276,6 +315,7 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string) {
     contas: verificar(contas, "listar contas"),
     investimentos: verificar(investimentos, "listar investimentos"),
     categorias: verificar(categorias, "listar categorias"),
+    subcategorias: verificar(subcategorias, "listar subcategorias"),
     itens: verificar(itens, "listar itens"),
     transacoes,
   };

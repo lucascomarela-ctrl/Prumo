@@ -26,3 +26,12 @@ test("valor negativo da conta corrente vira positivo com direção", () => {
   const l = linhaTransacao({ id: "t2", accountId: "a1", date: "2026-11-24T00:00:00.000Z", description: "PIX", amount: -50.456, type: "DEBIT" });
   assert.equal(l.valor, 50.46);
 });
+
+test("banco real vem do nome da conta, não do conector MeuPluggy", async () => {
+  const { instituicaoReal } = await import("../supabase/functions/_shared/pluggy.ts");
+  assert.equal(instituicaoReal("BTG Banking", "MeuPluggy"), "BTG");
+  assert.equal(instituicaoReal("itau", "MeuPluggy"), "Itaú");
+  assert.equal(instituicaoReal("Nubank Ultravioleta", "MeuPluggy"), "Nubank");
+  assert.equal(instituicaoReal("C6 Carbon", "MeuPluggy"), "C6 Bank");
+  assert.equal(instituicaoReal("Conta qualquer", "Banco X"), "Banco X");
+});

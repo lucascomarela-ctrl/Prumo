@@ -139,6 +139,28 @@ table.tab td,table.tab th{padding:6px 4px;border-bottom:1px solid var(--line);te
 table.tab td:first-child,table.tab th:first-child{text-align:left}
 table.tab th{color:var(--faint);font-weight:600}
 details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:pointer}
+/* início: alternância, essencial, revisar, contas */
+.seg.topo{margin:6px 0 2px}
+.ess{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--card2);margin-top:12px}
+.ess i{display:block;height:100%}
+.ess .e1{background:var(--acc)} .ess .e2{background:var(--gold)}
+.essleg{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:13px;color:var(--tx2)}
+.essleg b{font-family:var(--fd);font-weight:600;font-size:16px;display:block}
+.essleg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.rev{margin-top:12px}
+.rev .alvo{font-family:var(--fd);font-weight:700;font-size:22px;line-height:1.2;word-break:break-word}
+.rev .val{font-family:var(--fd);font-weight:700;font-size:30px;margin-top:6px}
+.rev .sug{margin-top:14px;background:var(--acc-soft);border:1px solid rgba(255,138,61,.35);border-radius:16px;padding:12px 14px}
+.rev .sug span{display:block;font-size:12.5px;color:var(--dim)}
+.rev .sug b{font-family:var(--fd);font-size:20px;color:var(--acc-tx)}
+.prog{height:5px;border-radius:3px;background:var(--card2);margin-top:10px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--green)}
+.orig{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line2);color:var(--faint);margin-left:4px;vertical-align:1px}
+.orig.ia{color:var(--gold-tx);border-color:rgba(242,193,78,.4)}
+.banco{margin-top:14px}
+.banco h2{font-family:var(--fd);font-size:18px;font-weight:700}
+.lista-sub{max-height:none}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--gold)}
 </style>
 </head>
 <body>
@@ -147,7 +169,7 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
     <h1>Prumo<span>.</span></h1>
     <div style="display:flex;gap:8px">
       <button class="icone" id="bSync" aria-label="Atualizar" onclick="atualizar(true)"></button>
-      <button class="icone" aria-label="Ajustes" onclick="irPara('ajustes')"></button>
+      <button class="icone" aria-label="Ajustes" onclick="irPara('mais')"></button>
     </div>
   </header>
   <main id="app"></main>
@@ -166,6 +188,9 @@ const IC = {
   extrato:'<path d="M6 4h12v16l-3-2-3 2-3-2-3 2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9 9h6M9 13h6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
   lancar:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
   ajustes:'<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+  revisar:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.2 12.4l2.6 2.6 5-5.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+  contas:'<rect x="3" y="6" width="18" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M3 10.5h18M7 15h4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+  mais:'<circle cx="6" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="12" r="1.6" fill="currentColor"/>',
   sync:'<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
   esq:'<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   dir:'<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -229,9 +254,40 @@ function prepararDados(d) {
   D = d;
   TIPO = Object.fromEntries((d.categorias || []).map((c) => [c.nome, c.tipo]));
   CONTA = Object.fromEntries((d.contas || []).map((c) => [c.id, c]));
+  SUBS = {};
+  for (const s of d.subcategorias || []) (SUBS[s.categoria] = SUBS[s.categoria] || []).push(s.nome);
   for (const t of d.transacoes) t.valor = Number(t.valor);
+  montarRotulos();
 }
-const nomeConta = (id) => { const c = CONTA[id]; if (!c) return "Conta"; if (c.tipo === "MANUAL") return c.nome; return `${c.instituicao || c.nome}${c.tipo === "CREDIT" ? " cartão" : ""}`; };
+let SUBS = {}, ROTULO = {};
+// Banco real, sem o nome do conector ("MeuPluggy"). Se faltar, deduz pelo nome da conta.
+function bancoDe(c) {
+  const i = String(c.instituicao || "");
+  if (i && !/pluggy/i.test(i)) return i;
+  const n = (c.nome || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  if (/btg/.test(n)) return "BTG";
+  if (/\bitau/.test(n)) return "Itaú";
+  if (/nubank|\bnu\b/.test(n)) return "Nubank";
+  if (/\bc6\b/.test(n)) return "C6 Bank";
+  return c.nome || "Conta";
+}
+function tipoDe(c) {
+  if (c.tipo === "CREDIT") return "cartão";
+  const st = String(c.subtipo || "").toUpperCase();
+  if (st.includes("SAVINGS")) return "poupança";
+  if (st.includes("CHECKING")) return "conta corrente";
+  return "conta";
+}
+function montarRotulos() {
+  const base = {}, cont = {};
+  for (const c of D.contas || []) {
+    base[c.id] = c.tipo === "MANUAL" ? c.nome : `${bancoDe(c)} ${tipoDe(c)}`;
+    cont[base[c.id]] = (cont[base[c.id]] || 0) + 1;
+  }
+  ROTULO = {};
+  for (const c of D.contas || []) ROTULO[c.id] = cont[base[c.id]] > 1 && c.tipo !== "MANUAL" ? `${base[c.id]} · ${c.nome}` : base[c.id];
+}
+const nomeConta = (id) => ROTULO[id] || (CONTA[id] ? CONTA[id].nome : "Conta");
 const manual = (t) => t.id.startsWith("manual-") || t.id.startsWith("ticket-");
 
 // Valor com sinal do ponto de vista da categoria: despesa soma débito e abate estorno;
@@ -272,22 +328,25 @@ async function atualizar(sincronizar = false) {
 }
 
 /* ============================ estado de tela ============================ */
-let UI = { aba: "inicio", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), filtro: "todas", conta: "", busca: "", diaSel: null };
+let UI = { aba: "inicio", visao: "mes", banco: "", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), filtro: "todas", conta: "", busca: "", diaSel: null };
 try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), diaSel: null }); } catch (e) {}
-const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ aba: UI.aba, filtro: UI.filtro, conta: UI.conta })); } catch (e) {} };
+const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ aba: UI.aba === "revisar" ? "inicio" : UI.aba, filtro: UI.filtro, conta: UI.conta, visao: UI.visao })); } catch (e) {} };
 
-const ABAS = [["inicio", "Início"], ["semana", "Semana"], ["extrato", "Extrato"], ["lancar", "Lançar"]];
+const ABAS = [["inicio", "Início"], ["revisar", "Revisar"], ["extrato", "Extrato"], ["contas", "Contas"], ["mais", "Mais"]];
+const fila = () => D.transacoes.filter((t) => !REVISADAS.has(t.id) && (!t.categoria || t.origem_categoria === "ia"));
+const REVISADAS = new Set();
 function renderAbas() {
-  $("abas").innerHTML = ABAS.map(([id, n]) => `<button class="${UI.aba === id ? "on" : ""}" onclick="irPara('${id}')">${ic(id, 23)}${n}</button>`).join("");
+  const n = D ? fila().length : 0;
+  $("abas").innerHTML = ABAS.map(([id, nome]) => `<button class="${UI.aba === id ? "on" : ""}" onclick="irPara('${id}')">${ic(id, 23)}${nome}${id === "revisar" && n ? ` <span class="dot"></span>` : ""}</button>`).join("");
 }
 function irPara(aba) { UI.aba = aba; guardarUI(); render(); $("app").scrollTop = 0; }
 
 function render() {
   renderAbas();
   const el = $("app");
-  if (!configurado() || UI.aba === "ajustes") { el.innerHTML = telaAjustes(); return; }
+  if (!configurado()) { el.innerHTML = telaAjustes(); return; }
   if (!D) { el.innerHTML = `<div class="vazio">Carregando…</div>`; return; }
-  el.innerHTML = ({ inicio: telaInicio, semana: telaSemana, extrato: telaExtrato, lancar: telaLancar }[UI.aba] || telaInicio)();
+  el.innerHTML = ({ inicio: telaInicio, revisar: telaRevisar, extrato: telaExtrato, contas: telaContas, mais: telaMais }[UI.aba] || telaInicio)();
 }
 
 /* ============================ componentes ============================ */
@@ -323,7 +382,26 @@ function variacao(atual, ref, maiorEhBom) {
 }
 
 /* ============================ Início (mês) ============================ */
+function alternar() {
+  return `<div class="seg topo"><button class="${UI.visao === "mes" ? "on" : ""}" onclick="UI.visao='mes';guardarUI();render()">Mês</button><button class="${UI.visao === "semana" ? "on" : ""}" onclick="UI.visao='semana';guardarUI();render()">Semana</button></div>`;
+}
+function cartaoEssencial(txs) {
+  let e = 0, n = 0;
+  for (const t of txs) { if (!t.categoria || TIPO[t.categoria] !== "despesa") continue; const v = assinado(t).v; if (t.essencial === true) e += v; else if (t.essencial === false) n += v; }
+  const tot = e + n; if (tot <= 0) return "";
+  return `<div class="card"><h2>Essencial e não essencial <small>só o que você classificou</small></h2>
+    <div class="ess"><i class="e1" style="width:${(e / tot) * 100}%"></i><i class="e2" style="width:${(n / tot) * 100}%"></i></div>
+    <div class="essleg"><div><i style="background:var(--acc)"></i>Essencial<b class="num">${brl(e)}</b></div><div style="text-align:right"><i style="background:var(--gold)"></i>Não essencial<b class="num">${brl(n)}</b></div></div></div>`;
+}
+function avisoRevisar() {
+  const n = fila().length;
+  return n ? `<button class="aviso" onclick="irPara('revisar')">${n} para revisar. Toque para confirmar as categorias.</button>` : "";
+}
 function telaInicio() {
+  if (UI.visao === "semana") return alternar() + telaSemana();
+  return alternar() + telaMes();
+}
+function telaMes() {
   const ym = UI.mes, atual = mesDe(hojeISO());
   const t = totais(doMes(ym));
   // média dos 3 meses anteriores
@@ -341,25 +419,16 @@ function telaInicio() {
     if (dia >= 5 && t.desp > 0) proj = `<small>no ritmo atual: ${brl((t.desp / dia) * diasMes)} no mês</small>`;
   }
 
-  const semCat = D.transacoes.filter((x) => !x.categoria).length;
-  const contas = (D.contas || []).filter((c) => c.tipo !== "MANUAL" && c.saldo != null);
-  const bancos = contas.filter((c) => c.tipo === "BANK"), cartoes = contas.filter((c) => c.tipo === "CREDIT");
-  const invest = (D.investimentos || []).reduce((s, i) => s + Number(i.saldo || 0), 0);
-
   return `
   ${seletor(nomeMes(ym), "mudarMes(-1)", "mudarMes(1)", ym < atual)}
-  ${semCat ? `<button class="aviso" onclick="UI.filtro='sem';irPara('extrato')">${semCat} transaç${semCat > 1 ? "ões" : "ão"} sem categoria. Toque para revisar.</button>` : ""}
+  ${avisoRevisar()}
   <div class="tiles">
     <div class="tile"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${variacao(t.ent, mEnt, true)}</div>
     <div class="tile"><span>Despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, mDesp, false)}</div>
     <div class="tile larga"><span>Saldo do mês</span><b class="num ${t.ent - t.desp >= 0 ? "up" : "down"}">${brl(t.ent - t.desp)}</b>${proj}</div>
   </div>
   <div class="card"><h2>Por categoria <small>vs média 3 meses</small></h2>${barrasCategorias(t.cat, media, "média 3 meses")}</div>
-  ${bancos.length || cartoes.length || invest ? `<div class="card"><h2>Contas <small>${D.geradoEm ? "atualizado " + new Date(D.geradoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""}</small></h2>
-    ${bancos.map((c) => `<div class="mrow"><span>${esc(c.instituicao || c.nome)}<small>${esc(c.nome)}</small></span><b class="num">${brl(Number(c.saldo))}</b></div>`).join("")}
-    ${cartoes.map((c) => `<div class="mrow"><span>${esc(c.instituicao || c.nome)} cartão<small>fatura atual</small></span><b class="num">${brl(Number(c.saldo))}</b></div>`).join("")}
-    ${invest ? `<div class="mrow"><span>Investimentos<small>${(D.investimentos || []).length} aplicações</small></span><b class="num">${brl(invest)}</b></div>` : ""}
-  </div>` : ""}`;
+  ${cartaoEssencial(doMes(ym))}`;
 }
 function mudarMes(n) { const ym = somarMeses(UI.mes, n); if (ym <= mesDe(hojeISO())) { UI.mes = ym; render(); } }
 
@@ -384,6 +453,7 @@ function telaSemana() {
   const rotulo = ini === atual ? "Esta semana" : `${ddmm(ini)} a ${ddmm(fim)}`;
 
   return `
+  ${avisoRevisar()}
   ${seletor(rotulo, "mudarSemana(-1)", "mudarSemana(1)", ini < atual)}
   <div class="tiles">
     <div class="tile"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${variacao(t.ent, mEnt, true)}</div>
@@ -394,6 +464,7 @@ function telaSemana() {
     <div class="dica">${sel ? `${diaLongo(sel.d)}: <b class="num">${brl(sel.v)}</b>` : `média diária: ${brl(t.desp / 7)}`}</div>
   </div>
   <div class="card"><h2>Por categoria <small>vs média 4 semanas</small></h2>${barrasCategorias(t.cat, media, "média 4 semanas")}</div>
+  ${cartaoEssencial(txs)}
   ${maiores.length ? `<div class="card"><h2>Maiores gastos</h2>${maiores.map(linhaTx).join("")}</div>` : ""}`;
 }
 function mudarSemana(n) { const s = somarDias(UI.semana, 7 * n); if (s <= inicioSemana(hojeISO())) { UI.semana = s; UI.diaSel = null; render(); } }
@@ -403,11 +474,11 @@ function linhaTx(t) {
   const { tp } = assinado(t);
   const cls = !t.categoria ? "" : tp === "neutro" ? "neu" : t.direcao === "CREDIT" ? "ent" : "";
   const sinal = t.direcao === "CREDIT" ? "+" : "−";
-  const cat = t.categoria ? esc(t.categoria) : `<span>sem categoria</span>`;
+  const cat = t.categoria ? esc(t.categoria) + (t.subcategoria ? " › " + esc(t.subcategoria) : "") + (t.origem_categoria === "ia" ? `<span class="orig ia">IA</span>` : "") : `<span>a revisar</span>`;
   return `<button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(t.descricao)}</div><small class="${t.categoria ? "" : "sem"}">${esc(nomeConta(t.conta_id))} · ${cat}${t.parcela ? " · " + esc(t.parcela) : ""}${t.status === "PENDING" ? " · pendente" : ""}</small></div><b class="num ${cls}">${sinal} ${brl(t.valor)}</b></button>`;
 }
 function telaExtrato() {
-  const contas = [...new Set(D.transacoes.map((t) => t.conta_id))];
+  const contas = [...new Set(D.transacoes.map((t) => t.conta_id))].sort((a, b) => nomeConta(a).localeCompare(nomeConta(b), "pt-BR"));
   let txs = D.transacoes;
   if (UI.filtro === "sem") txs = txs.filter((t) => !t.categoria);
   else if (UI.filtro.startsWith("cat:")) txs = txs.filter((t) => t.categoria === UI.filtro.slice(4));
@@ -425,7 +496,7 @@ function telaExtrato() {
   <input class="busca" type="search" placeholder="Buscar descrição ou valor" value="${esc(UI.busca)}" oninput="UI.busca=this.value;clearTimeout(window._tb);window._tb=setTimeout(()=>{const p=this.selectionStart;render();const i=document.querySelector('.busca');i.focus();i.setSelectionRange(p,p)},250)">
   <div class="chips">
     <button class="chip ${UI.filtro === "todas" ? "on" : ""}" onclick="UI.filtro='todas';guardarUI();render()">Todas</button>
-    <button class="chip ${UI.filtro === "sem" ? "on" : ""}" onclick="UI.filtro='sem';guardarUI();render()">Sem categoria</button>
+    <button class="chip ${UI.filtro === "sem" ? "on" : ""}" onclick="UI.filtro='sem';guardarUI();render()">A revisar</button>
     ${chipCat}
     <button class="chip ${!UI.conta ? "on" : ""}" onclick="UI.conta='';guardarUI();render()">Todas as contas</button>
     ${contas.map((c) => `<button class="chip ${UI.conta === c ? "on" : ""}" data-c="${esc(c)}" onclick="UI.conta=this.dataset.c;guardarUI();render()">${esc(nomeConta(c))}</button>`).join("")}
@@ -438,29 +509,40 @@ function telaExtrato() {
 let TX_ABERTA = null, APLICAR_PARECIDAS = true;
 function abrirTx(id) {
   TX_ABERTA = D.transacoes.find((t) => t.id === id); if (!TX_ABERTA) return;
-  APLICAR_PARECIDAS = true; desenharPainelTx(); abrirPainel();
+  APLICAR_PARECIDAS = true; SEL = { cat: TX_ABERTA.categoria || null, sub: TX_ABERTA.subcategoria || null, ess: typeof TX_ABERTA.essencial === "boolean" ? TX_ABERTA.essencial : null }; desenharPainelTx(); abrirPainel();
 }
+let SEL = { cat: null, sub: null, ess: null };
 function desenharPainelTx() {
   const t = TX_ABERTA;
   const grupos = { despesa: "Despesas", receita: "Receitas", neutro: "Não entram no resumo" };
   const cats = D.categorias || [];
+  const subs = SEL.cat ? SUBS[SEL.cat] || [] : [];
+  const desp = SEL.cat && TIPO[SEL.cat] === "despesa";
   $("painelC").innerHTML = `
     <h3>${esc(t.descricao)}</h3>
     <div class="sub">${diaLongo(t.data)} · ${esc(nomeConta(t.conta_id))} · <b class="num">${t.direcao === "CREDIT" ? "+" : "−"} ${brl(t.valor)}</b></div>
-    ${Object.entries(grupos).map(([tp, nome]) => `<div class="grupo" style="margin-top:14px">${nome}</div><div class="grade">${cats.filter((c) => c.tipo === tp).map((c) => `<button class="chip ${t.categoria === c.nome ? "on" : ""}" data-c="${esc(c.nome)}" onclick="escolherCategoria(this.dataset.c)">${esc(c.nome)}</button>`).join("")}</div>`).join("")}
+    ${Object.entries(grupos).map(([tp, nome]) => `<div class="grupo" style="margin-top:14px">${nome}</div><div class="grade">${cats.filter((c) => c.tipo === tp).map((c) => `<button class="chip ${SEL.cat === c.nome ? "on" : ""}" data-c="${esc(c.nome)}" onclick="escolherCat(this.dataset.c)">${esc(c.nome)}</button>`).join("")}</div>`).join("")}
+    ${subs.length ? `<div class="grupo" style="margin-top:14px">Subcategoria</div><div class="grade">${subs.map((x) => `<button class="chip ${SEL.sub === x ? "on" : ""}" data-s="${esc(x)}" onclick="SEL.sub=SEL.sub===this.dataset.s?null:this.dataset.s;desenharPainelTx()">${esc(x)}</button>`).join("")}</div>` : ""}
+    ${desp ? `<div class="grupo" style="margin-top:14px">É essencial?</div><div class="seg"><button class="${SEL.ess === true ? "on" : ""}" onclick="SEL.ess=SEL.ess===true?null:true;desenharPainelTx()">Essencial</button><button class="${SEL.ess === false ? "on" : ""}" onclick="SEL.ess=SEL.ess===false?null:false;desenharPainelTx()">Não essencial</button></div>` : ""}
     ${manual(t) ? "" : `<label style="display:flex;gap:10px;align-items:center;margin-top:16px;font-size:14px;color:var(--tx2)"><input type="checkbox" style="width:22px;min-height:22px;margin:0;appearance:auto;-webkit-appearance:auto" ${APLICAR_PARECIDAS ? "checked" : ""} onchange="APLICAR_PARECIDAS=this.checked"> Aplicar também às parecidas e às próximas</label>`}
+    <button class="btn" onclick="salvarTx(this)" ${SEL.cat ? "" : "disabled"}>Salvar</button>
     ${manual(t) ? `<button class="btn perigo" onclick="apagarTx()">Apagar lançamento</button>` : ""}
     <button class="btn sec" onclick="fecharPainel()">Fechar</button>`;
 }
-async function escolherCategoria(c) {
-  const t = TX_ABERTA; const antes = t.categoria;
-  t.categoria = c; desenharPainelTx();
+function escolherCat(c) {
+  if (SEL.cat !== c) { SEL.cat = c; SEL.sub = null; SEL.ess = null; }
+  desenharPainelTx();
+}
+async function salvarTx(btn) {
+  const t = TX_ABERTA; if (!SEL.cat) return;
+  btn.disabled = true;
   try {
-    const r = await api("categoria", { id: t.id, categoria: c, regra: !manual(t) && APLICAR_PARECIDAS });
+    const r = await api("categoria", { id: t.id, categoria: SEL.cat, subcategoria: SEL.sub, essencial: SEL.ess, regra: !manual(t) && APLICAR_PARECIDAS });
+    Object.assign(t, { categoria: SEL.cat, subcategoria: SEL.sub, essencial: SEL.ess, origem_categoria: "manual" });
     fecharPainel();
-    avisar(r.afetadas ? `${c}, e mais ${r.afetadas} parecida${r.afetadas > 1 ? "s" : ""}` : `Agora é ${c}`);
+    avisar(r.afetadas ? `${SEL.cat}, e mais ${r.afetadas} parecida${r.afetadas > 1 ? "s" : ""}` : `Agora é ${SEL.cat}`);
     if (r.afetadas) await atualizar(); else render();
-  } catch (e) { t.categoria = antes; desenharPainelTx(); avisar(e.message); }
+  } catch (e) { btn.disabled = false; avisar(e.message); }
 }
 async function apagarTx() {
   const t = TX_ABERTA;
@@ -471,14 +553,73 @@ async function apagarTx() {
 function abrirPainel() { $("fundo").classList.add("on"); $("painel").classList.add("on"); }
 function fecharPainel() { $("fundo").classList.remove("on"); $("painel").classList.remove("on"); }
 
+/* ============================ Revisar ============================ */
+// Uma transação por vez. A sugestão é a categoria atual (da IA ou das regras) ou a mais usada para descrição parecida.
+function sugestao(t) {
+  if (t.categoria) return { cat: t.categoria, sub: t.subcategoria, ess: t.essencial };
+  const k = (t.descricao || "").toLowerCase().split(/[^a-zà-ú0-9]+/).filter((x) => x.length > 2)[0];
+  if (!k) return null;
+  const cont = {};
+  for (const x of D.transacoes) if (x.categoria && x.origem_categoria !== "ia" && x.descricao.toLowerCase().includes(k)) cont[x.categoria] = (cont[x.categoria] || 0) + 1;
+  const m = Object.entries(cont).sort((a, b) => b[1] - a[1])[0];
+  return m ? { cat: m[0] } : null;
+}
+function telaRevisar() {
+  const f = fila();
+  const total = D.transacoes.filter((t) => !t.categoria || t.origem_categoria === "ia").length;
+  if (!f.length) return `<div class="card rev"><div class="alvo">Tudo revisado</div><div class="sub">Nenhuma transação esperando confirmação. As novas aparecem aqui quando chegarem.</div><button class="btn" onclick="irPara('inicio')">Ver o início</button></div>`;
+  const t = f[0], s = sugestao(t);
+  const feitas = total - f.length;
+  return `<div class="sub" style="margin-top:6px">${f.length} para revisar</div>
+  <div class="prog"><i style="width:${total ? (feitas / total) * 100 : 0}%"></i></div>
+  <div class="card rev">
+    <div class="sub">${diaLongo(t.data)} · ${esc(nomeConta(t.conta_id))}</div>
+    <div class="alvo">${esc(t.descricao)}</div>
+    <div class="val num ${t.direcao === "CREDIT" ? "up" : ""}">${t.direcao === "CREDIT" ? "+" : "−"} ${brl(t.valor)}</div>
+    ${s ? `<div class="sug"><span>${t.categoria ? "Categoria atual" + (t.origem_categoria === "ia" ? " (sugerida pela IA)" : "") : "Sugestão"}</span><b>${esc(s.cat)}${s.sub ? " › " + esc(s.sub) : ""}</b></div>
+    <button class="btn" data-c="${esc(s.cat)}" data-s="${esc(s.sub || "")}" onclick="confirmarRev(this)">Confirmar</button>` : `<div class="sub" style="margin-top:14px">Sem sugestão para esta. Escolha a categoria.</div>`}
+    <button class="btn sec" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)">Trocar categoria</button>
+    <button class="btn sec" onclick="REVISADAS.add('${esc(t.id)}');render()">Pular</button>
+  </div>`;
+}
+async function confirmarRev(b) {
+  const t = fila()[0]; if (!t) return;
+  b.disabled = true;
+  try {
+    const r = await api("categoria", { id: t.id, categoria: b.dataset.c, subcategoria: b.dataset.s || null, essencial: typeof t.essencial === "boolean" ? t.essencial : null, regra: !manual(t) });
+    Object.assign(t, { categoria: b.dataset.c, subcategoria: b.dataset.s || null, origem_categoria: "manual" });
+    if (r.afetadas) { avisar(`Confirmado, e mais ${r.afetadas} parecida${r.afetadas > 1 ? "s" : ""}`); await atualizar(); } else render();
+  } catch (e) { b.disabled = false; avisar(e.message); }
+}
+
+/* ============================ Contas ============================ */
+function telaContas() {
+  const contas = (D.contas || []).filter((c) => c.tipo !== "MANUAL");
+  const porBanco = {};
+  for (const c of contas) (porBanco[bancoDe(c)] = porBanco[bancoDe(c)] || []).push(c);
+  const inv = D.investimentos || [];
+  const totalInv = inv.reduce((s, i) => s + Number(i.saldo || 0), 0);
+  const manuais = (D.contas || []).filter((c) => c.tipo === "MANUAL");
+  const atualizado = D.geradoEm ? new Date(D.geradoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+  const blocos = Object.entries(porBanco).sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).map(([banco, cs]) => `<div class="card banco"><h2>${esc(banco)}</h2>
+    ${cs.map((c) => `<button class="tx" data-c="${esc(c.id)}" onclick="UI.conta=this.dataset.c;UI.filtro='todas';irPara('extrato')"><div class="d"><div>${esc(tipoDe(c))}</div><small>${esc(c.nome)}${c.tipo === "CREDIT" ? " · fatura atual" : ""}</small></div><b class="num">${c.saldo == null ? "" : brl(Number(c.saldo))}</b></button>`).join("")}</div>`).join("");
+  return `<div class="sub" style="margin-top:6px">${atualizado ? "Atualizado em " + atualizado : ""}</div>
+  ${blocos || `<div class="vazio">Nenhuma conta conectada ainda.</div>`}
+  ${inv.length ? `<div class="card banco"><h2>Investimentos <small>${brl(totalInv)}</small></h2>${inv.map((i) => `<div class="mrow"><span>${esc(i.nome)}</span><b class="num">${brl(Number(i.saldo || 0))}</b></div>`).join("")}</div>` : ""}
+  ${manuais.length ? `<div class="card banco"><h2>Lançadas por você</h2>${manuais.map((c) => `<button class="tx" data-c="${esc(c.id)}" onclick="UI.conta=this.dataset.c;UI.filtro='todas';irPara('extrato')"><div class="d"><div>${esc(c.nome)}</div><small>sem conexão com banco</small></div></button>`).join("")}</div>` : ""}`;
+}
+
+/* ============================ Mais ============================ */
+function telaMais() { return telaLancar() + telaAjustes(true); }
+
 /* ============================ Lançar ============================ */
-let LAN = { direcao: "DEBIT", categoria: "Restaurantes e delivery" };
+let LAN = { direcao: "DEBIT", categoria: "Alimentação" };
 function telaLancar() {
   const contasManuais = (D.contas || []).filter((c) => c.tipo === "MANUAL");
   const catsDoTipo = (D.categorias || []).filter((c) => c.tipo === (LAN.direcao === "DEBIT" ? "despesa" : "receita"));
   return `
   <div class="card"><h2>Lançar no Ticket</h2>
-    <div class="seg"><button class="${LAN.direcao === "DEBIT" ? "on" : ""}" onclick="LAN.direcao='DEBIT';LAN.categoria='Restaurantes e delivery';render()">Gasto</button><button class="${LAN.direcao === "CREDIT" ? "on" : ""}" onclick="LAN.direcao='CREDIT';LAN.categoria='Benefícios';render()">Recarga</button></div>
+    <div class="seg"><button class="${LAN.direcao === "DEBIT" ? "on" : ""}" onclick="LAN.direcao='DEBIT';LAN.categoria='Alimentação';render()">Gasto</button><button class="${LAN.direcao === "CREDIT" ? "on" : ""}" onclick="LAN.direcao='CREDIT';LAN.categoria='Benefícios';render()">Recarga</button></div>
     <div class="lado">
       <label class="campo">Valor<input id="lValor" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
       <label class="campo">Data<input id="lData" type="date" value="${hojeISO()}" max="${hojeISO()}"></label>
@@ -535,13 +676,13 @@ function abrirResultadoImport(r) {
     <div class="mrow"><span>Lançamentos novos</span><b class="num up">${r.novas}</b></div>
     <div class="mrow"><span>Já existiam</span><b class="num">${r.repetidas}</b></div>
     <div class="mrow"><span>Sem categoria</span><b class="num ${r.semCategoria ? "gold" : ""}">${r.semCategoria}</b></div>
-    ${r.semCategoria ? `<button class="btn" onclick="fecharPainel();UI.filtro='sem';irPara('extrato')">Revisar sem categoria</button>` : ""}
+    ${r.semCategoria ? `<button class="btn" onclick="fecharPainel();irPara('revisar')">Revisar agora</button>` : ""}
     <button class="btn sec" onclick="fecharPainel()">Fechar</button>`;
   abrirPainel();
 }
 
 /* ============================ Ajustes ============================ */
-function telaAjustes() {
+function telaAjustes(dentro) {
   return `
   <div class="card"><h2>Conexão com o servidor</h2>
     <div class="sub">Os dados ficam no seu projeto do Supabase. Informe o código do projeto e a chave do app (o segredo PRUMO_CHAVE_APP).</div>
@@ -549,7 +690,7 @@ function telaAjustes() {
     <label class="campo">Chave do app<input id="cChave" type="password" value="${esc(CFG.chave || "")}" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
     <button class="btn" onclick="salvarCfg(this)">Salvar e conectar</button>
     <button class="btn sec" onclick="usarExemplo()">${CFG.exemplo ? "Já está no modo exemplo" : "Ver com dados de exemplo"}</button>
-    ${configurado() ? `<button class="btn sec" onclick="irPara('inicio')">Voltar</button>` : ""}
+    ${configurado() && !dentro ? `<button class="btn sec" onclick="irPara('inicio')">Voltar</button>` : ""}
   </div>
   <div class="card"><h2>Instalar no celular</h2>
     <div class="sub">iPhone: abra no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". Android: no Chrome, menu e "Instalar app".</div>
@@ -580,38 +721,41 @@ function sair() {
 function usarExemplo() { CFG = { exemplo: true }; prepararDados(gerarExemplo()); irPara("inicio"); avisar("Modo exemplo: dados inventados"); }
 function gerarExemplo() {
   let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const cats = [["Mercado","despesa"],["Restaurantes e delivery","despesa"],["Transporte","despesa"],["Combustível","despesa"],["Moradia","despesa"],["Contas da casa","despesa"],["Saúde","despesa"],["Educação","despesa"],["Lazer","despesa"],["Compras","despesa"],["Assinaturas e serviços","despesa"],["Viagem","despesa"],["Impostos e taxas","despesa"],["Pets","despesa"],["Presentes e doações","despesa"],["Outras despesas","despesa"],["Salário","receita"],["Rendimentos","receita"],["Reembolsos","receita"],["Benefícios","receita"],["Outras receitas","receita"],["Transferência entre contas","neutro"],["Pagamento de fatura","neutro"],["Investimentos","neutro"]].map(([nome, tipo], i) => ({ nome, tipo, ordem: i }));
+  const cats = [["Supermercado","despesa"],["Alimentação","despesa"],["Transporte","despesa"],["Moradia","despesa"],["Contas de Casa","despesa"],["Saúde","despesa"],["Educação","despesa"],["Diversão","despesa"],["Coisas para casa","despesa"],["Vestuário","despesa"],["Presentes","despesa"],["Gatos","despesa"],["Outros","despesa"],["Salário","receita"],["Rendimentos","receita"],["Reembolso","receita"],["Benefícios","receita"],["Outras receitas","receita"],["Transferência entre contas","neutro"],["Pagamento de fatura","neutro"],["Investimentos","neutro"]].map(([nome, tipo], i) => ({ nome, tipo, ordem: i }));
+  const subcategorias = [["Supermercado","Supermercado"],["Alimentação","Restaurantes"],["Alimentação","Delivery"],["Alimentação","Padaria"],["Transporte","Combustível"],["Transporte","Aplicativos"],["Contas de Casa","Energia"],["Contas de Casa","Assinaturas"],["Diversão","Cinema"],["Diversão","Viagens"],["Saúde","Farmácia"],["Gatos","Ração"]].map(([categoria, nome]) => ({ categoria, nome }));
   const contas = [
-    { id: "c6c", tipo: "BANK", nome: "Conta corrente", instituicao: "C6 Bank", saldo: 4210.55 },
-    { id: "c6k", tipo: "CREDIT", nome: "C6 Carbon", instituicao: "C6 Bank", saldo: 3120.4 },
-    { id: "itau", tipo: "BANK", nome: "Conta corrente", instituicao: "Itaú", saldo: 1890.1 },
-    { id: "nu", tipo: "CREDIT", nome: "Nubank", instituicao: "Nubank", saldo: 860.3 },
+    { id: "c6c", tipo: "BANK", subtipo: "CHECKING_ACCOUNT", nome: "Conta corrente", instituicao: "C6 Bank", saldo: 4210.55 },
+    { id: "c6k", tipo: "CREDIT", subtipo: "CREDIT_CARD", nome: "C6 Carbon", instituicao: "C6 Bank", saldo: 3120.4 },
+    { id: "itau", tipo: "BANK", subtipo: "CHECKING_ACCOUNT", nome: "Conta corrente", instituicao: "Itaú", saldo: 1890.1 },
+    { id: "nu", tipo: "CREDIT", subtipo: "CREDIT_CARD", nome: "Nubank", instituicao: "MeuPluggy", saldo: 860.3 },
+    { id: "btg", tipo: "BANK", subtipo: "CHECKING_ACCOUNT", nome: "BTG Banking", instituicao: "BTG", saldo: 950 },
     { id: "manual-ticket", tipo: "MANUAL", nome: "Ticket", instituicao: "Ticket", saldo: null },
   ];
+  // [descrição, categoria, subcategoria, essencial, conta, mín, máx, chance por dia, origem]
   const modelos = [
-    ["EXTRABOM SUPERMERCADOS", "Mercado", "c6k", 80, 420, 0.5], ["IFOOD *RESTAURANTE", "Restaurantes e delivery", "nu", 35, 110, 0.6],
-    ["UBER *TRIP", "Transporte", "c6k", 14, 48, 0.5], ["POSTO SHELL VILA VELHA", "Combustível", "c6k", 150, 280, 0.18],
-    ["DROGASIL", "Saúde", "nu", 25, 160, 0.12], ["NETFLIX.COM", "Assinaturas e serviços", "c6k", 55.9, 55.9, 0.033],
-    ["AMAZON MARKETPLACE", "Compras", "nu", 40, 380, 0.12], ["CINEMARK", "Lazer", "c6k", 60, 140, 0.07],
-    ["RESTAURANTE COCO BAMBU", "Restaurantes e delivery", "manual-ticket", 45, 120, 0.25], ["PADARIA PAO QUENTE", "Restaurantes e delivery", "manual-ticket", 12, 30, 0.35],
-    ["ABC COMERCIO 9921", null, "c6k", 30, 90, 0.04],
+    ["EXTRABOM SUPERMERCADOS", "Supermercado", "Supermercado", true, "c6k", 80, 420, 0.5, "regra"], ["IFOOD *RESTAURANTE", "Alimentação", "Delivery", false, "nu", 35, 110, 0.6, "regra"],
+    ["UBER *TRIP", "Transporte", "Aplicativos", true, "c6k", 14, 48, 0.5, "regra"], ["POSTO SHELL VILA VELHA", "Transporte", "Combustível", true, "c6k", 150, 280, 0.18, "regra"],
+    ["DROGASIL", "Saúde", "Farmácia", true, "nu", 25, 160, 0.12, "regra"], ["NETFLIX.COM", "Contas de Casa", "Assinaturas", false, "c6k", 55.9, 55.9, 0.033, "regra"],
+    ["AMAZON MARKETPLACE", "Coisas para casa", null, null, "nu", 40, 380, 0.12, "ia"], ["CINEMARK", "Diversão", "Cinema", false, "c6k", 60, 140, 0.07, "ia"],
+    ["RESTAURANTE COCO BAMBU", "Alimentação", "Restaurantes", false, "manual-ticket", 45, 120, 0.25, "regra"], ["PADARIA PAO QUENTE", "Alimentação", "Padaria", true, "manual-ticket", 12, 30, 0.35, "regra"],
+    ["ABC COMERCIO 9921", null, null, null, "c6k", 30, 90, 0.04, null],
   ];
   const tx = []; let cod = 1; const hoje = hojeISO();
   for (let i = 120; i >= 0; i--) {
     const d = somarDias(hoje, -i);
-    for (const [desc, cat, conta, a, b, p] of modelos) if (rnd() < p) tx.push({ id: "ex" + cod, codigo: cod++, conta_id: conta, data: d, descricao: desc, valor: Math.round((a + rnd() * (b - a)) * 100) / 100, direcao: "DEBIT", status: "POSTED", categoria: cat, parcela: null });
+    for (const [desc, cat, sub, ess, conta, a, b, p, orig] of modelos) if (rnd() < p) tx.push({ id: "ex" + cod, codigo: cod++, conta_id: conta, data: d, descricao: desc, valor: Math.round((a + rnd() * (b - a)) * 100) / 100, direcao: "DEBIT", status: "POSTED", categoria: cat, subcategoria: sub, essencial: ess, origem_categoria: orig, parcela: null });
     const dia = d.slice(8);
     if (dia === "05") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "SALARIO", valor: 14500, direcao: "CREDIT", status: "POSTED", categoria: "Salário" });
     if (dia === "10") { tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "ALUGUEL", valor: 3200, direcao: "DEBIT", status: "POSTED", categoria: "Moradia" }); tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "c6c", data: d, descricao: "PAGAMENTO FATURA C6", valor: 2800, direcao: "DEBIT", status: "POSTED", categoria: "Pagamento de fatura" }); }
-    if (dia === "15") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "EDP ESCELSA", valor: 280 + Math.round(rnd() * 90), direcao: "DEBIT", status: "POSTED", categoria: "Contas da casa" });
+    if (dia === "15") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "EDP ESCELSA", valor: 280 + Math.round(rnd() * 90), direcao: "DEBIT", status: "POSTED", categoria: "Contas de Casa", subcategoria: "Energia", essencial: true, origem_categoria: "regra" });
     if (dia === "01") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "manual-ticket", data: d, descricao: "Recarga Ticket", valor: 1200, direcao: "CREDIT", status: "POSTED", categoria: "Benefícios" });
   }
   tx.sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : b.codigo - a.codigo));
-  return { geradoEm: new Date().toISOString(), contas, investimentos: [{ id: "i1", nome: "CDB BTG", saldo: 42000 }, { id: "i2", nome: "Tesouro Selic", saldo: 18500 }], categorias: cats, itens: [], transacoes: tx };
+  return { geradoEm: new Date().toISOString(), contas, investimentos: [{ id: "i1", nome: "CDB BTG", saldo: 42000 }, { id: "i2", nome: "Tesouro Selic", saldo: 18500 }], categorias: cats, subcategorias, itens: [], transacoes: tx };
 }
 async function exemploApi(acao, c) {
-  if (acao === "dados") return D || gerarExemplo();
-  if (acao === "categoria") { const t = D.transacoes.find((x) => x.id === c.id); if (t) t.categoria = c.categoria; return { afetadas: 0 }; }
+  if (acao === "dados") { D = D || gerarExemplo(); return D; }
+  if (acao === "categoria") { const t = D.transacoes.find((x) => x.id === c.id); if (t) { t.categoria = c.categoria; t.subcategoria = c.subcategoria; t.essencial = c.essencial; t.origem_categoria = "manual"; } return { afetadas: 0 }; }
   if (acao === "lancar") { const id = "manual-ex" + Date.now(); D.transacoes.unshift({ id, codigo: 0, conta_id: c.contaId, data: c.data, descricao: c.descricao || "Gasto", valor: c.valor, direcao: c.direcao, status: "POSTED", categoria: c.categoria }); D.transacoes.sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0)); return { id }; }
   if (acao === "apagar") return { ok: true };
   if (acao === "sincronizar") return {};

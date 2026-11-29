@@ -59,7 +59,10 @@ async function executar(c: any) {
     case "categoria": {
       exigir(typeof c.id === "string" && c.id, "Transação não informada");
       exigir(CATEGORIAS[c.categoria], "Categoria inválida");
-      const r = await corrigirCategoria(sb, c.id, c.categoria, c.regra !== false);
+      const sub = typeof c.subcategoria === "string" && c.subcategoria ? c.subcategoria.slice(0, 60) : null;
+      const grupo = ["Pessoal", "Compartilhado", "Casamento"].includes(c.grupo) ? c.grupo : null;
+      const essencial = typeof c.essencial === "boolean" ? c.essencial : null;
+      const r = await corrigirCategoria(sb, c.id, c.categoria, c.regra !== false, { subcategoria: sub, essencial, grupo });
       exigir(r, "Transação não encontrada");
       return r;
     }
