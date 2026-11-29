@@ -361,7 +361,7 @@ async function api(acao, corpo = {}) {
 
 /* ============================ dados ============================ */
 let D = null;
-let TIPO = {}, CONTA = {}, SUBS = {}, ROTULO = {}, TITS = [], TIT = {}, METAS = {}, DIARIO = [];
+let TIPO = {}, CONTA = {}, SUBS = {}, ROTULO = {}, TITS = [], TIT = {}, METAS = {}, DIARIO = [], RECEBE = new Set();
 try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); if (c && !CFG.exemplo) prepararDados(c); } catch (e) {}
 
 function prepararDados(d) {
@@ -376,6 +376,8 @@ function prepararDados(d) {
   TIT = Object.fromEntries(TITS.map((t) => [t.nome, t]));
   METAS = Object.fromEntries((d.metas || []).map((m) => [m.categoria, Number(m.teto)]));
   DIARIO = (d.diario || []).slice();
+  // Reembolso da empresa e transferência de quem usa o cartão pagam acertos: não são entrada sua.
+  RECEBE = new Set(TITS.filter((x) => x.tipo !== "proprio").map((x) => (x.tipo === "empresa" ? "Reembolso" : `Transferência ${x.nome}`)));
   montarRotulos();
 }
 // Banco real, sem o nome do conector ("MeuPluggy"). Se faltar, deduz pelo nome da conta.
@@ -439,7 +441,7 @@ function totais(txs) {
     if (!t.categoria) { sem++; continue; }
     const { tp, v } = assinado(t);
     if (tp === "despesa") { desp += v; cat.set(t.categoria, (cat.get(t.categoria) || 0) + v); }
-    else if (tp === "receita") ent += v;
+    else if (tp === "receita" && !RECEBE.has(t.categoria)) ent += v;
   }
   return { ent, desp, cat, sem };
 }
@@ -912,9 +914,30 @@ function telaRevisar() {
     ${sd ? `<div class="sub" style="margin-top:12px">Sugestão de dono: <span style="color:${corDono(sd.nome)}">${esc(sd.nome)}</span>, ${esc(sd.motivo)}</div>` : ""}
     <div id="blocoDono">${blocoDono}</div>
     <button class="btn" onclick="confirmarRev(this)" ${REV.cat ? "" : "disabled"}>Confirmar</button>
+    ${loteIA(t)}
     <button class="btn sec" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)">Trocar categoria</button>
     <button class="btn sec" data-id="${esc(t.id)}" onclick="REVISADAS.add(this.dataset.id);REV=null;render()">Pular</button>
   </div>`;
+}
+// Todas as da fila com a mesma categoria sugerida pela IA, para confirmar de uma vez.
+const mesmasDaIA = (cat) => fila().filter((x) => x.origem_categoria === "ia" && x.categoria === cat);
+function loteIA(t) {
+  if (t.origem_categoria !== "ia" || REV.cat !== t.categoria) return "";
+  const n = mesmasDaIA(t.categoria).length;
+  return n > 1 ? `<button class="btn sec" data-c="${esc(t.categoria)}" onclick="confirmarLoteIA(this)">Confirmar as ${n} de ${esc(t.categoria)} da IA</button>` : "";
+}
+async function confirmarLoteIA(b) {
+  const ts = mesmasDaIA(b.dataset.c); if (!ts.length) return;
+  if (!doisToques(b, `Toque de novo: confirma ${ts.length}`)) return;
+  b.disabled = true;
+  try {
+    const r = await api("confirmar", { ids: ts.map((t) => t.id) });
+    const quando = r.revisado_em || new Date().toISOString();
+    for (const t of ts) Object.assign(t, { origem_categoria: "manual", revisado_em: quando });
+    ganhou(10 * ts.length); REV = null; avisar(`${plural(ts.length, "confirmada", "confirmadas")} em ${b.dataset.c}`);
+    if (!fila().length) registrarDia();
+    render(); conferirConquistas();
+  } catch (e) { b.disabled = false; avisar(e.message); }
 }
 async function confirmarRev(b) {
   const t = fila()[0]; if (!t || !REV || REV.id !== t.id || !REV.cat) return;
@@ -1178,6 +1201,7 @@ async function exemploApi(acao, c) {
   if (acao === "dados") { D = D || gerarExemplo(); return D; }
   if (acao === "categoria") return { afetadas: 0 };
   if (acao === "titular") return { afetadas: 0 };
+  if (acao === "confirmar") return { confirmadas: c.ids.length, revisado_em: new Date().toISOString() };
   if (acao === "cartao") { let n = 0; for (const t of D.transacoes) if (t.final_cartao === c.final && t.origem_titular !== "manual") { t.titular = c.titular; t.origem_titular = "cartao"; n++; } return { afetadas: n }; }
   if (acao === "acertar") return { acertadas: c.ids.length, acertado_em: c.desfazer ? null : new Date().toISOString() };
   if (acao === "meta") return { ok: true };
