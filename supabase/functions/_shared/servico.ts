@@ -451,6 +451,20 @@ export async function regraCartao(sb: SupabaseClient, final: string, titular: st
   return { afetadas: alvo.length };
 }
 
+// Confirma de uma vez as categorias sugeridas pela IA (só as que ainda são da IA).
+export async function confirmarLote(sb: SupabaseClient, ids: string[]) {
+  const agora = new Date().toISOString();
+  let n = 0;
+  for (let i = 0; i < ids.length; i += 200) {
+    const r = verificar(
+      await sb.from("transacoes").update({ origem_categoria: "manual", revisado_em: agora }).in("id", ids.slice(i, i + 200)).eq("origem_categoria", "ia").select("id"),
+      "confirmar em lote",
+    ) as Array<{ id: string }>;
+    n += r.length;
+  }
+  return { confirmadas: n, revisado_em: agora };
+}
+
 export async function acertar(sb: SupabaseClient, ids: string[], desfazer = false) {
   if (!ids.length) return { acertadas: 0 };
   const quando = desfazer ? null : new Date().toISOString();

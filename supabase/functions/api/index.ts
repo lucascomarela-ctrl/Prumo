@@ -4,6 +4,7 @@
 //   POST /functions/v1/api  { "acao": "categoria", "id": "...", "categoria": "Mercado", "regra": true }
 //   POST /functions/v1/api  { "acao": "titular", "id": "...", "titular": "Empresa", "regra": "padrao" | "cartao" | null }
 //   POST /functions/v1/api  { "acao": "cartao", "final": "1234", "titular": "Empresa" }
+//   POST /functions/v1/api  { "acao": "confirmar", "ids": ["..."] }
 //   POST /functions/v1/api  { "acao": "acertar", "ids": ["..."], "desfazer": false }
 //   POST /functions/v1/api  { "acao": "meta", "categoria": "Alimentação", "teto": 1500 }
 //   POST /functions/v1/api  { "acao": "pessoa", "nome": "...", "tipo": "pessoa" }
@@ -21,6 +22,7 @@ import {
   atribuirTitulares,
   banco,
   categorizarPendentes,
+  confirmarLote,
   corrigirCategoria,
   dadosDoApp,
   definirTitular,
@@ -92,6 +94,11 @@ async function executar(c: any) {
       const { data: tit } = await sb.from("titulares").select("nome").eq("nome", c.titular ?? "").maybeSingle();
       exigir(tit, "Pessoa não cadastrada");
       return await regraCartao(sb, String(c.final), c.titular);
+    }
+
+    case "confirmar": {
+      exigir(Array.isArray(c.ids) && c.ids.length && c.ids.length <= 2000 && c.ids.every((x: unknown) => typeof x === "string"), "Nada para confirmar");
+      return await confirmarLote(sb, c.ids);
     }
 
     case "acertar": {
