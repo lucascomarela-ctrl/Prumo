@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Prumo">
-<meta name="theme-color" content="#0E0F0D">
+<meta name="theme-color" content="#2A2D27">
 <title>Prumo · Lucas</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-180.png">
@@ -17,11 +17,11 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 /* ===================== sistema visual "Brasa" (mesmo do app Treino) =====================
-   Grafite quente para OLED. Laranja = ação e gasto · verde = entrada e melhora ·
+   Grafite quente, mais claro desde nov/2026 a pedido do Lucas. Laranja = ação e gasto · verde = entrada e melhora ·
    coral = acima da média e apagar · dourado = aviso.                                     */
 :root{
-  --bg:#0E0F0D; --card:#171916; --card2:#20231F; --card3:#2A2E28; --line:#2C302A; --line2:#3A3F37;
-  --tx:#F3F1EA; --tx2:#D9D7CF; --dim:#B9B7AD; --faint:#8E8D84;
+  --bg:#2A2D27; --card:#34382F; --card2:#3E4339; --card3:#494E43; --line:#474C42; --line2:#585E52;
+  --tx:#F5F3EC; --tx2:#E0DED6; --dim:#C6C4BA; --faint:#A4A298;
   --acc:#FF8A3D; --acc-tx:#FFAA70; --acc-soft:rgba(255,138,61,.14); --on-acc:#1B1006;
   --green:#5FD08A; --up:#7BE0A2; --green-soft:rgba(95,208,138,.14);
   --red:#FF6B5E; --down:#FF8A80; --red-soft:rgba(255,107,94,.14);
@@ -218,6 +218,20 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 .hcol small{font-size:10.5px;color:var(--faint);line-height:1.15;text-align:center}
 .hcol.sel small{color:var(--tx)} .hcol.sel .hbar{background:var(--card2);border-radius:4px}
 .inline .btn{width:auto;padding:0 18px;margin-top:0;min-height:46px}
+/* sigilos: decoração discreta, nunca recebem toque */
+#marcaDagua{position:fixed;inset:0;pointer-events:none;z-index:0;color:var(--gold);opacity:.07;overflow:hidden}
+#marcaDagua svg{position:absolute;width:230px;height:230px}
+#marcaDagua .m1{right:-46px;top:calc(var(--safe-t) + 70px);transform:rotate(8deg)}
+#marcaDagua .m2{left:-60px;top:46%;transform:rotate(-10deg)}
+#marcaDagua .m3{right:-30px;bottom:60px;width:170px;height:170px;transform:rotate(-4deg)}
+#shell{z-index:1}
+#splash .s-sig{display:flex;align-items:center;gap:18px}
+#splash .s-sig svg:not(.prumi-bal){width:42px;height:42px;color:var(--gold);opacity:.55}
+.sig{display:inline-block;width:20px;height:20px;color:var(--gold);opacity:.8;vertical-align:-4px;margin-right:6px}
+.sigilos{display:grid;gap:10px;margin-top:10px}
+.sigilos div{display:flex;gap:12px;align-items:center;background:var(--card2);border:1px solid var(--line2);border-radius:14px;padding:10px 12px;font-size:13px;color:var(--dim)}
+.sigilos svg{flex:0 0 auto;width:44px;height:44px;color:var(--gold)}
+.sigilos b{display:block;font:700 15.5px/1.2 var(--fd);color:var(--gold-tx)}
 </style>
 </head>
 <body>
@@ -258,10 +272,20 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
       <path d="M40 79q7 5 14 0M66 79q7 5 14 0" fill="none" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
       <path d="M53 96h14" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
     </symbol>
+    <!-- Sigilos do Prumo: desenhos originais pelo método de Austin Spare (frase de intenção, tirar as letras repetidas, fundir o resto num glifo). -->
+    <symbol id="sig-riqueza" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M50 6V62"/><path d="M42 14L50 6L58 14"/><path d="M26 40L36 22L50 38L64 22L74 40"/>
+      <path d="M32 52H68"/><path d="M32 46V58M68 46V58"/><circle cx="50" cy="76" r="15"/><path d="M58 70Q50 64 44 70Q40 76 50 78Q60 80 56 86Q50 90 42 84"/><circle cx="50" cy="96" r="2" fill="currentColor"/></g></symbol>
+    <symbol id="sig-justica" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M50 8V80Q50 94 38 92Q30 90 32 82"/><path d="M18 30H82"/><path d="M40 18L50 8L60 18"/>
+      <path d="M18 30L10 54Q18 62 26 54Z"/><path d="M82 30L74 54Q82 62 90 54Z"/><path d="M36 68Q50 58 64 68"/><path d="M60 80A10 10 0 1 0 60 66"/></g></symbol>
+    <symbol id="sig-caixa" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M50 6V94"/><path d="M50 12H64Q74 12 74 22Q74 32 64 32H50"/><path d="M28 44L72 84M72 44L28 84"/>
+      <path d="M36 64A14 14 0 1 1 64 64"/><path d="M22 92H78"/><circle cx="50" cy="64" r="3" fill="currentColor"/></g></symbol>
   </defs>
 </svg>
 <div id="splash" onclick="fecharSplash()" role="dialog" aria-label="Abertura do Prumo">
-  <svg class="prumi-bal" width="120" height="170" role="img" aria-label="Prumi, o mascote do Prumo"><use href="#prumi-feliz"/></svg>
+  <div class="s-sig"><svg aria-hidden="true"><use href="#sig-justica"/></svg><svg class="prumi-bal" width="120" height="170" role="img" aria-label="Prumi, o mascote do Prumo"><use href="#prumi-feliz"/></svg><svg aria-hidden="true"><use href="#sig-riqueza"/></svg></div>
   <div class="marca">Prumo<span>.</span></div>
   <div class="ola" id="sOla"></div>
   <div class="pills" id="sPills"></div>
@@ -269,6 +293,7 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
   <div class="pend" id="sPend"></div>
   <div class="toque">toque para entrar</div>
 </div>
+<div id="marcaDagua" aria-hidden="true"><svg class="m1"><use href="#sig-riqueza"/></svg><svg class="m2"><use href="#sig-justica"/></svg><svg class="m3"><use href="#sig-caixa"/></svg></div>
 <div id="shell">
   <header id="topo">
     <h1>Prumo<span>.</span></h1>
@@ -288,6 +313,22 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 <script>
 "use strict";
 const INICIO_APP = Date.now();
+/* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
+   ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
+const VERSAO = "2026-11-29-5";
+async function conferirVersao() {
+  if (location.protocol === "file:") return;
+  try {
+    const r = await fetch(location.pathname + "?v=" + Date.now(), { cache: "no-store" });
+    const m = (await r.text()).match(/const VERSAO = "([^"]+)"/);
+    if (!m || m[1] === VERSAO) { sessionStorage.removeItem("prumo-recarregou"); return; }
+    if (sessionStorage.getItem("prumo-recarregou") === m[1]) return;
+    sessionStorage.setItem("prumo-recarregou", m[1]);
+    location.replace(location.pathname + "?v=" + encodeURIComponent(m[1]));
+  } catch (e) { /* sem rede: segue com a versão que tem */ }
+}
+conferirVersao();
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") conferirVersao(); });
 /* ============================ ícones ============================ */
 const IC = {
   inicio:'<path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -1197,7 +1238,7 @@ function telaRelatorio() {
     <div class="tile"><span>Média de entradas</span><b class="num">${brlCurto(mEnt)}</b><small class="faint" style="color:var(--faint)">por mês</small></div>
     <div class="tile"><span>Média de despesas</span><b class="num">${brlCurto(mDesp)}</b>${tri === null ? "" : `<small class="${tri <= 0 ? "up" : "down"}">${tri > 0 ? "+" : ""}${tri}% no último trimestre</small>`}</div>
   </div>
-  <div class="card"><h2>Plano para economizar <small>maior impacto primeiro</small></h2>
+  <div class="card"><h2><span>${sigilo("riqueza")}Plano para economizar</span> <small>maior impacto primeiro</small></h2>
     ${ds.length ? ds.map((d, i) => `<div class="mrow" style="align-items:flex-start"><span><b class="fd" style="font-size:16px;color:var(--tx)">${i + 1}. ${esc(d.t)}</b><small style="margin-top:3px;line-height:1.45">${esc(d.d)}</small></span><b class="num up">${brl(d.e)}<small style="text-align:right">por mês</small></b></div>`).join("") : `<div class="sub">Nada fora do padrão. Continue assim.</div>`}
   </div>
   <div class="card"><h2>Análise do Prumi <small>com IA</small></h2>
@@ -1240,7 +1281,7 @@ function telaAcertos() {
   const empresa = TIT[nome].tipo === "empresa";
   return `
   <div class="chips">${lista.map((x) => `<button class="chip ${x.nome === nome ? "on" : ""}" data-n="${esc(x.nome)}" onclick="UI.acerto=this.dataset.n;guardarUI();render()"><i class="dot" style="background:${corDono(x.nome)}"></i>${esc(x.nome)}</button>`).join("")}</div>
-  <div class="card"><span class="sub">${empresa ? "A empresa deve reembolsar" : `${esc(nome)} te deve`}</span><div class="grande num" style="color:${corDono(nome)}">${brl(tot)}</div>
+  <div class="card"><span class="sub">${sigilo("justica")}${empresa ? "A empresa deve reembolsar" : `${esc(nome)} te deve`}</span><div class="grande num" style="color:${corDono(nome)}">${brl(tot)}</div>
     <div class="sub">${pend.length ? `${plural(pend.length, "compra", "compras")} em aberto no cartão do C6${recebido > 0 ? `: ${brl(bruto)}, menos ${brl(recebido)} já recebidos` : ""}` : "Nada em aberto. Tudo acertado."}</div>
     ${pend.length ? `<button class="btn" onclick="acertarTudo(this)">Marcar como acertado</button><button class="btn sec" onclick="copiarResumo()">Copiar resumo para mandar</button>` : ""}
   </div>
@@ -1316,7 +1357,20 @@ function telaPerfil() {
   ${cartaoMetasEdicao()}
   ${cartaoDonos()}
   ${cartaoContas()}
-  ${telaConexao(true)}`;
+  ${cartaoSigilos()}
+  ${telaConexao(true)}
+  <div class="sub" style="text-align:center;margin:16px 0 4px">Versão ${VERSAO}</div>`;
+}
+function sigilo(n) { return `<svg class="sig" aria-hidden="true"><use href="#sig-${n}"/></svg>`; }
+const SIGILOS = [
+  ["riqueza", "Meu dinheiro cresce", "Sem vogais nem repetidas: M D N H R C S. O eixo do prumo sobe, o M vira a linha de crescimento e a moeda com o S fica na base."],
+  ["justica", "A justiça está comigo", "Sem vogais nem repetidas: J S T C M G. O travessão com dois pratos é o T, o eixo termina no gancho do J e o arco aberto é o G."],
+  ["caixa", "O caixa sempre cheio", "Sem vogais nem repetidas: C X S M P R H. O laço do P no alto, o X cruzando o eixo e o arco do C sobre a linha de base."],
+];
+function cartaoSigilos() {
+  return `<div class="card"><h2>Sigilos do Prumo <small>magia do caos</small></h2>
+    <div class="sub">Três sigilos desenhados para o app pelo método de Austin Spare: escrever a intenção, tirar as vogais e as letras repetidas e fundir o resto num símbolo só. Na magia do caos, um sigilo carregado com um propósito é a semente de um servidor. Aqui eles são decoração e lembrete da intenção, sem promessa de efeito.</div>
+    <div class="sigilos">${SIGILOS.map(([id, frase, desc]) => `<div><svg aria-hidden="true"><use href="#sig-${id}"/></svg><span><b>${esc(frase)}</b>${esc(desc)}</span></div>`).join("")}</div></div>`;
 }
 function cartaoMetasEdicao() {
   const cats = Object.keys(METAS);
