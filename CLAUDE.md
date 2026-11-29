@@ -7,19 +7,21 @@ Categorizar automaticamente as transações das contas e cartões e mandar um re
 
 ## Decisões
 - Fonte dos dados: MeuPluggy + aplicação de desenvolvedor da Pluggy (gratuito, até 5 conexões). Pessoa física não acessa o Open Finance direto.
-- Contas: C6 (conta e cartões), Itaú, BTG (conta e investimentos), Nubank. Ticket fica fora do Open Finance e é lançado na tela Lançar do app.
-- Extratos OFX/CSV importados pelo app (ids estáveis, sem duplicar). Pluggy é opcional. Não misturar MeuPluggy e arquivo no mesmo banco.
+- Contas: C6 (conta e cartões), Itaú, BTG (conta e investimentos), Nubank. Ticket fica fora do Open Finance.
+- O app é só para analisar, conferir e ajustar (29/11/2026): sem lançamento manual, sem importar e sem apagar pelo app. A ação `importar` continua no servidor como plano B.
 - Interface (29/11/2026): Lucas não quer Telegram. O app é um PWA de arquivo único em `docs/index.html`, no estilo do app Treino dele (visual "Brasa", fonte Barlow Semi Condensed), publicado no GitHub Pages e instalado na tela inicial. Ele pede novas visões no chat e Claude altera o app. Os painéis são calculados no aparelho a partir de `api` acao "dados".
 - Acesso do app: cabeçalho `X-Prumo-Chave` = segredo `PRUMO_CHAVE_APP`, guardado no localStorage do aparelho.
 - MeuPluggy atualiza 1 vez por dia. Itens "proxy" não podem ser atualizados pela API, mas mandam webhooks. `GET /v2/items` não funciona para MeuPluggy, por isso os itemIds ficam em `PLUGGY_ITEM_IDS`.
 - A categoria da Pluggy exige plano Pro, então provavelmente vem vazia. A categorização usa: sistema, regras do Lucas, Pluggy, MCC, palavras-chave e IA (Claude) por último.
 - Infra: Supabase (Postgres + Edge Functions em Deno), GitHub Actions para publicar e para a sincronização a cada 6 h, GitHub Pages para o app.
 - Segurança: RLS ligado sem políticas (só service_role acessa). Funções conferem `PRUMO_SEGREDO`. Nunca pedir senhas bancárias.
+- Dono das compras (29/11/2026): cada compra dos cartões do C6 tem `titular` (tabela `titulares`: proprio, pessoa, empresa). Sugestão por final do cartão (`final_cartao`, vindo de `creditCardMetadata.cardNumber`), depois regra de estabelecimento (`regras_titular`), depois histórico no app. Despesas do Início contam só o que é do próprio. A aba Acertos mostra quanto cada um deve e casa entradas ("Reembolso" para a empresa, "Transferência <nome>" para pessoa) com as compras em aberto. Nomes e finais de cartão ficam só no banco.
+- Jogo: mascote Prumi (prumo de obra), abertura ao abrir, XP calculado no aparelho a partir de `revisado_em`, `acertado_em` e da tabela `diario` (dia com fila zerada). Metas de teto por categoria na tabela `metas`.
 
 ## Convenções
 - Textos, comentários e mensagens em PT-BR, sem travessões.
 - Lógica pura em `supabase/functions/_shared/` sem dependências externas, para testar com `node --test`.
 - Valores sempre positivos em `transacoes.valor`; o sentido fica em `direcao` (DEBIT saída, CREDIT entrada), já normalizado pela Pluggy inclusive para cartão.
-- Sincronização nunca grava colunas de categoria, para não apagar correções manuais.
+- Sincronização nunca grava colunas de categoria nem de titular, acerto e revisão, para não apagar correções manuais.
 - App: sem dependências externas além da fonte do Google. Textos de bancos sempre passam por `esc()`; valores dinâmicos em `onclick` vão por `data-*`.
-- Ao mudar o app, testar com Playwright no modo exemplo (Ajustes → "Ver com dados de exemplo") e simulando o servidor com `page.route`.
+- Ao mudar o app, testar com Playwright no modo exemplo (Perfil, "Ver com dados de exemplo", ou a tela de conexão) e simulando o servidor com `page.route`.

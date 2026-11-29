@@ -17,7 +17,7 @@ Supabase: banco Postgres + funções  ◄─────────────
 App no celular (GitHub Pages, instalado na tela inicial)
 ```
 
-- **App** (`docs/index.html`): um HTML só, no mesmo estilo do app Treino. Telas: Início (mês), Semana, Extrato, Lançar e Ajustes. Todos os painéis são calculados no aparelho a partir dos dados que a API entrega, então uma visão nova normalmente é só uma mudança no app.
+- **App** (`docs/index.html`): um HTML só, no mesmo estilo do app Treino. Telas: abertura com o mascote Prumi, Início (mês e semana), Revisar, Extrato, Acertos e Perfil. Todos os painéis são calculados no aparelho a partir dos dados que a API entrega, então uma visão nova normalmente é só uma mudança no app.
 - **Servidor** (`supabase/`): busca os dados na Pluggy, categoriza, guarda no Postgres e entrega para o app pela função `api`, protegida pela chave `PRUMO_CHAVE_APP`.
 
 **O que entra e o que não entra nos totais**
@@ -29,17 +29,20 @@ App no celular (GitHub Pages, instalado na tela inicial)
 
 **Tempo real:** o MeuPluggy atualiza as conexões a cada 24 horas. O Prumo recebe o aviso assim que a atualização acontece, mas o gasto aparece com até um dia de atraso.
 
-**Ticket:** não participa do Open Finance. Os gastos e recargas são lançados na tela Lançar.
+**Ticket:** não participa do Open Finance e não entra no app, que é só para analisar e conferir.
+
+**Cartões do C6:** cada compra tem um dono (você, outra pessoa ou a empresa). Só as suas entram nas suas despesas; o resto aparece em Acertos.
 
 ## No app
 
 | Tela | O que tem |
 |---|---|
-| Início | Entradas, despesas e saldo do mês, comparação com a média de 3 meses, projeção do mês, gasto por categoria, saldos das contas e investimentos |
-| Semana | Totais da semana vs média de 4 semanas, gasto por dia, categorias e maiores gastos |
-| Extrato | Busca, filtros por conta e categoria; toque numa transação para trocar a categoria (cria uma regra para as próximas) |
-| Lançar | Gasto ou recarga do Ticket; importação de extrato OFX/CSV |
-| Ajustes | Conexão com o servidor e modo exemplo (dados inventados, para ver as telas) |
+| Abertura | Prumi balançando, sequência de dias, nível e quantas transações esperam |
+| Início | Mês ou semana: entradas, suas despesas, saldo, a receber do C6, progresso da revisão, metas, categorias vs média |
+| Revisar | Uma transação por vez: categoria e dono (cartões do C6) com sugestão, confirmação em um toque e XP |
+| Extrato | Busca, filtros por conta, categoria e dono; toque para corrigir (vira regra para as próximas) |
+| Acertos | Quanto cada pessoa e a empresa devem, reembolsos recebidos casados com as compras, marcar como acertado |
+| Perfil | Nível, conquistas, metas, donos dos cartões, contas e conexão com o servidor |
 
 ## Configuração, passo a passo
 

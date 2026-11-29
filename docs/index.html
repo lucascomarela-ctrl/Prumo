@@ -161,15 +161,113 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 .banco h2{font-family:var(--fd);font-size:18px;font-weight:700}
 .lista-sub{max-height:none}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--gold)}
+/* ===================== jogo, mascote e titulares ===================== */
+:root{--lor:#C9A3FF;--emp:#6FC3FF;--lor-soft:rgba(201,163,255,.14);--emp-soft:rgba(111,195,255,.14)}
+.pill{display:inline-flex;align-items:center;gap:5px;min-height:32px;font:700 13.5px/1 var(--fd);letter-spacing:.2px;padding:0 11px;border-radius:999px;background:var(--card);border:1px solid var(--line2);color:var(--tx2)}
+.pill svg{width:15px;height:15px}
+.pill.fogo{color:var(--acc-tx)} .pill.nv{color:var(--gold-tx)}
+.xp{height:7px;border-radius:4px;background:var(--card2);overflow:hidden;margin-top:8px}
+.xp i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--acc),var(--gold));transition:width .5s}
+.xp.verde i{background:var(--green)} .xp.ouro i{background:var(--gold)} .xp.alto i{background:var(--red)}
+.fala{display:flex;gap:10px;align-items:center;margin-top:10px}
+.fala svg{flex:0 0 auto}
+.fala p{background:var(--card);border:1px solid var(--line2);border-radius:16px 16px 16px 4px;padding:9px 12px;font-size:14px;color:var(--tx2)}
+.prumi-bal{transform-origin:50% 0;animation:bal 2.6s ease-in-out infinite}
+@keyframes bal{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+#splash{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 38%,rgba(255,138,61,.2),transparent 62%),var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .35s}
+#splash.sai{opacity:0;pointer-events:none}
+#splash .marca{font:700 40px/1 var(--fd);margin-top:10px}
+#splash .marca span{color:var(--acc)}
+#splash .ola{color:var(--tx2);font-size:16px;margin-top:6px}
+#splash .pills{display:flex;gap:7px;justify-content:center;margin-top:18px;min-height:32px}
+#splash .barra-xp{width:min(260px,72%);margin-top:14px}
+#splash .barra-xp small{display:block;font-size:12.5px;color:var(--faint);margin-top:6px}
+#splash .pend{font-size:14px;color:var(--dim);margin-top:22px;min-height:20px}
+#splash .toque{position:absolute;bottom:calc(var(--safe-b) + 26px);font-size:12.5px;color:var(--faint)}
+#festa{position:fixed;left:14px;right:14px;top:calc(var(--safe-t) + 10px);z-index:40;background:var(--gold);color:#241800;border-radius:18px;padding:10px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 12px 34px rgba(0,0,0,.5);transform:translateY(-140%);transition:transform .35s;pointer-events:none}
+#festa.on{transform:none}
+#festa b{display:block;font:700 16px/1.2 var(--fd)} #festa small{display:block;font-size:13px;opacity:.85}
+.ganho{position:fixed;left:50%;top:42%;z-index:45;transform:translate(-50%,0);font:700 26px var(--fd);color:var(--gold-tx);pointer-events:none;animation:sobe 1s ease-out forwards}
+@keyframes sobe{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-60px)}}
+@media (prefers-reduced-motion:reduce){.prumi-bal{animation:none}.ganho{animation:none;opacity:0}#festa,#splash,.xp i{transition:none}}
+.donos{display:flex;gap:7px;margin-top:8px}
+.donos button{flex:1;min-height:44px;border-radius:13px;border:1px solid var(--line2);background:var(--card2);color:var(--dim);font:600 15px/1.1 var(--fd);padding:4px 6px}
+.donos button.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
+.donos button.sug:not(.on){border-color:var(--emp);color:var(--emp)}
+.marca-dono{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;padding:0 7px;border-radius:999px;margin-right:6px;vertical-align:1px;border:1px solid var(--line2)}
+.marca-dono i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
+.receber b{font-family:var(--fd);font-weight:700;font-size:17px}
+.grande{font:700 32px/1.1 var(--fd);margin-top:2px}
+.conqs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.conq{background:var(--card2);border:1px solid var(--line2);border-radius:14px;padding:10px 11px;font-size:12.5px;color:var(--dim)}
+.conq b{display:block;font:700 15.5px/1.2 var(--fd);color:var(--gold-tx)}
+.conq.trancada{opacity:.5} .conq.trancada b{color:var(--tx2)}
+.niveis{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.niveis span{font:600 13px var(--fd);padding:5px 9px;border-radius:10px;background:var(--card2);border:1px solid var(--line2);color:var(--faint)}
+.niveis span.feito{color:var(--tx2)} .niveis span.atual{color:var(--bg);background:var(--gold);border-color:var(--gold)}
+.lembrar{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px;color:var(--tx2)}
+.lembrar input{width:22px;min-height:22px;margin:0;appearance:auto;-webkit-appearance:auto}
+.inline{display:flex;gap:8px;align-items:flex-end}
+.inline input{flex:1}
+.inline .btn{width:auto;padding:0 18px;margin-top:0;min-height:46px}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="prumiCorpo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB27A"/><stop offset=".55" stop-color="#FF8A3D"/><stop offset="1" stop-color="#C9561C"/></linearGradient>
+    <g id="prumiBase">
+      <line x1="60" y1="0" x2="60" y2="34" stroke="#D9D7CF" stroke-width="2.5"/>
+      <rect x="47" y="32" width="26" height="15" rx="5" fill="#8E8D84"/><rect x="47" y="38" width="26" height="3" fill="#5C5B55"/>
+      <path d="M60 164L27 84C22 64 38 46 60 46C82 46 98 64 93 84Z" fill="url(#prumiCorpo)"/>
+      <path d="M36 70Q40 56 52 52" stroke="#FFF" stroke-width="5" stroke-linecap="round" fill="none" opacity=".3"/>
+      <path d="M33 112Q60 120 87 112" stroke="#9E4515" stroke-width="3" fill="none" opacity=".55"/>
+    </g>
+    <symbol id="prumi-feliz" viewBox="0 0 120 170">
+      <use href="#prumiBase"/>
+      <circle cx="47" cy="76" r="8" fill="#FFF"/><circle cx="73" cy="76" r="8" fill="#FFF"/>
+      <circle cx="48.5" cy="77.5" r="4.2" fill="#1B1006"/><circle cx="74.5" cy="77.5" r="4.2" fill="#1B1006"/>
+      <circle cx="50" cy="75.5" r="1.4" fill="#FFF"/><circle cx="76" cy="75.5" r="1.4" fill="#FFF"/>
+      <circle cx="38" cy="92" r="5" fill="#FF6B5E" opacity=".45"/><circle cx="82" cy="92" r="5" fill="#FF6B5E" opacity=".45"/>
+      <path d="M50 94Q60 103 70 94" fill="none" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="prumi-preoc" viewBox="0 0 120 170">
+      <use href="#prumiBase"/>
+      <circle cx="47" cy="78" r="7" fill="#FFF"/><circle cx="73" cy="78" r="7" fill="#FFF"/>
+      <circle cx="47" cy="80" r="3.8" fill="#1B1006"/><circle cx="73" cy="80" r="3.8" fill="#1B1006"/>
+      <path d="M39 66l14 4M81 66l-14 4" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
+      <path d="M51 100Q60 93 69 100" fill="none" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="prumi-festa" viewBox="0 0 120 170">
+      <use href="#prumiBase"/>
+      <path d="M40 78q7 -8 14 0M66 78q7 -8 14 0" fill="none" stroke="#1B1006" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M46 92Q60 110 74 92Z" fill="#1B1006"/>
+      <circle cx="14" cy="40" r="4" fill="#F2C14E"/><circle cx="106" cy="52" r="4" fill="#7BE0A2"/>
+      <rect x="100" y="24" width="7" height="7" fill="#6FC3FF" transform="rotate(20 103 27)"/><rect x="10" y="70" width="7" height="7" fill="#C9A3FF" transform="rotate(-15 13 73)"/>
+    </symbol>
+    <symbol id="prumi-dorme" viewBox="0 0 120 170">
+      <use href="#prumiBase"/>
+      <path d="M40 79q7 5 14 0M66 79q7 5 14 0" fill="none" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
+      <path d="M53 96h14" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+<div id="splash" onclick="fecharSplash()" role="dialog" aria-label="Abertura do Prumo">
+  <svg class="prumi-bal" width="120" height="170" role="img" aria-label="Prumi, o mascote do Prumo"><use href="#prumi-feliz"/></svg>
+  <div class="marca">Prumo<span>.</span></div>
+  <div class="ola" id="sOla"></div>
+  <div class="pills" id="sPills"></div>
+  <div class="barra-xp" id="sXp"></div>
+  <div class="pend" id="sPend"></div>
+  <div class="toque">toque para entrar</div>
+</div>
 <div id="shell">
   <header id="topo">
     <h1>Prumo<span>.</span></h1>
-    <div style="display:flex;gap:8px">
+    <div style="display:flex;gap:7px;align-items:center">
+      <span id="topoJogo" style="display:flex;gap:6px"></span>
       <button class="icone" id="bSync" aria-label="Atualizar" onclick="atualizar(true)"></button>
-      <button class="icone" aria-label="Ajustes" onclick="irPara('mais')"></button>
     </div>
   </header>
   <main id="app"></main>
@@ -178,25 +276,26 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 <div id="fundo" onclick="fecharPainel()"></div>
 <div id="painel" role="dialog" aria-modal="true"><div class="alca"></div><div id="painelC"></div></div>
 <div id="aviso" role="status"></div>
+<div id="festa" role="status"><svg width="34" height="48" aria-hidden="true"><use href="#prumi-festa"/></svg><div><b id="festaT"></b><small id="festaS"></small></div></div>
 
 <script>
 "use strict";
+const INICIO_APP = Date.now();
 /* ============================ ícones ============================ */
 const IC = {
   inicio:'<path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
-  semana:'<rect x="3.5" y="5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
   extrato:'<path d="M6 4h12v16l-3-2-3 2-3-2-3 2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9 9h6M9 13h6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
-  lancar:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
-  ajustes:'<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
   revisar:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.2 12.4l2.6 2.6 5-5.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
-  contas:'<rect x="3" y="6" width="18" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M3 10.5h18M7 15h4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
-  mais:'<circle cx="6" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="12" r="1.6" fill="currentColor"/>',
+  acertos:'<path d="M4 8h13l-3-3M20 16H7l3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+  perfil:'<path d="M12 3v3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M12 21l-5.5-9.5C5.4 9 7.6 6.5 12 6.5s6.6 2.5 5.5 5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>',
   sync:'<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
   esq:'<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   dir:'<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  fogo:'<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1.2-3.6 2.4-4.6.2 1.6 1 2.6 2 3 .1-3 -.6-5.6.6-8.4z" fill="currentColor"/>',
+  estrela:'<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor"/>',
 };
 const ic = (n, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${IC[n]}</svg>`;
-document.querySelector('[aria-label="Ajustes"]').innerHTML = ic("ajustes");
+const prumi = (humor = "feliz", w = 40, extra = "") => `<svg width="${w}" height="${Math.round(w * 1.42)}" viewBox="0 0 120 170" ${extra || 'aria-hidden="true"'}><use href="#prumi-${humor}"/></svg>`;
 document.getElementById("bSync").innerHTML = ic("sync");
 
 /* ============================ utilitários ============================ */
@@ -215,11 +314,25 @@ const DIAS = ["seg","ter","qua","qui","sex","sáb","dom"];
 const nomeMes = (ym) => { const m = MESES[Number(ym.slice(5)) - 1]; return `${m[0].toUpperCase()}${m.slice(1)} ${ym.slice(0, 4)}`; };
 const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const diaLongo = (iso) => { const d = new Date(iso + "T12:00:00Z"); return `${DIAS[(d.getUTCDay() + 6) % 7]}, ${ddmm(iso)}`; };
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 let tAviso;
 function avisar(msg) { const a = $("aviso"); a.textContent = msg; a.classList.add("on"); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove("on"), 2600); }
+const semMovimento = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function ganhou(xp) {
+  if (!xp || semMovimento()) return;
+  const e = document.createElement("div"); e.className = "ganho"; e.textContent = `+${xp} XP`;
+  document.body.appendChild(e); setTimeout(() => e.remove(), 1100);
+}
+// Botão de dois toques: o primeiro pede confirmação, o segundo executa.
+function doisToques(btn, texto = "Toque de novo para confirmar") {
+  if (btn.dataset.armado) return true;
+  btn.dataset.armado = "1"; const orig = btn.textContent; btn.textContent = texto;
+  setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armado; btn.textContent = orig; } }, 3500);
+  return false;
+}
 
 /* ============================ configuração e API ============================ */
-const CFG_KEY = "prumo-cfg-v1", CACHE_KEY = "prumo-dados-v1", UI_KEY = "prumo-ui-v1";
+const CFG_KEY = "prumo-cfg-v1", CACHE_KEY = "prumo-dados-v1", UI_KEY = "prumo-ui-v2", JOGO_KEY = "prumo-jogo-v1";
 let CFG = {};
 try { CFG = JSON.parse(localStorage.getItem(CFG_KEY) || "{}") || {}; } catch (e) {}
 // Configuração por link: .../#ref=xxxx&chave=yyyy (salva e some do endereço)
@@ -246,8 +359,8 @@ async function api(acao, corpo = {}) {
 }
 
 /* ============================ dados ============================ */
-let D = null; // { contas, investimentos, categorias, itens, transacoes, geradoEm }
-let TIPO = {}, CONTA = {};
+let D = null;
+let TIPO = {}, CONTA = {}, SUBS = {}, ROTULO = {}, TITS = [], TIT = {}, METAS = {}, DIARIO = [];
 try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); if (c && !CFG.exemplo) prepararDados(c); } catch (e) {}
 
 function prepararDados(d) {
@@ -257,9 +370,13 @@ function prepararDados(d) {
   SUBS = {};
   for (const s of d.subcategorias || []) (SUBS[s.categoria] = SUBS[s.categoria] || []).push(s.nome);
   for (const t of d.transacoes) t.valor = Number(t.valor);
+  TITS = (d.titulares && d.titulares.length ? d.titulares : [{ nome: "Lucas", tipo: "proprio", ordem: 0 }, { nome: "Empresa", tipo: "empresa", ordem: 90 }]).slice();
+  TITS.sort((a, b) => (a.ordem ?? 100) - (b.ordem ?? 100) || a.nome.localeCompare(b.nome, "pt-BR"));
+  TIT = Object.fromEntries(TITS.map((t) => [t.nome, t]));
+  METAS = Object.fromEntries((d.metas || []).map((m) => [m.categoria, Number(m.teto)]));
+  DIARIO = (d.diario || []).slice();
   montarRotulos();
 }
-let SUBS = {}, ROTULO = {};
 // Banco real, sem o nome do conector ("MeuPluggy"). Se faltar, deduz pelo nome da conta.
 function bancoDe(c) {
   const i = String(c.instituicao || "");
@@ -288,7 +405,21 @@ function montarRotulos() {
   for (const c of D.contas || []) ROTULO[c.id] = cont[base[c.id]] > 1 && c.tipo !== "MANUAL" ? `${base[c.id]} · ${c.nome}` : base[c.id];
 }
 const nomeConta = (id) => ROTULO[id] || (CONTA[id] ? CONTA[id].nome : "Conta");
-const manual = (t) => t.id.startsWith("manual-") || t.id.startsWith("ticket-");
+
+/* ---------- titulares (dono das compras do cartão do C6) ---------- */
+const contaComDono = (c) => !!c && c.tipo === "CREDIT" && /\bc6\b/i.test(`${bancoDe(c)} ${c.nome || ""}`);
+const temDono = (t) => contaComDono(CONTA[t.conta_id]);
+const proprio = () => (TITS.find((x) => x.tipo === "proprio") || { nome: "Lucas" }).nome;
+const donoDe = (t) => (temDono(t) && t.titular && TIT[t.titular] ? t.titular : proprio());
+const ehMeu = (t) => !temDono(t) || !t.titular || !TIT[t.titular] || TIT[t.titular].tipo === "proprio";
+const outros = () => TITS.filter((x) => x.tipo !== "proprio");
+const CORES_PESSOA = ["var(--lor)", "#F59FC6", "#9BE3D0", "#E6C27A"];
+function corDono(nome) {
+  const t = TIT[nome]; if (!t || t.tipo === "proprio") return "var(--acc)";
+  if (t.tipo === "empresa") return "var(--emp)";
+  const pessoas = TITS.filter((x) => x.tipo === "pessoa");
+  return CORES_PESSOA[Math.max(0, pessoas.findIndex((x) => x.nome === nome)) % CORES_PESSOA.length];
+}
 
 // Valor com sinal do ponto de vista da categoria: despesa soma débito e abate estorno;
 // receita soma crédito. Fatura, transferência própria e investimento não contam.
@@ -298,10 +429,12 @@ function assinado(t) {
   if (tp === "receita") return { tp, v: t.direcao === "CREDIT" ? t.valor : -t.valor };
   return { tp: t.categoria ? "neutro" : null, v: 0 };
 }
+// Totais do Lucas: compras do cartão do C6 de outra pessoa ou da empresa ficam de fora.
 function totais(txs) {
   let ent = 0, desp = 0, sem = 0;
   const cat = new Map();
   for (const t of txs) {
+    if (!ehMeu(t)) continue;
     if (!t.categoria) { sem++; continue; }
     const { tp, v } = assinado(t);
     if (tp === "despesa") { desp += v; cat.set(t.categoria, (cat.get(t.categoria) || 0) + v); }
@@ -312,6 +445,24 @@ function totais(txs) {
 const entre = (de, ate) => D.transacoes.filter((t) => t.data >= de && t.data <= ate);
 const doMes = (ym) => D.transacoes.filter((t) => mesDe(t.data) === ym);
 
+// Quanto cada pessoa ou a empresa deve: compras dela no cartão, menos estornos, ainda não acertadas.
+function valorDevido(t) { return t.direcao === "DEBIT" ? t.valor : -t.valor; }
+const conta3 = (t) => temDono(t) && t.titular && TIT[t.titular] && TIT[t.titular].tipo !== "proprio" && TIPO[t.categoria] !== "neutro";
+const pendentesDe = (nome) => D.transacoes.filter((t) => conta3(t) && t.titular === nome && !t.acertado_em);
+const devido = (nome) => pendentesDe(nome).reduce((s, t) => s + valorDevido(t), 0) - recebidosDe(nome).reduce((s, t) => s + t.valor, 0);
+// Entradas que pagam o que alguém deve: "Reembolso" na conta (ex.: Itaú) para a empresa,
+// "Transferência <nome>" para uma pessoa. Ainda não casadas com as compras.
+const catRecebe = (nome) => (TIT[nome] && TIT[nome].tipo === "empresa" ? "Reembolso" : `Transferência ${nome}`);
+const recebidosDe = (nome) => (D ? D.transacoes.filter((t) => t.direcao === "CREDIT" && t.categoria === catRecebe(nome) && !t.acertado_em && !(CONTA[t.conta_id] && CONTA[t.conta_id].tipo === "CREDIT")) : []);
+// Compras em aberto que somam o valor recebido: uma de valor igual ou as mais antigas em sequência.
+function casarCom(valor, pend) {
+  const ord = pend.slice().sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
+  const um = ord.find((t) => Math.abs(valorDevido(t) - valor) < 0.015); if (um) return [um];
+  let soma = 0; const out = [];
+  for (const t of ord) { soma += valorDevido(t); out.push(t); if (Math.abs(soma - valor) < 0.015) return out; if (soma > valor + 0.015) break; }
+  return null;
+}
+
 async function atualizar(sincronizar = false) {
   if (!configurado()) return;
   const b = $("bSync").firstElementChild; b && b.classList.add("girando");
@@ -321,32 +472,136 @@ async function atualizar(sincronizar = false) {
     prepararDados(d);
     if (!CFG.exemplo) try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
     if (sincronizar) avisar("Atualizado");
+    registrarDia();
     render();
+    conferirConquistas();
   } catch (e) {
     avisar(e.message === "Failed to fetch" ? "Sem conexão com o servidor" : e.message);
-  } finally { b && b.classList.remove("girando"); }
+  } finally { b && b.classList.remove("girando"); prontoSplash(); }
 }
 
-/* ============================ estado de tela ============================ */
-let UI = { aba: "inicio", visao: "mes", banco: "", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), filtro: "todas", conta: "", busca: "", diaSel: null };
-try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), diaSel: null }); } catch (e) {}
-const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ aba: UI.aba === "revisar" ? "inicio" : UI.aba, filtro: UI.filtro, conta: UI.conta, visao: UI.visao })); } catch (e) {} };
-
-const ABAS = [["inicio", "Início"], ["revisar", "Revisar"], ["extrato", "Extrato"], ["contas", "Contas"], ["mais", "Mais"]];
-const fila = () => D.transacoes.filter((t) => !REVISADAS.has(t.id) && (!t.categoria || t.origem_categoria === "ia"));
+/* ============================ fila de revisão ============================ */
+// Entra na fila: sem categoria, categoria da IA, ou compra recente do cartão do C6 sem dono confirmado.
 const REVISADAS = new Set();
+const precisaCategoria = (t) => !t.categoria || t.origem_categoria === "ia";
+const precisaDono = (t) => temDono(t) && !t.origem_titular && t.data >= somarDias(hojeISO(), -60) && TIPO[t.categoria] !== "neutro" && TIPO[t.categoria] !== "receita";
+const fila = () => D.transacoes.filter((t) => !REVISADAS.has(t.id) && (precisaCategoria(t) || precisaDono(t)));
+
+/* ============================ jogo ============================ */
+const NIVEIS = [["Fundação", 0], ["Alvenaria", 100], ["Estrutura", 250], ["Encarregado", 500], ["Mestre de obras", 900], ["Engenheiro", 1500], ["Coordenador", 2500]];
+function sequencia() {
+  const z = new Set(DIARIO.filter((d) => d.zerou).map((d) => d.dia));
+  let dia = z.has(hojeISO()) ? hojeISO() : somarDias(hojeISO(), -1), n = 0;
+  while (z.has(dia)) { n++; dia = somarDias(dia, -1); }
+  let melhor = 0, atual = 0, ant = null;
+  for (const d of [...z].sort()) { atual = ant && somarDias(ant, 1) === d ? atual + 1 : 1; melhor = Math.max(melhor, atual); ant = d; }
+  return { atual: n, melhor };
+}
+// Semanas fechadas com gasto abaixo da média das 4 anteriores (últimas 12 semanas).
+function semanasNoPrumo() {
+  const atual = inicioSemana(hojeISO()); let n = 0;
+  for (let k = 1; k <= 12; k++) {
+    const ini = somarDias(atual, -7 * k);
+    const v = totais(entre(ini, somarDias(ini, 6))).desp;
+    const ant = [1, 2, 3, 4].map((j) => totais(entre(somarDias(ini, -7 * j), somarDias(ini, -7 * j + 6))).desp).filter((x) => x > 0);
+    if (ant.length >= 2 && v > 0 && v < ant.reduce((s, x) => s + x, 0) / ant.length) n++;
+  }
+  return n;
+}
+function dentroDasMetas(ym) {
+  const cats = Object.keys(METAS); if (!cats.length) return false;
+  const t = totais(doMes(ym)); if (t.desp <= 0) return false;
+  return cats.every((c) => (t.cat.get(c) || 0) <= METAS[c]);
+}
+function jogo() {
+  const revisadas = D.transacoes.filter((t) => t.revisado_em).length;
+  const zerados = DIARIO.filter((d) => d.zerou).length;
+  const semanas = semanasNoPrumo();
+  const acertos = new Set(D.transacoes.filter((t) => t.acertado_em).map((t) => String(t.acertado_em).slice(0, 16))).size;
+  const seq = sequencia();
+  const xp = revisadas * 10 + zerados * 20 + semanas * 50 + acertos * 30;
+  let i = 0; while (i + 1 < NIVEIS.length && xp >= NIVEIS[i + 1][1]) i++;
+  const prox = NIVEIS[i + 1];
+  const conquistas = [
+    ["primeira", "Primeira conferida", "conferir 1 transação", revisadas >= 1],
+    ["caixa", "Caixa zerada", "zerar a fila de revisão", zerados >= 1],
+    ["semana", "Semana no prumo", "fechar semana abaixo da média", semanas >= 1],
+    ["acerto", "Contas acertadas", "acertar com alguém ou com a empresa", acertos >= 1],
+    ["sete", "Sete dias", "7 dias seguidos no prumo", seq.melhor >= 7],
+    ["meta", "Dentro da meta", "fechar o mês sem estourar teto", dentroDasMetas(somarMeses(mesDe(hojeISO()), -1))],
+    ["olho", "Olho de engenheiro", `100 conferidas (${Math.min(revisadas, 100)}/100)`, revisadas >= 100],
+    ["trinta", "Trinta dias", "30 dias seguidos no prumo", seq.melhor >= 30],
+  ].map(([id, nome, desc, ok]) => ({ id, nome, desc, ok }));
+  return { xp, nivel: i + 1, nomeNivel: NIVEIS[i][0], base: NIVEIS[i][1], prox, seq, revisadas, conquistas };
+}
+let JOGO_VISTO = null;
+try { JOGO_VISTO = JSON.parse(localStorage.getItem(JOGO_KEY) || "null"); } catch (e) {}
+function guardarJogo(j) { JOGO_VISTO = { conq: j.conquistas.filter((c) => c.ok).map((c) => c.id), nivel: j.nivel }; try { localStorage.setItem(JOGO_KEY, JSON.stringify(JOGO_VISTO)); } catch (e) {} }
+let tFesta;
+function festa(titulo, sub) {
+  $("festaT").textContent = titulo; $("festaS").textContent = sub || "";
+  $("festa").classList.add("on"); clearTimeout(tFesta); tFesta = setTimeout(() => $("festa").classList.remove("on"), 3200);
+}
+// Mostra a festa de conquista nova ou de nível novo, uma vez só.
+function conferirConquistas() {
+  if (!D) return;
+  const j = jogo();
+  if (!JOGO_VISTO) { guardarJogo(j); return; }
+  const novas = j.conquistas.filter((c) => c.ok && !JOGO_VISTO.conq.includes(c.id));
+  if (j.nivel > JOGO_VISTO.nivel) festa(`Nível ${j.nivel}: ${j.nomeNivel}`, "Subiu de nível");
+  else if (novas.length) festa(`Conquista: ${novas[0].nome}`, novas[0].desc);
+  guardarJogo(j);
+}
+let DIA_REGISTRADO = null;
+function registrarDia() {
+  if (!D) return;
+  const hoje = hojeISO(), zerou = fila().length === 0, r = DIARIO.find((d) => d.dia === hoje);
+  if (DIA_REGISTRADO === hoje && r && (r.zerou || !zerou)) return;
+  DIA_REGISTRADO = hoje;
+  if (r) r.zerou = r.zerou || zerou; else DIARIO.push({ dia: hoje, zerou });
+  api("dia", { zerou }).catch(() => {});
+}
+function pillsJogo(j) {
+  return `<span class="pill fogo" title="dias seguidos com a fila zerada">${ic("fogo", 15)}${j.seq.atual}</span><button class="pill nv" style="cursor:pointer" onclick="irPara('perfil')" aria-label="Nível ${j.nivel}, ver perfil">${ic("estrela", 15)}Nv ${j.nivel}</button>`;
+}
+function barraNivel(j) {
+  const pct = j.prox ? ((j.xp - j.base) / (j.prox[1] - j.base)) * 100 : 100;
+  return `<div class="xp"><i style="width:${Math.max(3, Math.min(100, pct))}%"></i></div><small class="faint" style="display:block;font-size:12.5px;margin-top:6px">${j.prox ? `${j.xp} XP · faltam ${j.prox[1] - j.xp} para ${j.prox[0]}` : `${j.xp} XP · nível máximo`}</small>`;
+}
+
+/* ============================ abertura ============================ */
+let SPLASH = { pronto: false, fechado: false };
+function saudacao() { const h = new Date(Date.now() - 3 * 3600e3).getUTCHours(); return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; }
+function montarSplash() {
+  $("sOla").textContent = `${saudacao()}, ${D ? proprio() : "Lucas"}`;
+  if (!D) { $("sPills").innerHTML = ""; $("sXp").innerHTML = ""; $("sPend").textContent = configurado() ? "Buscando suas contas…" : ""; return; }
+  const j = jogo(), n = fila().length;
+  $("sPills").innerHTML = `<span class="pill fogo">${ic("fogo", 15)}${plural(j.seq.atual, "dia", "dias")} no prumo</span><span class="pill nv">${ic("estrela", 15)}Nível ${j.nivel}</span>`;
+  $("sXp").innerHTML = barraNivel(j);
+  $("sPend").textContent = n ? `${plural(n, "transação esperando", "transações esperando")} você` : "Tudo conferido. Bom trabalho.";
+}
+function prontoSplash() { SPLASH.pronto = true; montarSplash(); const falta = 1600 - (Date.now() - INICIO_APP); setTimeout(fecharSplash, Math.max(0, falta) + 500); }
+function fecharSplash() { if (SPLASH.fechado) return; SPLASH.fechado = true; $("splash").classList.add("sai"); setTimeout(() => $("splash").remove(), 400); }
+
+/* ============================ estado de tela ============================ */
+let UI = { aba: "inicio", visao: "mes", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), filtro: "todas", conta: "", dono: "", busca: "", diaSel: null, acerto: "" };
+try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), diaSel: null }); } catch (e) {}
+const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ aba: UI.aba === "revisar" ? "inicio" : UI.aba, filtro: UI.filtro, conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto })); } catch (e) {} };
+
+const ABAS = [["inicio", "Início"], ["revisar", "Revisar"], ["extrato", "Extrato"], ["acertos", "Acertos"], ["perfil", "Perfil"]];
 function renderAbas() {
   const n = D ? fila().length : 0;
-  $("abas").innerHTML = ABAS.map(([id, nome]) => `<button class="${UI.aba === id ? "on" : ""}" onclick="irPara('${id}')">${ic(id, 23)}${nome}${id === "revisar" && n ? ` <span class="dot"></span>` : ""}</button>`).join("");
+  $("abas").innerHTML = ABAS.map(([id, nome]) => `<button class="${UI.aba === id ? "on" : ""}" onclick="irPara('${id}')">${ic(id, 23)}${nome}${id === "revisar" && n ? ` <span class="dot" style="background:var(--gold);width:8px;height:8px;margin:0"></span>` : ""}</button>`).join("");
 }
 function irPara(aba) { UI.aba = aba; guardarUI(); render(); $("app").scrollTop = 0; }
 
 function render() {
   renderAbas();
   const el = $("app");
-  if (!configurado()) { el.innerHTML = telaAjustes(); return; }
-  if (!D) { el.innerHTML = `<div class="vazio">Carregando…</div>`; return; }
-  el.innerHTML = ({ inicio: telaInicio, revisar: telaRevisar, extrato: telaExtrato, contas: telaContas, mais: telaMais }[UI.aba] || telaInicio)();
+  $("topoJogo").innerHTML = D && configurado() ? pillsJogo(jogo()) : "";
+  if (!configurado()) { el.innerHTML = telaConexao(); return; }
+  if (!D) { el.innerHTML = `<div class="vazio">${prumi("dorme", 60)}<div style="margin-top:8px">Carregando…</div></div>`; return; }
+  el.innerHTML = ({ inicio: telaInicio, revisar: telaRevisar, extrato: telaExtrato, acertos: telaAcertos, perfil: telaPerfil }[UI.aba] || telaInicio)();
 }
 
 /* ============================ componentes ============================ */
@@ -380,31 +635,53 @@ function variacao(atual, ref, maiorEhBom) {
   const bom = maiorEhBom ? p > 0 : p < 0;
   return `<small class="${bom ? "up" : "down"}">${p > 0 ? "+" : ""}${p}% vs média</small>`;
 }
+function marcaDono(t) {
+  if (!temDono(t)) return "";
+  const d = donoDe(t), ok = t.origem_titular;
+  return `<span class="marca-dono" style="color:${corDono(d)}"><i style="background:${corDono(d)}"></i>${esc(d)}${ok ? "" : "?"}</span>`;
+}
 
-/* ============================ Início (mês) ============================ */
+/* ============================ Início ============================ */
 function alternar() {
   return `<div class="seg topo"><button class="${UI.visao === "mes" ? "on" : ""}" onclick="UI.visao='mes';guardarUI();render()">Mês</button><button class="${UI.visao === "semana" ? "on" : ""}" onclick="UI.visao='semana';guardarUI();render()">Semana</button></div>`;
 }
+function falaPrumi(humor, texto) { return `<div class="fala">${prumi(humor, 36)}<p>${texto}</p></div>`; }
 function cartaoEssencial(txs) {
   let e = 0, n = 0;
-  for (const t of txs) { if (!t.categoria || TIPO[t.categoria] !== "despesa") continue; const v = assinado(t).v; if (t.essencial === true) e += v; else if (t.essencial === false) n += v; }
+  for (const t of txs) { if (!ehMeu(t) || !t.categoria || TIPO[t.categoria] !== "despesa") continue; const v = assinado(t).v; if (t.essencial === true) e += v; else if (t.essencial === false) n += v; }
   const tot = e + n; if (tot <= 0) return "";
   return `<div class="card"><h2>Essencial e não essencial <small>só o que você classificou</small></h2>
     <div class="ess"><i class="e1" style="width:${(e / tot) * 100}%"></i><i class="e2" style="width:${(n / tot) * 100}%"></i></div>
     <div class="essleg"><div><i style="background:var(--acc)"></i>Essencial<b class="num">${brl(e)}</b></div><div style="text-align:right"><i style="background:var(--gold)"></i>Não essencial<b class="num">${brl(n)}</b></div></div></div>`;
 }
-function avisoRevisar() {
-  const n = fila().length;
-  return n ? `<button class="aviso" onclick="irPara('revisar')">${n} para revisar. Toque para confirmar as categorias.</button>` : "";
+function cartaoReceber() {
+  const linhas = outros().map((o) => ({ nome: o.nome, tipo: o.tipo, v: devido(o.nome), n: pendentesDe(o.nome).length })).filter((x) => x.n);
+  if (!linhas.length) return "";
+  return `<div class="card receber"><h2>A receber do C6 <small>toque para acertar</small></h2>${linhas.map((x) => `<button class="tx" data-n="${esc(x.nome)}" onclick="UI.acerto=this.dataset.n;irPara('acertos')"><div class="d"><div><i class="dot" style="background:${corDono(x.nome)}"></i>${esc(x.nome)}${x.tipo === "empresa" ? " (reembolso)" : ""}</div><small>${plural(x.n, "compra", "compras")} em aberto</small></div><b class="num">${brl(x.v)}</b></button>`).join("")}</div>`;
 }
-function telaInicio() {
-  if (UI.visao === "semana") return alternar() + telaSemana();
-  return alternar() + telaMes();
+function cartaoRevisao() {
+  const n = fila().length, desde = somarDias(hojeISO(), -6);
+  const feitas = D.transacoes.filter((t) => t.revisado_em && String(t.revisado_em).slice(0, 10) >= desde).length;
+  const tot = feitas + n;
+  if (!tot) return "";
+  return `<button class="card" style="display:block;width:100%;text-align:left" onclick="irPara('revisar')"><h2>Revisão <small>+10 XP cada</small></h2>
+    <div class="xp verde"><i style="width:${(feitas / tot) * 100}%"></i></div>
+    <div class="sub">${n ? `${feitas} de ${tot} conferidas nos últimos 7 dias. ${n === 1 ? "Falta 1" : `Faltam ${n}`}.` : `Caixa zerada: ${plural(feitas, "conferida", "conferidas")} nos últimos 7 dias.`}</div></button>`;
 }
+function cartaoMetas(t, ym) {
+  const cats = Object.keys(METAS); if (!cats.length) return "";
+  const atual = ym === mesDe(hojeISO());
+  const dia = Number(hojeISO().slice(8)), diasMes = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5), 0)).getUTCDate();
+  const linhas = cats.map((c) => ({ c, v: t.cat.get(c) || 0, teto: METAS[c] })).sort((a, b) => b.v / b.teto - a.v / a.teto);
+  return `<div class="card"><h2>Metas do mês <small>${atual ? plural(diasMes - dia, "dia", "dias") + " até o fim" : "mês fechado"}</small></h2>${linhas.map((x) => {
+    const p = x.v / x.teto, cls = p >= 1 ? "alto" : p >= 0.8 ? "ouro" : "verde";
+    return `<div style="margin-top:10px"><div class="lin" style="display:flex;justify-content:space-between;font-size:14px"><span style="color:var(--tx2)">${esc(x.c)}</span><b class="num fd" style="font-size:15.5px">${brl(x.v)} <span class="faint" style="font-weight:500">de ${brl(x.teto)}</span></b></div><div class="xp ${cls}"><i style="width:${Math.min(100, p * 100)}%"></i></div></div>`;
+  }).join("")}</div>`;
+}
+function telaInicio() { return alternar() + (UI.visao === "semana" ? telaSemana() : telaMes()); }
 function telaMes() {
   const ym = UI.mes, atual = mesDe(hojeISO());
   const t = totais(doMes(ym));
-  // média dos 3 meses anteriores
   const ant = [1, 2, 3].map((n) => totais(doMes(somarMeses(ym, -n))));
   const comHist = ant.filter((a) => a.desp > 0 || a.ent > 0);
   const n = comHist.length || 1;
@@ -412,21 +689,34 @@ function telaMes() {
   for (const a of comHist) for (const [c, v] of a.cat) media.set(c, (media.get(c) || 0) + v / n);
   const mDesp = comHist.reduce((s, a) => s + a.desp, 0) / n, mEnt = comHist.reduce((s, a) => s + a.ent, 0) / n;
 
-  // projeção simples do mês corrente: ritmo diário até hoje
-  let proj = "";
+  let proj = "", ritmo = null;
   if (ym === atual) {
     const dia = Number(hojeISO().slice(8)), diasMes = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5), 0)).getUTCDate();
-    if (dia >= 5 && t.desp > 0) proj = `<small>no ritmo atual: ${brl((t.desp / dia) * diasMes)} no mês</small>`;
+    if (dia >= 5 && t.desp > 0) { ritmo = (t.desp / dia) * diasMes; proj = `<small>no ritmo atual: ${brl(ritmo)} no mês</small>`; }
   }
+  // O Prumi compara a projeção (ou o total do mês fechado) com a média dos 3 meses anteriores.
+  const ref = ritmo ?? t.desp, nomeM = MESES[Number(ym.slice(5)) - 1];
+  let humor = "feliz", texto = `${nomeM[0].toUpperCase()}${nomeM.slice(1)} ainda sem comparação. Confira as transações e eu acompanho.`;
+  if (mDesp > 0 && ref > 0) {
+    const p = Math.round(((ref - mDesp) / mDesp) * 100);
+    if (p > 10) { humor = "preoc"; texto = `${ym === atual ? "No ritmo atual, o mês fecha" : "O mês fechou"} ${p}% acima da média. Vale olhar as categorias.`; }
+    else if (p < -3) texto = `${ym === atual ? "Mês" : "Fechou"} ${-p}% abaixo da média. Tá no prumo.`;
+    else texto = `Gastos alinhados com a média dos últimos meses.`;
+  }
+  const nf = fila().length;
+  if (ym === atual && nf) texto += ` ${plural(nf, "transação espera", "transações esperam")} revisão.`;
 
   return `
+  ${falaPrumi(humor, esc(texto))}
   ${seletor(nomeMes(ym), "mudarMes(-1)", "mudarMes(1)", ym < atual)}
-  ${avisoRevisar()}
   <div class="tiles">
     <div class="tile"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${variacao(t.ent, mEnt, true)}</div>
-    <div class="tile"><span>Despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, mDesp, false)}</div>
+    <div class="tile"><span>Minhas despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, mDesp, false)}</div>
     <div class="tile larga"><span>Saldo do mês</span><b class="num ${t.ent - t.desp >= 0 ? "up" : "down"}">${brl(t.ent - t.desp)}</b>${proj}</div>
   </div>
+  ${cartaoReceber()}
+  ${cartaoRevisao()}
+  ${cartaoMetas(t, ym)}
   <div class="card"><h2>Por categoria <small>vs média 3 meses</small></h2>${barrasCategorias(t.cat, media, "média 3 meses")}</div>
   ${cartaoEssencial(doMes(ym))}`;
 }
@@ -440,27 +730,24 @@ function telaSemana() {
   const media = new Map();
   for (const a of ant) for (const [c, v] of a.cat) media.set(c, (media.get(c) || 0) + v / 4);
   const mDesp = ant.reduce((s, a) => s + a.desp, 0) / 4, mEnt = ant.reduce((s, a) => s + a.ent, 0) / 4;
-
-  // gasto por dia
-  const porDia = [0, 1, 2, 3, 4, 5, 6].map((i) => {
-    const d = somarDias(ini, i);
-    return { d, v: totais(txs.filter((x) => x.data === d)).desp };
-  });
+  const porDia = [0, 1, 2, 3, 4, 5, 6].map((i) => { const d = somarDias(ini, i); return { d, v: totais(txs.filter((x) => x.data === d)).desp }; });
   const maxDia = Math.max(1, ...porDia.map((p) => p.v));
   const sel = porDia.find((p) => p.d === UI.diaSel);
-
-  const maiores = txs.filter((x) => x.direcao === "DEBIT" && TIPO[x.categoria] === "despesa").sort((a, b) => b.valor - a.valor).slice(0, 5);
+  const maiores = txs.filter((x) => ehMeu(x) && x.direcao === "DEBIT" && TIPO[x.categoria] === "despesa").sort((a, b) => b.valor - a.valor).slice(0, 5);
   const rotulo = ini === atual ? "Esta semana" : `${ddmm(ini)} a ${ddmm(fim)}`;
-
+  const p = mDesp > 0 && t.desp > 0 ? Math.round(((t.desp - mDesp) / mDesp) * 100) : null;
+  const fala = p === null ? falaPrumi("feliz", "Semana sem comparação ainda.") : p > 10
+    ? falaPrumi("preoc", `Semana ${p}% acima da média de 4 semanas.`)
+    : falaPrumi("feliz", p < 0 ? `Semana ${-p}% abaixo da média. ${ini < atual ? "Rendeu +50 XP." : "Segura até domingo e ganha +50 XP."}` : "Semana alinhada com a média.");
   return `
-  ${avisoRevisar()}
+  ${fala}
   ${seletor(rotulo, "mudarSemana(-1)", "mudarSemana(1)", ini < atual)}
   <div class="tiles">
     <div class="tile"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${variacao(t.ent, mEnt, true)}</div>
-    <div class="tile"><span>Despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, mDesp, false)}</div>
+    <div class="tile"><span>Minhas despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, mDesp, false)}</div>
   </div>
   <div class="card"><h2>Gasto por dia <small>toque numa coluna</small></h2>
-    <div class="dias">${porDia.map((p, i) => `<button class="dia ${UI.diaSel === p.d ? "sel" : ""}" onclick="UI.diaSel=UI.diaSel==='${p.d}'?null:'${p.d}';render()" aria-label="${DIAS[i]} ${brl(p.v)}"><div class="col" style="height:${(p.v / maxDia) * 118}px"></div><small>${DIAS[i]}</small></button>`).join("")}</div>
+    <div class="dias">${porDia.map((q, i) => `<button class="dia ${UI.diaSel === q.d ? "sel" : ""}" data-d="${q.d}" onclick="UI.diaSel=UI.diaSel===this.dataset.d?null:this.dataset.d;render()" aria-label="${DIAS[i]} ${brl(q.v)}"><div class="col" style="height:${(q.v / maxDia) * 118}px"></div><small>${DIAS[i]}</small></button>`).join("")}</div>
     <div class="dica">${sel ? `${diaLongo(sel.d)}: <b class="num">${brl(sel.v)}</b>` : `média diária: ${brl(t.desp / 7)}`}</div>
   </div>
   <div class="card"><h2>Por categoria <small>vs média 4 semanas</small></h2>${barrasCategorias(t.cat, media, "média 4 semanas")}</div>
@@ -475,14 +762,16 @@ function linhaTx(t) {
   const cls = !t.categoria ? "" : tp === "neutro" ? "neu" : t.direcao === "CREDIT" ? "ent" : "";
   const sinal = t.direcao === "CREDIT" ? "+" : "−";
   const cat = t.categoria ? esc(t.categoria) + (t.subcategoria ? " › " + esc(t.subcategoria) : "") + (t.origem_categoria === "ia" ? `<span class="orig ia">IA</span>` : "") : `<span>a revisar</span>`;
-  return `<button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(t.descricao)}</div><small class="${t.categoria ? "" : "sem"}">${esc(nomeConta(t.conta_id))} · ${cat}${t.parcela ? " · " + esc(t.parcela) : ""}${t.status === "PENDING" ? " · pendente" : ""}</small></div><b class="num ${cls}">${sinal} ${brl(t.valor)}</b></button>`;
+  return `<button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(t.descricao)}</div><small class="${t.categoria ? "" : "sem"}">${marcaDono(t)}${esc(nomeConta(t.conta_id))} · ${cat}${t.parcela ? " · " + esc(t.parcela) : ""}${t.status === "PENDING" ? " · pendente" : ""}</small></div><b class="num ${cls}">${sinal} ${brl(t.valor)}</b></button>`;
 }
 function telaExtrato() {
   const contas = [...new Set(D.transacoes.map((t) => t.conta_id))].sort((a, b) => nomeConta(a).localeCompare(nomeConta(b), "pt-BR"));
+  const comDono = D.transacoes.some(temDono);
   let txs = D.transacoes;
-  if (UI.filtro === "sem") txs = txs.filter((t) => !t.categoria);
+  if (UI.filtro === "sem") txs = txs.filter((t) => precisaCategoria(t) || precisaDono(t));
   else if (UI.filtro.startsWith("cat:")) txs = txs.filter((t) => t.categoria === UI.filtro.slice(4));
   if (UI.conta) txs = txs.filter((t) => t.conta_id === UI.conta);
+  if (UI.dono && comDono) txs = txs.filter((t) => temDono(t) && donoDe(t) === UI.dono);
   const q = UI.busca.trim().toLowerCase();
   if (q) txs = txs.filter((t) => t.descricao.toLowerCase().includes(q) || String(t.valor).includes(q.replace(",", ".")));
   const mostrar = txs.slice(0, 300);
@@ -501,17 +790,26 @@ function telaExtrato() {
     <button class="chip ${!UI.conta ? "on" : ""}" onclick="UI.conta='';guardarUI();render()">Todas as contas</button>
     ${contas.map((c) => `<button class="chip ${UI.conta === c ? "on" : ""}" data-c="${esc(c)}" onclick="UI.conta=this.dataset.c;guardarUI();render()">${esc(nomeConta(c))}</button>`).join("")}
   </div>
+  ${comDono ? `<div class="chips" style="margin-top:2px"><button class="chip ${!UI.dono ? "on" : ""}" onclick="UI.dono='';guardarUI();render()">Todos os donos</button>${TITS.map((x) => `<button class="chip ${UI.dono === x.nome ? "on" : ""}" data-n="${esc(x.nome)}" onclick="UI.dono=this.dataset.n;guardarUI();render()"><i class="dot" style="background:${corDono(x.nome)}"></i>${esc(x.nome)}</button>`).join("")}</div>` : ""}
   <div class="card" style="padding-top:4px">${html || `<div class="vazio">Nada por aqui.</div>`}</div>
   ${txs.length > 300 ? `<div class="sub" style="text-align:center;margin-top:10px">Mostrando 300 de ${txs.length}. Use a busca para achar o resto.</div>` : ""}`;
 }
 
 /* ============================ painel da transação ============================ */
-let TX_ABERTA = null, APLICAR_PARECIDAS = true;
+let REV = null; // escolha em andamento no cartão de revisão
+let TX_ABERTA = null, APLICAR_PARECIDAS = true, SEL = { cat: null, sub: null, ess: null, dono: null, lembrar: "padrao" };
 function abrirTx(id) {
   TX_ABERTA = D.transacoes.find((t) => t.id === id); if (!TX_ABERTA) return;
-  APLICAR_PARECIDAS = true; SEL = { cat: TX_ABERTA.categoria || null, sub: TX_ABERTA.subcategoria || null, ess: typeof TX_ABERTA.essencial === "boolean" ? TX_ABERTA.essencial : null }; desenharPainelTx(); abrirPainel();
+  const t = TX_ABERTA;
+  APLICAR_PARECIDAS = true;
+  SEL = { cat: t.categoria || null, sub: t.subcategoria || null, ess: typeof t.essencial === "boolean" ? t.essencial : null, dono: temDono(t) ? (t.titular && TIT[t.titular] ? t.titular : sugestaoDono(t).nome) : null, lembrar: "padrao" };
+  desenharPainelTx(); abrirPainel();
 }
-let SEL = { cat: null, sub: null, ess: null };
+function seletorDono(o, v, sugerido, redesenho, final) {
+  return `<div class="grupo" style="margin-top:14px">De quem é a compra?</div>
+    <div class="donos">${TITS.map((x) => `<button class="${o.dono === x.nome ? "on" : ""} ${sugerido === x.nome ? "sug" : ""}" data-n="${esc(x.nome)}" onclick="${v}.dono=this.dataset.n;${redesenho}">${esc(x.nome)}</button>`).join("")}</div>
+    <div class="seg" style="margin-top:10px"><button class="${o.lembrar === "padrao" ? "on" : ""}" onclick="${v}.lembrar='padrao';${redesenho}">Lembrar o local</button>${final ? `<button class="${o.lembrar === "cartao" ? "on" : ""}" onclick="${v}.lembrar='cartao';${redesenho}">Cartão final ${esc(final)}</button>` : ""}<button class="${o.lembrar === "" ? "on" : ""}" onclick="${v}.lembrar='';${redesenho}">Só esta</button></div>`;
+}
 function desenharPainelTx() {
   const t = TX_ABERTA;
   const grupos = { despesa: "Despesas", receita: "Receitas", neutro: "Não entram no resumo" };
@@ -520,182 +818,294 @@ function desenharPainelTx() {
   const desp = SEL.cat && TIPO[SEL.cat] === "despesa";
   $("painelC").innerHTML = `
     <h3>${esc(t.descricao)}</h3>
-    <div class="sub">${diaLongo(t.data)} · ${esc(nomeConta(t.conta_id))} · <b class="num">${t.direcao === "CREDIT" ? "+" : "−"} ${brl(t.valor)}</b></div>
+    <div class="sub">${diaLongo(t.data)} · ${esc(nomeConta(t.conta_id))}${t.final_cartao ? " final " + esc(t.final_cartao) : ""} · <b class="num">${t.direcao === "CREDIT" ? "+" : "−"} ${brl(t.valor)}</b></div>
+    ${temDono(t) ? seletorDono(SEL, "SEL", sugestaoDono(t).nome, "desenharPainelTx()", t.final_cartao) : ""}
     ${Object.entries(grupos).map(([tp, nome]) => `<div class="grupo" style="margin-top:14px">${nome}</div><div class="grade">${cats.filter((c) => c.tipo === tp).map((c) => `<button class="chip ${SEL.cat === c.nome ? "on" : ""}" data-c="${esc(c.nome)}" onclick="escolherCat(this.dataset.c)">${esc(c.nome)}</button>`).join("")}</div>`).join("")}
     ${subs.length ? `<div class="grupo" style="margin-top:14px">Subcategoria</div><div class="grade">${subs.map((x) => `<button class="chip ${SEL.sub === x ? "on" : ""}" data-s="${esc(x)}" onclick="SEL.sub=SEL.sub===this.dataset.s?null:this.dataset.s;desenharPainelTx()">${esc(x)}</button>`).join("")}</div>` : ""}
     ${desp ? `<div class="grupo" style="margin-top:14px">É essencial?</div><div class="seg"><button class="${SEL.ess === true ? "on" : ""}" onclick="SEL.ess=SEL.ess===true?null:true;desenharPainelTx()">Essencial</button><button class="${SEL.ess === false ? "on" : ""}" onclick="SEL.ess=SEL.ess===false?null:false;desenharPainelTx()">Não essencial</button></div>` : ""}
-    ${manual(t) ? "" : `<label style="display:flex;gap:10px;align-items:center;margin-top:16px;font-size:14px;color:var(--tx2)"><input type="checkbox" style="width:22px;min-height:22px;margin:0;appearance:auto;-webkit-appearance:auto" ${APLICAR_PARECIDAS ? "checked" : ""} onchange="APLICAR_PARECIDAS=this.checked"> Aplicar também às parecidas e às próximas</label>`}
+    <label class="lembrar"><input type="checkbox" ${APLICAR_PARECIDAS ? "checked" : ""} onchange="APLICAR_PARECIDAS=this.checked"> Usar a mesma categoria nas parecidas e nas próximas</label>
     <button class="btn" onclick="salvarTx(this)" ${SEL.cat ? "" : "disabled"}>Salvar</button>
-    ${manual(t) ? `<button class="btn perigo" onclick="apagarTx()">Apagar lançamento</button>` : ""}
     <button class="btn sec" onclick="fecharPainel()">Fechar</button>`;
 }
 function escolherCat(c) {
   if (SEL.cat !== c) { SEL.cat = c; SEL.sub = null; SEL.ess = null; }
   desenharPainelTx();
 }
+// Grava categoria e dono. Devolve quantas parecidas mudaram junto.
+async function gravarRevisao(t, s, regraCat) {
+  let afetadas = 0, xp = 0;
+  const mudouCat = s.cat !== t.categoria || s.sub !== (t.subcategoria || null) || s.ess !== (typeof t.essencial === "boolean" ? t.essencial : null) || precisaCategoria(t);
+  if (mudouCat) {
+    const r = await api("categoria", { id: t.id, categoria: s.cat, subcategoria: s.sub, essencial: s.ess, regra: regraCat });
+    afetadas += r.afetadas || 0; xp += t.origem_categoria === "manual" ? 0 : s.cat !== t.categoria && t.categoria ? 15 : 10;
+    Object.assign(t, { categoria: s.cat, subcategoria: s.sub, essencial: s.ess, origem_categoria: "manual", revisado_em: new Date().toISOString() });
+  }
+  if (temDono(t) && s.dono && (s.dono !== t.titular || !t.origem_titular || t.origem_titular !== "manual")) {
+    const r = await api("titular", { id: t.id, titular: s.dono, regra: s.lembrar || null });
+    afetadas += r.afetadas || 0; xp += 5;
+    Object.assign(t, { titular: s.dono, origem_titular: "manual", revisado_em: new Date().toISOString() });
+  }
+  return { afetadas, xp };
+}
 async function salvarTx(btn) {
   const t = TX_ABERTA; if (!SEL.cat) return;
   btn.disabled = true;
   try {
-    const r = await api("categoria", { id: t.id, categoria: SEL.cat, subcategoria: SEL.sub, essencial: SEL.ess, regra: !manual(t) && APLICAR_PARECIDAS });
-    Object.assign(t, { categoria: SEL.cat, subcategoria: SEL.sub, essencial: SEL.ess, origem_categoria: "manual" });
-    fecharPainel();
-    avisar(r.afetadas ? `${SEL.cat}, e mais ${r.afetadas} parecida${r.afetadas > 1 ? "s" : ""}` : `Agora é ${SEL.cat}`);
-    if (r.afetadas) await atualizar(); else render();
+    const r = await gravarRevisao(t, SEL, APLICAR_PARECIDAS);
+    fecharPainel(); ganhou(r.xp);
+    avisar(r.afetadas ? `Salvo, e mais ${plural(r.afetadas, "parecida", "parecidas")}` : "Salvo");
+    if (r.afetadas) await atualizar(); else { render(); conferirConquistas(); }
   } catch (e) { btn.disabled = false; avisar(e.message); }
-}
-async function apagarTx() {
-  const t = TX_ABERTA;
-  if (!confirm("Apagar este lançamento?")) return;
-  try { await api("apagar", { id: t.id }); D.transacoes = D.transacoes.filter((x) => x.id !== t.id); fecharPainel(); render(); avisar("Apagado"); }
-  catch (e) { avisar(e.message); }
 }
 function abrirPainel() { $("fundo").classList.add("on"); $("painel").classList.add("on"); }
 function fecharPainel() { $("fundo").classList.remove("on"); $("painel").classList.remove("on"); }
 
 /* ============================ Revisar ============================ */
-// Uma transação por vez. A sugestão é a categoria atual (da IA ou das regras) ou a mais usada para descrição parecida.
+// A sugestão é a categoria atual (da IA ou das regras) ou a mais usada para descrição parecida.
+const chaveDesc = (d) => (d || "").toLowerCase().split(/[^a-zà-ú0-9]+/).filter((x) => x.length > 2)[0];
 function sugestao(t) {
   if (t.categoria) return { cat: t.categoria, sub: t.subcategoria, ess: t.essencial };
-  const k = (t.descricao || "").toLowerCase().split(/[^a-zà-ú0-9]+/).filter((x) => x.length > 2)[0];
-  if (!k) return null;
+  const k = chaveDesc(t.descricao); if (!k) return null;
   const cont = {};
   for (const x of D.transacoes) if (x.categoria && x.origem_categoria !== "ia" && x.descricao.toLowerCase().includes(k)) cont[x.categoria] = (cont[x.categoria] || 0) + 1;
   const m = Object.entries(cont).sort((a, b) => b[1] - a[1])[0];
   return m ? { cat: m[0] } : null;
 }
+// Dono sugerido: regra gravada, depois histórico de compras parecidas, senão o próprio Lucas.
+function sugestaoDono(t) {
+  if (t.titular && TIT[t.titular]) return { nome: t.titular, motivo: t.origem_titular === "cartao" ? `cartão final ${t.final_cartao}` : t.origem_titular === "regra" ? "regra deste local" : "definido por você" };
+  if (t.final_cartao) {
+    const mesmos = D.transacoes.filter((x) => x.final_cartao === t.final_cartao && x.origem_titular === "manual");
+    const c = {}; for (const x of mesmos) c[x.titular] = (c[x.titular] || 0) + 1;
+    const m = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+    if (m && m[1] >= 3 && m[1] / mesmos.length >= 0.8 && TIT[m[0]]) return { nome: m[0], motivo: `${m[1]} de ${mesmos.length} do cartão final ${t.final_cartao}` };
+  }
+  const k = chaveDesc(t.descricao);
+  if (k) {
+    const par = D.transacoes.filter((x) => x.id !== t.id && temDono(x) && x.origem_titular && x.descricao.toLowerCase().includes(k));
+    const c = {}; for (const x of par) c[x.titular] = (c[x.titular] || 0) + 1;
+    const m = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+    if (m && TIT[m[0]]) return { nome: m[0], motivo: `assim em ${m[1]} de ${par.length} parecidas` };
+  }
+  return { nome: proprio(), motivo: "sem pista, ficou com você" };
+}
 function telaRevisar() {
   const f = fila();
-  const total = D.transacoes.filter((t) => !t.categoria || t.origem_categoria === "ia").length;
-  if (!f.length) return `<div class="card rev"><div class="alvo">Tudo revisado</div><div class="sub">Nenhuma transação esperando confirmação. As novas aparecem aqui quando chegarem.</div><button class="btn" onclick="irPara('inicio')">Ver o início</button></div>`;
-  const t = f[0], s = sugestao(t);
-  const feitas = total - f.length;
-  return `<div class="sub" style="margin-top:6px">${f.length} para revisar</div>
-  <div class="prog"><i style="width:${total ? (feitas / total) * 100 : 0}%"></i></div>
+  if (!f.length) {
+    const j = jogo();
+    return `<div class="card rev" style="text-align:center">${prumi("festa", 90)}<div class="alvo" style="margin-top:6px">Caixa zerada</div><div class="sub">Nada esperando confirmação. ${plural(j.seq.atual, "dia seguido", "dias seguidos")} no prumo.</div><button class="btn" onclick="irPara('inicio')">Ver o início</button></div>`;
+  }
+  const t = f[0], s = sugestao(t), sd = temDono(t) ? sugestaoDono(t) : null;
+  if (!REV || REV.id !== t.id) REV = { id: t.id, cat: s ? s.cat : null, sub: s ? s.sub || null : null, ess: s && typeof s.ess === "boolean" ? s.ess : null, dono: sd ? sd.nome : null, lembrar: "padrao" };
+  const desde = somarDias(hojeISO(), -6);
+  const feitas = D.transacoes.filter((x) => x.revisado_em && String(x.revisado_em).slice(0, 10) >= desde).length;
+  const total = feitas + f.length;
+  const blocoDono = sd ? seletorDono(REV, "REV", sd.nome, "render()", t.final_cartao) : "";
+  return `<div class="periodo" style="margin-top:6px"><b>${plural(f.length, "para revisar", "para revisar")}</b><span class="pill nv">+${(precisaCategoria(t) ? 10 : 0) + (sd && !t.origem_titular ? 5 : 0)} XP</span></div>
+  <div class="xp verde"><i style="width:${total ? (feitas / total) * 100 : 0}%"></i></div>
   <div class="card rev">
-    <div class="sub">${diaLongo(t.data)} · ${esc(nomeConta(t.conta_id))}</div>
+    <div class="sub">${diaLongo(t.data)} · ${esc(nomeConta(t.conta_id))}${t.final_cartao ? " final " + esc(t.final_cartao) : ""}</div>
     <div class="alvo">${esc(t.descricao)}</div>
     <div class="val num ${t.direcao === "CREDIT" ? "up" : ""}">${t.direcao === "CREDIT" ? "+" : "−"} ${brl(t.valor)}</div>
-    ${s ? `<div class="sug"><span>${t.categoria ? "Categoria atual" + (t.origem_categoria === "ia" ? " (sugerida pela IA)" : "") : "Sugestão"}</span><b>${esc(s.cat)}${s.sub ? " › " + esc(s.sub) : ""}</b></div>
-    <button class="btn" data-c="${esc(s.cat)}" data-s="${esc(s.sub || "")}" onclick="confirmarRev(this)">Confirmar</button>` : `<div class="sub" style="margin-top:14px">Sem sugestão para esta. Escolha a categoria.</div>`}
+    ${REV.cat ? `<div class="sug"><span>${t.categoria && REV.cat === t.categoria ? "Categoria atual" + (t.origem_categoria === "ia" ? " (sugerida pela IA)" : "") : "Sugestão"}</span><b>${esc(REV.cat)}${REV.sub ? " › " + esc(REV.sub) : ""}</b></div>` : `<div class="sub" style="margin-top:14px">Sem sugestão de categoria. Toque em Trocar.</div>`}
+    ${sd ? `<div class="sub" style="margin-top:12px">Sugestão de dono: <span style="color:${corDono(sd.nome)}">${esc(sd.nome)}</span>, ${esc(sd.motivo)}</div>` : ""}
+    <div id="blocoDono">${blocoDono}</div>
+    <button class="btn" onclick="confirmarRev(this)" ${REV.cat ? "" : "disabled"}>Confirmar</button>
     <button class="btn sec" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)">Trocar categoria</button>
-    <button class="btn sec" onclick="REVISADAS.add('${esc(t.id)}');render()">Pular</button>
+    <button class="btn sec" data-id="${esc(t.id)}" onclick="REVISADAS.add(this.dataset.id);REV=null;render()">Pular</button>
   </div>`;
 }
 async function confirmarRev(b) {
-  const t = fila()[0]; if (!t) return;
+  const t = fila()[0]; if (!t || !REV || REV.id !== t.id || !REV.cat) return;
   b.disabled = true;
   try {
-    const r = await api("categoria", { id: t.id, categoria: b.dataset.c, subcategoria: b.dataset.s || null, essencial: typeof t.essencial === "boolean" ? t.essencial : null, regra: !manual(t) });
-    Object.assign(t, { categoria: b.dataset.c, subcategoria: b.dataset.s || null, origem_categoria: "manual" });
-    if (r.afetadas) { avisar(`Confirmado, e mais ${r.afetadas} parecida${r.afetadas > 1 ? "s" : ""}`); await atualizar(); } else render();
+    const r = await gravarRevisao(t, REV, true);
+    if (!r.xp) Object.assign(t, { revisado_em: new Date().toISOString(), origem_categoria: "manual" });
+    ganhou(r.xp || 10); REV = null;
+    if (!fila().length) registrarDia();
+    if (r.afetadas) { avisar(`Confirmado, e mais ${plural(r.afetadas, "parecida", "parecidas")}`); await atualizar(); } else { render(); conferirConquistas(); }
   } catch (e) { b.disabled = false; avisar(e.message); }
 }
 
-/* ============================ Contas ============================ */
-function telaContas() {
-  const contas = (D.contas || []).filter((c) => c.tipo !== "MANUAL");
-  const porBanco = {};
-  for (const c of contas) (porBanco[bancoDe(c)] = porBanco[bancoDe(c)] || []).push(c);
-  const inv = D.investimentos || [];
-  const totalInv = inv.reduce((s, i) => s + Number(i.saldo || 0), 0);
-  const manuais = (D.contas || []).filter((c) => c.tipo === "MANUAL");
-  const atualizado = D.geradoEm ? new Date(D.geradoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
-  const blocos = Object.entries(porBanco).sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).map(([banco, cs]) => `<div class="card banco"><h2>${esc(banco)}</h2>
-    ${cs.map((c) => `<button class="tx" data-c="${esc(c.id)}" onclick="UI.conta=this.dataset.c;UI.filtro='todas';irPara('extrato')"><div class="d"><div>${esc(tipoDe(c))}</div><small>${esc(c.nome)}${c.tipo === "CREDIT" ? " · fatura atual" : ""}</small></div><b class="num">${c.saldo == null ? "" : brl(Number(c.saldo))}</b></button>`).join("")}</div>`).join("");
-  return `<div class="sub" style="margin-top:6px">${atualizado ? "Atualizado em " + atualizado : ""}</div>
-  ${blocos || `<div class="vazio">Nenhuma conta conectada ainda.</div>`}
-  ${inv.length ? `<div class="card banco"><h2>Investimentos <small>${brl(totalInv)}</small></h2>${inv.map((i) => `<div class="mrow"><span>${esc(i.nome)}</span><b class="num">${brl(Number(i.saldo || 0))}</b></div>`).join("")}</div>` : ""}
-  ${manuais.length ? `<div class="card banco"><h2>Lançadas por você</h2>${manuais.map((c) => `<button class="tx" data-c="${esc(c.id)}" onclick="UI.conta=this.dataset.c;UI.filtro='todas';irPara('extrato')"><div class="d"><div>${esc(c.nome)}</div><small>sem conexão com banco</small></div></button>`).join("")}</div>` : ""}`;
+/* ============================ Acertos ============================ */
+function telaAcertos() {
+  const lista = outros();
+  const pessoas = lista.filter((x) => x.tipo === "pessoa");
+  const nova = `<div class="card"><h2>Quem mais usa seus cartões do C6?</h2><div class="sub">Cadastre a pessoa uma vez. O nome fica só no seu banco de dados.</div>
+    <div class="inline" style="margin-top:6px"><input id="nPessoa" placeholder="Nome" autocomplete="off" maxlength="30"><button class="btn" onclick="cadastrarPessoa(this)">Adicionar</button></div></div>`;
+  if (!lista.length) return nova;
+  if (!UI.acerto || !TIT[UI.acerto] || TIT[UI.acerto].tipo === "proprio") UI.acerto = (lista.find((x) => pendentesDe(x.nome).length) || lista[0]).nome;
+  const nome = UI.acerto, pend = pendentesDe(nome), rec = recebidosDe(nome);
+  const bruto = pend.reduce((s, t) => s + valorDevido(t), 0), recebido = rec.reduce((s, t) => s + t.valor, 0), tot = bruto - recebido;
+  const porMes = {}; for (const t of pend) (porMes[mesDe(t.data)] = porMes[mesDe(t.data)] || []).push(t);
+  const feitos = {}; for (const t of D.transacoes) if (conta3(t) && t.titular === nome && t.acertado_em) { const k = String(t.acertado_em).slice(0, 16); (feitos[k] = feitos[k] || []).push(t); }
+  const hist = Object.entries(feitos).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 6);
+  const empresa = TIT[nome].tipo === "empresa";
+  return `
+  <div class="chips">${lista.map((x) => `<button class="chip ${x.nome === nome ? "on" : ""}" data-n="${esc(x.nome)}" onclick="UI.acerto=this.dataset.n;guardarUI();render()"><i class="dot" style="background:${corDono(x.nome)}"></i>${esc(x.nome)}</button>`).join("")}</div>
+  <div class="card"><span class="sub">${empresa ? "A empresa deve reembolsar" : `${esc(nome)} te deve`}</span><div class="grande num" style="color:${corDono(nome)}">${brl(tot)}</div>
+    <div class="sub">${pend.length ? `${plural(pend.length, "compra", "compras")} em aberto no cartão do C6${recebido > 0 ? `: ${brl(bruto)}, menos ${brl(recebido)} já recebidos` : ""}` : "Nada em aberto. Tudo acertado."}</div>
+    ${pend.length ? `<button class="btn" onclick="acertarTudo(this)">Marcar como acertado</button><button class="btn sec" onclick="copiarResumo()">Copiar resumo para mandar</button>` : ""}
+  </div>
+  ${rec.length ? `<div class="card"><h2>Recebidos para casar <small>${esc(catRecebe(nome))}</small></h2>${rec.map((r) => {
+    const m = casarCom(r.valor, pend);
+    return `<div class="mrow"><span>${ddmm(r.data)} · ${esc(nomeConta(r.conta_id))}<small>${m ? `bate com ${plural(m.length, "compra", "compras")} de ${ddmm(m[0].data)} a ${ddmm(m[m.length - 1].data)}` : "não bate exato com as compras em aberto"}</small></span><b class="num up">+ ${brl(r.valor)}</b>${m ? `<button class="chip" data-id="${esc(r.id)}" onclick="casarRecebido(this)">Casar</button>` : ""}</div>`;
+  }).join("")}</div>` : ""}
+  ${Object.entries(porMes).sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([ym, ts]) => `<div class="grupo"><span>${nomeMes(ym)}</span><span class="num">${brl(ts.reduce((s, t) => s + valorDevido(t), 0))}</span></div><div class="card" style="margin-top:6px;padding-top:4px">${ts.map(linhaTx).join("")}</div>`).join("")}
+  ${hist.length ? `<div class="card"><h2>Acertos anteriores</h2>${hist.map(([k, ts]) => `<div class="mrow"><span>${ddmm(k.slice(0, 10))}/${k.slice(2, 4)}<small>${plural(ts.length, "compra", "compras")}</small></span><b class="num">${brl(ts.reduce((s, t) => s + valorDevido(t), 0))}</b><button class="chip" data-k="${esc(k)}" onclick="desfazerAcerto(this)">Desfazer</button></div>`).join("")}</div>` : ""}
+  ${pessoas.length ? "" : nova}`;
+}
+async function cadastrarPessoa(btn) {
+  const nome = $("nPessoa").value.trim();
+  if (nome.length < 2) { avisar("Digite o nome"); return; }
+  btn.disabled = true;
+  try { await api("pessoa", { nome, tipo: "pessoa" }); UI.acerto = nome; guardarUI(); avisar(`${nome} cadastrada`); await atualizar(); }
+  catch (e) { btn.disabled = false; avisar(e.message); }
+}
+async function acertarTudo(btn) {
+  if (!doisToques(btn)) return;
+  const pend = pendentesDe(UI.acerto).concat(recebidosDe(UI.acerto)); if (!pend.length) return;
+  btn.disabled = true;
+  try {
+    const r = await api("acertar", { ids: pend.map((t) => t.id) });
+    const quando = r.acertado_em || new Date().toISOString();
+    for (const t of pend) t.acertado_em = quando;
+    ganhou(30); avisar("Acertado");
+    render(); conferirConquistas();
+  } catch (e) { btn.disabled = false; avisar(e.message); }
+}
+async function casarRecebido(btn) {
+  const r = D.transacoes.find((t) => t.id === btn.dataset.id); if (!r) return;
+  const m = casarCom(r.valor, pendentesDe(UI.acerto)); if (!m) return;
+  if (!doisToques(btn, "Confirmar")) return;
+  const ids = m.map((t) => t.id).concat(r.id);
+  try {
+    const x = await api("acertar", { ids });
+    const quando = x.acertado_em || new Date().toISOString();
+    for (const t of D.transacoes) if (ids.includes(t.id)) t.acertado_em = quando;
+    ganhou(30); avisar(`Casado: ${brl(r.valor)}`); render(); conferirConquistas();
+  } catch (e) { avisar(e.message); }
+}
+async function desfazerAcerto(btn) {
+  if (!doisToques(btn, "Confirmar")) return;
+  const k = btn.dataset.k;
+  const ts = D.transacoes.filter((t) => t.acertado_em && String(t.acertado_em).slice(0, 16) === k && (t.titular === UI.acerto || t.categoria === catRecebe(UI.acerto)));
+  try { await api("acertar", { ids: ts.map((t) => t.id), desfazer: true }); for (const t of ts) t.acertado_em = null; render(); avisar("Acerto desfeito"); }
+  catch (e) { avisar(e.message); }
+}
+async function copiarResumo() {
+  const nome = UI.acerto, pend = pendentesDe(nome).slice().sort((a, b) => (a.data < b.data ? -1 : 1));
+  const txt = `${TIT[nome].tipo === "empresa" ? "Reembolso" : "Gastos no meu cartão"} (${nome})\n` + pend.map((t) => `${ddmm(t.data)} ${t.descricao}: ${t.direcao === "CREDIT" ? "−" : ""}${brl(t.valor)}`).join("\n") + `\nTotal: ${brl(pend.reduce((s, t) => s + valorDevido(t), 0))}`;
+  try { await navigator.clipboard.writeText(txt); avisar("Resumo copiado"); } catch (e) { avisar("Não consegui copiar"); }
 }
 
-/* ============================ Mais ============================ */
-function telaMais() { return telaLancar() + telaAjustes(true); }
-
-/* ============================ Lançar ============================ */
-let LAN = { direcao: "DEBIT", categoria: "Alimentação" };
-function telaLancar() {
-  const contasManuais = (D.contas || []).filter((c) => c.tipo === "MANUAL");
-  const catsDoTipo = (D.categorias || []).filter((c) => c.tipo === (LAN.direcao === "DEBIT" ? "despesa" : "receita"));
+/* ============================ Perfil ============================ */
+function telaPerfil() {
+  const j = jogo();
   return `
-  <div class="card"><h2>Lançar no Ticket</h2>
-    <div class="seg"><button class="${LAN.direcao === "DEBIT" ? "on" : ""}" onclick="LAN.direcao='DEBIT';LAN.categoria='Alimentação';render()">Gasto</button><button class="${LAN.direcao === "CREDIT" ? "on" : ""}" onclick="LAN.direcao='CREDIT';LAN.categoria='Benefícios';render()">Recarga</button></div>
-    <div class="lado">
-      <label class="campo">Valor<input id="lValor" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
-      <label class="campo">Data<input id="lData" type="date" value="${hojeISO()}" max="${hojeISO()}"></label>
+  <div class="card" style="text-align:center">${prumi(j.seq.atual ? "feliz" : "dorme", 74)}
+    <div class="fd" style="font-size:24px;font-weight:700;margin-top:4px">Nível ${j.nivel}: ${esc(j.nomeNivel)}</div>
+    ${barraNivel(j)}
+    <div class="tiles" style="margin-top:14px;text-align:left">
+      <div class="tile"><span>Dias no prumo</span><b class="num" style="color:var(--acc-tx)">${j.seq.atual}</b><small class="faint" style="color:var(--faint)">melhor: ${j.seq.melhor}</small></div>
+      <div class="tile"><span>Conferidas</span><b class="num">${j.revisadas}</b><small class="faint" style="color:var(--faint)">no último ano</small></div>
     </div>
-    <label class="campo">Descrição<input id="lDesc" placeholder="${LAN.direcao === "DEBIT" ? "Almoço, padaria…" : "Recarga mensal"}" autocomplete="off"></label>
-    ${contasManuais.length > 1 ? `<label class="campo">Conta<select id="lConta">${contasManuais.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join("")}</select></label>` : ""}
-    <label class="campo">Categoria<select id="lCat">${catsDoTipo.map((c) => `<option ${c.nome === LAN.categoria ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
-    <button class="btn" onclick="lancar(this)">Lançar</button>
+    <div class="niveis" style="justify-content:center">${NIVEIS.map(([n], i) => `<span class="${i + 1 === j.nivel ? "atual" : i + 1 < j.nivel ? "feito" : ""}">${i + 1} ${esc(n)}</span>`).join("")}</div>
   </div>
-  <div class="card"><h2>Importar extrato <small>OFX ou CSV</small></h2>
-    <div class="sub">Baixe o extrato no app ou site do banco e escolha o arquivo aqui. Mandar o mesmo período de novo não duplica nada.</div>
-    <div class="lado">
-      <label class="campo">Banco<select id="iBanco"><option value="">Pelo arquivo</option><option>C6</option><option>Itaú</option><option>BTG</option><option>Nubank</option><option>Ticket</option></select></label>
-      <label class="campo">Tipo<select id="iTipo"><option value="conta">Conta</option><option value="cartão">Cartão</option></select></label>
-    </div>
-    <input id="iArq" type="file" accept=".ofx,.csv,.txt,text/csv,application/x-ofx" style="display:none" onchange="importar(this)">
-    <button class="btn sec" onclick="$('iArq').click()">Escolher arquivo</button>
-  </div>`;
+  <div class="card"><h2>Conquistas <small>${j.conquistas.filter((c) => c.ok).length} de ${j.conquistas.length}</small></h2>
+    <div class="conqs">${j.conquistas.map((c) => `<div class="conq ${c.ok ? "" : "trancada"}"><b>${esc(c.nome)}</b>${esc(c.desc)}</div>`).join("")}</div>
+    <details><summary>Como ganhar XP</summary><div class="sub" style="line-height:1.6">Conferir uma transação: +10. Corrigir uma categoria: +15. Definir o dono de uma compra do C6: +5. Zerar a fila no dia: +20. Semana abaixo da média: +50. Acertar com alguém: +30. Um dia no prumo é um dia em que a fila de revisão chegou a zero.</div></details>
+  </div>
+  ${cartaoMetasEdicao()}
+  ${cartaoDonos()}
+  ${cartaoContas()}
+  ${telaConexao(true)}`;
+}
+function cartaoMetasEdicao() {
+  const cats = Object.keys(METAS);
+  return `<div class="card"><h2>Metas <small>teto por mês</small></h2>
+    ${cats.length ? cats.map((c) => `<button class="tx" data-c="${esc(c)}" onclick="abrirMeta(this.dataset.c)"><div class="d"><div>${esc(c)}</div></div><b class="num">${brl(METAS[c])}</b></button>`).join("") : `<div class="sub">Nenhuma meta ainda. Escolha uma categoria e um teto mensal; o Prumi avisa quando chegar perto.</div>`}
+    <button class="btn sec" onclick="abrirMeta('')">Nova meta</button></div>`;
+}
+let META_CAT = "";
+function abrirMeta(c) {
+  META_CAT = c;
+  const t = totais(doMes(somarMeses(mesDe(hojeISO()), -1))), m3 = [1, 2, 3].map((n) => totais(doMes(somarMeses(mesDe(hojeISO()), -n)))).reduce((s, x) => s + (x.cat.get(c) || 0), 0) / 3;
+  $("painelC").innerHTML = `<h3>${c ? esc(c) : "Nova meta"}</h3>
+    ${c ? `<div class="sub">Média dos 3 últimos meses: ${brl(m3)}</div>` : `<div class="grade">${(D.categorias || []).filter((x) => x.tipo === "despesa").map((x) => `<button class="chip ${META_CAT === x.nome ? "on" : ""}" data-c="${esc(x.nome)}" onclick="abrirMeta(this.dataset.c)">${esc(x.nome)}</button>`).join("")}</div>`}
+    <label class="campo">Teto mensal<input id="mTeto" inputmode="decimal" placeholder="0,00" value="${METAS[c] ? String(METAS[c]).replace(".", ",") : ""}" autocomplete="off"></label>
+    <button class="btn" onclick="salvarMeta(this)" ${c ? "" : "disabled"}>Salvar meta</button>
+    ${METAS[c] ? `<button class="btn perigo" onclick="salvarMeta(this,true)">Tirar meta</button>` : ""}
+    <button class="btn sec" onclick="fecharPainel()">Fechar</button>`;
+  void t; abrirPainel();
 }
 function lerValorBR(s) {
   s = String(s).replace(/R\$|\s/g, "");
   if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
   const v = Number(s); return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null;
 }
-async function lancar(btn) {
-  const valor = lerValorBR($("lValor").value);
-  if (!valor) { avisar("Informe o valor"); return; }
-  const contaId = $("lConta") ? $("lConta").value : ((D.contas || []).find((c) => c.tipo === "MANUAL") || {}).id || "manual-ticket";
+async function salvarMeta(btn, tirar = false) {
+  const teto = tirar ? null : lerValorBR($("mTeto").value);
+  if (!tirar && !teto) { avisar("Informe o teto"); return; }
   btn.disabled = true;
   try {
-    await api("lancar", { contaId, valor, data: $("lData").value || hojeISO(), descricao: $("lDesc").value, direcao: LAN.direcao, categoria: $("lCat").value });
-    avisar(`${LAN.direcao === "DEBIT" ? "Gasto" : "Recarga"} de ${brl(valor)} lançado`);
-    await atualizar();
-  } catch (e) { avisar(e.message); btn.disabled = false; }
+    await api("meta", { categoria: META_CAT, teto });
+    if (teto) METAS[META_CAT] = teto; else delete METAS[META_CAT];
+    fecharPainel(); render(); avisar(teto ? `Meta de ${META_CAT}: ${brl(teto)}` : "Meta removida");
+  } catch (e) { btn.disabled = false; avisar(e.message); }
 }
-async function importar(inp) {
-  const f = inp.files[0]; inp.value = ""; if (!f) return;
-  if (f.size > 5 * 1024 * 1024) { avisar("Arquivo maior que 5 MB"); return; }
-  const dica = `${$("iBanco").value} ${$("iTipo").value === "cartão" ? "cartão" : ""}`.trim();
-  const buf = new Uint8Array(await f.arrayBuffer());
-  let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
-  avisar("Importando…");
+function cartaoDonos() {
+  const finais = {};
+  for (const t of D.transacoes) if (temDono(t) && t.final_cartao) { const f = finais[t.final_cartao] || (finais[t.final_cartao] = { n: 0, ultimo: t }); f.n++; }
+  const regra = Object.fromEntries((D.regrasTitular || []).filter((r) => r.tipo === "cartao").map((r) => [r.valor, r.titular]));
+  return `<div class="card"><h2>Donos das compras do C6</h2>
+    <div class="sub">Quem aparece na escolha de dono. Cada cartão adicional pode ter um dono fixo.</div>
+    <div class="chips" style="flex-wrap:wrap">${TITS.map((x) => `<span class="chip"><i class="dot" style="background:${corDono(x.nome)}"></i>${esc(x.nome)}</span>`).join("")}</div>
+    ${Object.entries(finais).map(([f, o]) => `<button class="tx" data-id="${esc(o.ultimo.id)}" onclick="abrirTx(this.dataset.id);SEL.lembrar='cartao';desenharPainelTx()"><div class="d"><div>Cartão final ${esc(f)}</div><small>${plural(o.n, "compra", "compras")}</small></div><b style="color:${regra[f] ? corDono(regra[f]) : "var(--faint)"};font-size:14.5px">${regra[f] ? esc(regra[f]) : "sem dono fixo"}</b></button>`).join("")}
+    ${Object.entries(regra).filter(([f]) => !finais[f]).map(([f, n]) => `<div class="mrow"><span>Cartão final ${esc(f)}<small>sem compras ainda</small></span><b style="color:${corDono(n)};font-size:14.5px">${esc(n)}</b></div>`).join("")}
+    <div class="grupo" style="margin-top:14px">Dono fixo de um cartão</div>
+    <div class="inline"><input id="nFinal" inputmode="numeric" maxlength="4" placeholder="4 últimos números" autocomplete="off"></div>
+    <div class="donos">${TITS.map((x) => `<button data-n="${esc(x.nome)}" onclick="donoDoCartao(this)">${esc(x.nome)}</button>`).join("")}</div>
+    <div class="inline" style="margin-top:14px"><input id="nPessoa" placeholder="Adicionar pessoa" autocomplete="off" maxlength="30"><button class="btn" onclick="cadastrarPessoa(this)">Adicionar</button></div></div>`;
+}
+async function donoDoCartao(btn) {
+  const final = ($("nFinal").value || "").replace(/\D/g, "");
+  if (final.length !== 4) { avisar("Digite os 4 últimos números do cartão"); return; }
+  btn.disabled = true;
   try {
-    const r = await api("importar", { nome: f.name, dica, base64: btoa(bin) });
-    await atualizar();
-    abrirResultadoImport(r);
-  } catch (e) { avisar(e.message); }
+    const r = await api("cartao", { final, titular: btn.dataset.n });
+    D.regrasTitular = (D.regrasTitular || []).filter((x) => !(x.tipo === "cartao" && x.valor === final)).concat({ tipo: "cartao", valor: final, titular: btn.dataset.n });
+    avisar(`Cartão final ${final}: ${btn.dataset.n}${r.afetadas ? `, ${plural(r.afetadas, "compra", "compras")}` : ""}`);
+    if (r.afetadas) await atualizar(); else render();
+  } catch (e) { btn.disabled = false; avisar(e.message); }
 }
-function abrirResultadoImport(r) {
-  const per = r.de && r.ate ? `${ddmm(r.de)} a ${ddmm(r.ate)}` : "";
-  $("painelC").innerHTML = `<h3>Extrato importado</h3>
-    <div class="mrow"><span>Banco</span><b>${esc(r.instituicao)} ${r.tipoConta === "CREDIT" ? "cartão" : "conta"}</b></div>
-    <div class="mrow"><span>Período</span><b>${per}</b></div>
-    <div class="mrow"><span>Lançamentos novos</span><b class="num up">${r.novas}</b></div>
-    <div class="mrow"><span>Já existiam</span><b class="num">${r.repetidas}</b></div>
-    <div class="mrow"><span>Sem categoria</span><b class="num ${r.semCategoria ? "gold" : ""}">${r.semCategoria}</b></div>
-    ${r.semCategoria ? `<button class="btn" onclick="fecharPainel();irPara('revisar')">Revisar agora</button>` : ""}
-    <button class="btn sec" onclick="fecharPainel()">Fechar</button>`;
-  abrirPainel();
+function cartaoContas() {
+  const contas = (D.contas || []).filter((c) => c.tipo !== "MANUAL");
+  const porBanco = {};
+  for (const c of contas) (porBanco[bancoDe(c)] = porBanco[bancoDe(c)] || []).push(c);
+  const inv = D.investimentos || [];
+  const totalInv = inv.reduce((s, i) => s + Number(i.saldo || 0), 0);
+  const atualizado = D.geradoEm ? new Date(D.geradoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+  return `<div class="card"><h2>Contas <small>${atualizado ? "atualizado " + atualizado : ""}</small></h2>
+    ${Object.entries(porBanco).sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).map(([banco, cs]) => cs.map((c) => `<button class="tx" data-c="${esc(c.id)}" onclick="UI.conta=this.dataset.c;UI.filtro='todas';UI.dono='';irPara('extrato')"><div class="d"><div>${esc(banco)} ${esc(tipoDe(c))}</div><small>${esc(c.nome)}${c.tipo === "CREDIT" ? " · fatura atual" : ""}</small></div><b class="num">${c.saldo == null ? "" : brl(Number(c.saldo))}</b></button>`).join("")).join("") || `<div class="vazio">Nenhuma conta conectada ainda.</div>`}
+    ${inv.length ? `<div class="grupo">Investimentos <span class="num">${brl(totalInv)}</span></div>${inv.map((i) => `<div class="mrow"><span>${esc(i.nome)}</span><b class="num">${brl(Number(i.saldo || 0))}</b></div>`).join("")}` : ""}</div>`;
 }
 
-/* ============================ Ajustes ============================ */
-function telaAjustes(dentro) {
+/* ============================ Conexão ============================ */
+function telaConexao(dentro) {
   return `
+  ${dentro ? "" : `<div style="text-align:center;margin-top:18px">${prumi("feliz", 70)}<div class="sub">Conecte o Prumo ao seu servidor para começar.</div></div>`}
   <div class="card"><h2>Conexão com o servidor</h2>
     <div class="sub">Os dados ficam no seu projeto do Supabase. Informe o código do projeto e a chave do app (o segredo PRUMO_CHAVE_APP).</div>
     <label class="campo">Código do projeto (Project ref)<input id="cRef" value="${esc(CFG.ref || "")}" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="abcdefghijklmnop"></label>
     <label class="campo">Chave do app<input id="cChave" type="password" value="${esc(CFG.chave || "")}" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
     <button class="btn" onclick="salvarCfg(this)">Salvar e conectar</button>
     <button class="btn sec" onclick="usarExemplo()">${CFG.exemplo ? "Já está no modo exemplo" : "Ver com dados de exemplo"}</button>
-    ${configurado() && !dentro ? `<button class="btn sec" onclick="irPara('inicio')">Voltar</button>` : ""}
   </div>
   <div class="card"><h2>Instalar no celular</h2>
     <div class="sub">iPhone: abra no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". Android: no Chrome, menu e "Instalar app".</div>
   </div>
-  ${configurado() && !CFG.exemplo ? `<div class="card"><h2>Neste aparelho</h2><button class="btn perigo" onclick="sair()">Desconectar e apagar dados locais</button></div>` : ""}`;
+  ${configurado() ? `<div class="card"><h2>Neste aparelho</h2><button class="btn perigo" onclick="sair(this)">${CFG.exemplo ? "Sair do modo exemplo" : "Desconectar e apagar dados locais"}</button></div>` : ""}`;
 }
 async function salvarCfg(btn) {
   const ref = $("cRef").value.trim().replace(/^https?:\/\//, "").replace(/\.supabase\.co.*$/, ""), chave = $("cChave").value.trim();
@@ -707,64 +1117,78 @@ async function salvarCfg(btn) {
     const d = await api("dados", { meses: 13 });
     localStorage.setItem(CFG_KEY, JSON.stringify(CFG));
     prepararDados(d); try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
-    avisar("Conectado"); irPara("inicio");
+    avisar("Conectado"); irPara("inicio"); registrarDia();
   } catch (e) { CFG = antes; btn.disabled = false; avisar(e.message === "Failed to fetch" ? "Não achei o servidor. Confira o código do projeto." : e.message); }
 }
-function sair() {
-  if (!confirm("Desconectar este aparelho?")) return;
-  [CFG_KEY, CACHE_KEY, UI_KEY].forEach((k) => localStorage.removeItem(k));
-  CFG = {}; D = null; render();
+function sair(btn) {
+  if (!doisToques(btn)) return;
+  [CFG_KEY, CACHE_KEY, UI_KEY, JOGO_KEY].forEach((k) => localStorage.removeItem(k));
+  CFG = {}; D = null; JOGO_VISTO = null; render();
 }
 
 /* ============================ modo exemplo ============================ */
 // Dados inventados, só para ver as telas antes de configurar o servidor. Nada é salvo.
-function usarExemplo() { CFG = { exemplo: true }; prepararDados(gerarExemplo()); irPara("inicio"); avisar("Modo exemplo: dados inventados"); }
+function usarExemplo() { CFG = { exemplo: true }; JOGO_VISTO = null; prepararDados(gerarExemplo()); guardarJogo(jogo()); irPara("inicio"); avisar("Modo exemplo: dados inventados"); }
 function gerarExemplo() {
   let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const cats = [["Supermercado","despesa"],["Alimentação","despesa"],["Transporte","despesa"],["Moradia","despesa"],["Contas de Casa","despesa"],["Saúde","despesa"],["Educação","despesa"],["Diversão","despesa"],["Coisas para casa","despesa"],["Vestuário","despesa"],["Presentes","despesa"],["Gatos","despesa"],["Outros","despesa"],["Salário","receita"],["Rendimentos","receita"],["Reembolso","receita"],["Benefícios","receita"],["Outras receitas","receita"],["Transferência entre contas","neutro"],["Pagamento de fatura","neutro"],["Investimentos","neutro"]].map(([nome, tipo], i) => ({ nome, tipo, ordem: i }));
-  const subcategorias = [["Supermercado","Supermercado"],["Alimentação","Restaurantes"],["Alimentação","Delivery"],["Alimentação","Padaria"],["Transporte","Combustível"],["Transporte","Aplicativos"],["Contas de Casa","Energia"],["Contas de Casa","Assinaturas"],["Diversão","Cinema"],["Diversão","Viagens"],["Saúde","Farmácia"],["Gatos","Ração"]].map(([categoria, nome]) => ({ categoria, nome }));
+  const subcategorias = [["Supermercado","Supermercado"],["Alimentação","Restaurantes"],["Alimentação","Delivery"],["Alimentação","Padaria"],["Transporte","Combustível"],["Transporte","Uber e 99"],["Contas de Casa","Energia"],["Contas de Casa","Assinaturas"],["Diversão","Cinema"],["Diversão","Viagens"],["Saúde","Farmácia"],["Vestuário","Roupas"],["Gatos","Ração"]].map(([categoria, nome]) => ({ categoria, nome }));
   const contas = [
     { id: "c6c", tipo: "BANK", subtipo: "CHECKING_ACCOUNT", nome: "Conta corrente", instituicao: "C6 Bank", saldo: 4210.55 },
     { id: "c6k", tipo: "CREDIT", subtipo: "CREDIT_CARD", nome: "C6 Carbon", instituicao: "C6 Bank", saldo: 3120.4 },
     { id: "itau", tipo: "BANK", subtipo: "CHECKING_ACCOUNT", nome: "Conta corrente", instituicao: "Itaú", saldo: 1890.1 },
     { id: "nu", tipo: "CREDIT", subtipo: "CREDIT_CARD", nome: "Nubank", instituicao: "MeuPluggy", saldo: 860.3 },
     { id: "btg", tipo: "BANK", subtipo: "CHECKING_ACCOUNT", nome: "BTG Banking", instituicao: "BTG", saldo: 950 },
-    { id: "manual-ticket", tipo: "MANUAL", nome: "Ticket", instituicao: "Ticket", saldo: null },
   ];
-  // [descrição, categoria, subcategoria, essencial, conta, mín, máx, chance por dia, origem]
+  const titulares = [{ nome: "Lucas", tipo: "proprio", ordem: 0 }, { nome: "Ana", tipo: "pessoa", ordem: 50 }, { nome: "Empresa", tipo: "empresa", ordem: 90 }];
+  // [descrição, categoria, subcategoria, essencial, conta, final, dono, mín, máx, chance por dia, origem]
   const modelos = [
-    ["EXTRABOM SUPERMERCADOS", "Supermercado", "Supermercado", true, "c6k", 80, 420, 0.5, "regra"], ["IFOOD *RESTAURANTE", "Alimentação", "Delivery", false, "nu", 35, 110, 0.6, "regra"],
-    ["UBER *TRIP", "Transporte", "Aplicativos", true, "c6k", 14, 48, 0.5, "regra"], ["POSTO SHELL VILA VELHA", "Transporte", "Combustível", true, "c6k", 150, 280, 0.18, "regra"],
-    ["DROGASIL", "Saúde", "Farmácia", true, "nu", 25, 160, 0.12, "regra"], ["NETFLIX.COM", "Contas de Casa", "Assinaturas", false, "c6k", 55.9, 55.9, 0.033, "regra"],
-    ["AMAZON MARKETPLACE", "Coisas para casa", null, null, "nu", 40, 380, 0.12, "ia"], ["CINEMARK", "Diversão", "Cinema", false, "c6k", 60, 140, 0.07, "ia"],
-    ["RESTAURANTE COCO BAMBU", "Alimentação", "Restaurantes", false, "manual-ticket", 45, 120, 0.25, "regra"], ["PADARIA PAO QUENTE", "Alimentação", "Padaria", true, "manual-ticket", 12, 30, 0.35, "regra"],
-    ["ABC COMERCIO 9921", null, null, null, "c6k", 30, 90, 0.04, null],
+    ["EXTRABOM SUPERMERCADOS", "Supermercado", "Supermercado", true, "c6k", "4417", null, 80, 420, 0.4, "regra"], ["IFOOD *RESTAURANTE", "Alimentação", "Delivery", false, "nu", null, null, 35, 110, 0.5, "regra"],
+    ["UBER *TRIP HELP.UBER.COM", "Transporte", "Uber e 99", true, "c6k", "4417", "Empresa", 14, 48, 0.45, "regra"], ["POSTO SHELL VILA VELHA", "Transporte", "Combustível", true, "c6k", "4417", null, 150, 280, 0.15, "regra"],
+    ["DROGASIL", "Saúde", "Farmácia", true, "c6k", "2290", "Ana", 25, 160, 0.12, "regra"], ["NETFLIX.COM", "Contas de Casa", "Assinaturas", false, "c6k", "4417", null, 55.9, 55.9, 0.033, "regra"],
+    ["RENNER", "Vestuário", "Roupas", false, "c6k", "2290", "Ana", 90, 320, 0.08, "ia"], ["HOTEL IBIS SP", "Diversão", "Viagens", false, "c6k", "4417", "Empresa", 280, 520, 0.03, "ia"],
+    ["AMAZON MARKETPLACE", "Coisas para casa", null, null, "nu", null, null, 40, 380, 0.1, "ia"], ["CINEMARK", "Diversão", "Cinema", false, "c6k", "4417", null, 60, 140, 0.06, "ia"],
+    ["ABC COMERCIO 9921", null, null, null, "c6k", "2290", null, 30, 90, 0.04, null],
   ];
   const tx = []; let cod = 1; const hoje = hojeISO();
   for (let i = 120; i >= 0; i--) {
-    const d = somarDias(hoje, -i);
-    for (const [desc, cat, sub, ess, conta, a, b, p, orig] of modelos) if (rnd() < p) tx.push({ id: "ex" + cod, codigo: cod++, conta_id: conta, data: d, descricao: desc, valor: Math.round((a + rnd() * (b - a)) * 100) / 100, direcao: "DEBIT", status: "POSTED", categoria: cat, subcategoria: sub, essencial: ess, origem_categoria: orig, parcela: null });
+    const d = somarDias(hoje, -i), velho = i > 5;
+    for (const [desc, cat, sub, ess, conta, fin, dono, a, b, p, orig] of modelos) if (rnd() < p) {
+      const temD = conta === "c6k";
+      tx.push({ id: "ex" + cod, codigo: cod++, conta_id: conta, data: d, descricao: desc, valor: Math.round((a + rnd() * (b - a)) * 100) / 100, direcao: "DEBIT", status: "POSTED",
+        categoria: cat, subcategoria: sub, essencial: ess, origem_categoria: orig === "ia" && velho ? "manual" : orig, parcela: null, final_cartao: fin,
+        titular: temD ? (velho ? dono || "Lucas" : dono && fin === "2290" ? dono : null) : null, origem_titular: temD ? (velho ? (fin === "2290" ? "cartao" : "manual") : fin === "2290" && dono ? "cartao" : null) : null,
+        acertado_em: temD && dono && i > 40 ? somarDias(d, 8) + "T12:00:00Z" : null, revisado_em: velho && i < 20 && (orig === "ia" || temD) ? somarDias(d, 1) + "T12:00:00Z" : null });
+    }
     const dia = d.slice(8);
     if (dia === "05") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "SALARIO", valor: 14500, direcao: "CREDIT", status: "POSTED", categoria: "Salário" });
     if (dia === "10") { tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "ALUGUEL", valor: 3200, direcao: "DEBIT", status: "POSTED", categoria: "Moradia" }); tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "c6c", data: d, descricao: "PAGAMENTO FATURA C6", valor: 2800, direcao: "DEBIT", status: "POSTED", categoria: "Pagamento de fatura" }); }
     if (dia === "15") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "EDP ESCELSA", valor: 280 + Math.round(rnd() * 90), direcao: "DEBIT", status: "POSTED", categoria: "Contas de Casa", subcategoria: "Energia", essencial: true, origem_categoria: "regra" });
-    if (dia === "01") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "manual-ticket", data: d, descricao: "Recarga Ticket", valor: 1200, direcao: "CREDIT", status: "POSTED", categoria: "Benefícios" });
   }
+  // Reembolso da empresa no Itaú que bate com as duas compras mais antigas em aberto
+  const abertas = tx.filter((t) => t.titular === "Empresa" && !t.acertado_em).sort((a, b) => (a.data < b.data ? -1 : 1)).slice(0, 2);
+  if (abertas.length === 2) tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: somarDias(hoje, -2), descricao: "TED RECEBIDA EMPRESA", valor: Math.round((abertas[0].valor + abertas[1].valor) * 100) / 100, direcao: "CREDIT", status: "POSTED", categoria: "Reembolso", origem_categoria: "regra" });
   tx.sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : b.codigo - a.codigo));
-  return { geradoEm: new Date().toISOString(), contas, investimentos: [{ id: "i1", nome: "CDB BTG", saldo: 42000 }, { id: "i2", nome: "Tesouro Selic", saldo: 18500 }], categorias: cats, subcategorias, itens: [], transacoes: tx };
+  const diario = []; for (let i = 1; i <= 5; i++) diario.push({ dia: somarDias(hoje, -i), zerou: true });
+  return { geradoEm: new Date().toISOString(), contas, investimentos: [{ id: "i1", nome: "CDB BTG", saldo: 42000 }, { id: "i2", nome: "Tesouro Selic", saldo: 18500 }], categorias: cats, subcategorias, itens: [],
+    titulares, regrasTitular: [{ tipo: "cartao", valor: "2290", titular: "Ana" }], metas: [{ categoria: "Alimentação", teto: 1500 }, { categoria: "Vestuário", teto: 400 }], diario, transacoes: tx };
 }
 async function exemploApi(acao, c) {
   if (acao === "dados") { D = D || gerarExemplo(); return D; }
-  if (acao === "categoria") { const t = D.transacoes.find((x) => x.id === c.id); if (t) { t.categoria = c.categoria; t.subcategoria = c.subcategoria; t.essencial = c.essencial; t.origem_categoria = "manual"; } return { afetadas: 0 }; }
-  if (acao === "lancar") { const id = "manual-ex" + Date.now(); D.transacoes.unshift({ id, codigo: 0, conta_id: c.contaId, data: c.data, descricao: c.descricao || "Gasto", valor: c.valor, direcao: c.direcao, status: "POSTED", categoria: c.categoria }); D.transacoes.sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0)); return { id }; }
-  if (acao === "apagar") return { ok: true };
-  if (acao === "sincronizar") return {};
-  throw new Error("No modo exemplo não dá para importar arquivos");
+  if (acao === "categoria") return { afetadas: 0 };
+  if (acao === "titular") return { afetadas: 0 };
+  if (acao === "cartao") { let n = 0; for (const t of D.transacoes) if (t.final_cartao === c.final && t.origem_titular !== "manual") { t.titular = c.titular; t.origem_titular = "cartao"; n++; } return { afetadas: n }; }
+  if (acao === "acertar") return { acertadas: c.ids.length, acertado_em: c.desfazer ? null : new Date().toISOString() };
+  if (acao === "meta") return { ok: true };
+  if (acao === "pessoa") { D.titulares.push({ nome: c.nome, tipo: c.tipo, ordem: 50 }); return { ok: true }; }
+  if (acao === "dia" || acao === "sincronizar") return {};
+  throw new Error("Ação indisponível no modo exemplo");
 }
 
 /* ============================ início ============================ */
+montarSplash();
 render();
-if (configurado() && !CFG.exemplo) atualizar();
+if (configurado() && !CFG.exemplo) atualizar(); else prontoSplash();
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && configurado() && !CFG.exemplo && D && Date.now() - Date.parse(D.geradoEm) > 10 * 60e3) atualizar(); });
 </script>
 </body>
