@@ -380,7 +380,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-29-18";
+const VERSAO = "2026-11-29-19";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -743,7 +743,8 @@ function fecharSplash() { if (SPLASH.fechado) return; SPLASH.fechado = true; $("
 /* ============================ estado de tela ============================ */
 let UI = { aba: "inicio", visao: "mes", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), conta: "", dono: "", busca: "", diaSel: null, acerto: "", histCat: "", histMes: null, dPer: "3m", dTipo: "", dCat: "", dSub: "", dSit: "", pConta: "" };
 try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), diaSel: null }); } catch (e) {}
-const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ aba: ["inicio", "extrato", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dCurva: UI.dCurva, dSit: UI.dSit, pConta: UI.pConta })); } catch (e) {} };
+const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ rol_det: UI.rol_det, aba: ["inicio", "extrato", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dCurva: UI.dCurva, dSit: UI.dSit, pConta: UI.pConta })); } catch (e) {} };
+function lembrarRolagem(b) { UI["rol_" + b.dataset.rolagem] = Math.round(b.scrollLeft); clearTimeout(window._tr); window._tr = setTimeout(guardarUI, 300); }
 
 // Três abas (29/11/2026): Painel gerencial, Detalhamento (com a revisão) e Perfil.
 const ABAS = [["inicio", "Painel"], ["extrato", "Detalhamento"], ["perfil", "Perfil"]];
@@ -766,6 +767,8 @@ function render() {
   if (!configurado()) { el.innerHTML = telaConexao(); return; }
   if (!D) { el.innerHTML = `<div class="vazio">${prumi("dorme", 60)}<div style="margin-top:8px">Carregando…</div></div>`; return; }
   el.innerHTML = ({ inicio: telaInicio, extrato: telaExtrato, acertos: () => `<button class="voltar" onclick="irPara('inicio')">${ic("esq", 18)} Painel</button>` + telaAcertos(), perfil: telaPerfil }[UI.aba] || telaInicio)();
+  // A barra de filtros volta para onde estava (também depois de reabrir o app).
+  for (const b of el.querySelectorAll(".pilulas[data-rolagem]")) b.scrollLeft = Number(UI["rol_" + b.dataset.rolagem] || 0);
 }
 
 /* ============================ componentes ============================ */
@@ -979,7 +982,7 @@ function etiquetaCat(t) {
 // A edição continua mostrando o texto original do banco.
 const CIDADES_FIM = /\s+(vila velha|vitoria|vitória|serra|cariacica|guarapari|viana|niteroi|niterói|rio de janeiro|sao paulo|são paulo|montes claros|belo horizonte)(\s+(es|rj|mg|sp))?\s*$/i;
 function nomeLimpo(d) {
-  let s = String(d || "").replace(/^\s*(transfer[eê]ncia|pix|ted|doc)\s+(recebid[ao]|enviad[ao]|realizad[ao])(\s+(pelo|via|por)\s+pix)?\s*[|:\-]\s*/i, "").replace(/^\s*(compra|pagamento)\s+(no\s+)?(cart[aã]o|d[eé]bito)\s*[|:\-]\s*/i, "");
+  let s = decodificarHtml(String(d || "")).replace(/^\s*(transfer[eê]ncia|pix|ted|doc)\s+(recebid[ao]|enviad[ao]|realizad[ao])(\s+(pelo|via|por)\s+pix)?\s*[|:\-]\s*/i, "").replace(/^\s*(compra|pagamento)\s+(no\s+)?(cart[aã]o|d[eé]bito)\s*[|:\-]\s*/i, "");
   s = s.replace(/\s+bra\s*$/i, "").replace(CIDADES_FIM, "").replace(CIDADES_FIM, "").trim();
   return s || String(d || "");
 }
@@ -1189,7 +1192,7 @@ function telaExtrato() {
     <button class="chip ${UI.dSit !== "revisar" ? "on" : ""}" onclick="UI.dSit='';SELECAO.clear();guardarUI();render()">Todas</button>
     <button class="chip ${UI.dSit === "revisar" ? "on" : ""}" onclick="UI.dSit='revisar';UI.dPer='tudo';SELECAO.clear();guardarUI();render()">A revisar${nRev ? ` · ${nRev}` : ""}</button>
   </div>
-  <div class="pilulas">
+  <div class="pilulas" data-rolagem="det" onscroll="lembrarRolagem(this)">
     ${pilula("dPer")}${pilula("conta")}${comDono ? pilula("dono") : ""}${pilula("dTipo")}${pilula("dCat")}${UI.dCat && UI.dCat !== "_sem" && (SUBS[UI.dCat] || []).length ? pilula("dSub") : ""}${pilula("dCurva")}${pilula("dOrd")}
   </div>
   <div class="resumo-det"><span>${plural(txs.length, "transação", "transações")}${saidas ? ` · <button class="link num tot" onclick="abrirComposicao()">− ${brl(saidas)}</button>` : ""}${entradas ? ` · <b class="num up">+ ${brl(entradas)}</b>` : ""}${UI.dCurva && c.totSaidas && UI.dSit !== "revisar" ? ` · ${Math.round((saidas / c.totSaidas) * 100)}% das saídas` : ""}</span>
