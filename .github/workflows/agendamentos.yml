@@ -31,8 +31,19 @@ jobs:
           corpo='{}'
           if [ "$TAREFA" = "configurar" ]; then corpo='{"acao":"configurar"}'; fi
           if [ "$TAREFA" = "categorizar" ]; then corpo='{"acao":"categorizar"}'; fi
-          curl --fail-with-body -sS -X POST "https://${PROJECT_REF}.supabase.co/functions/v1/sync" \
-            -H "Content-Type: application/json" \
-            -H "X-Prumo-Segredo: $PRUMO_SEGREDO" \
-            --max-time 140 \
-            -d "$corpo"
+          # categorizar roda em rodadas (cada uma cabe no tempo da função) até não sobrar nada, no máximo 8.
+          rodadas=1
+          if [ "$TAREFA" = "categorizar" ]; then rodadas=8; fi
+          for i in $(seq 1 $rodadas); do
+            resp=$(curl --fail-with-body -sS -X POST "https://${PROJECT_REF}.supabase.co/functions/v1/sync" \
+              -H "Content-Type: application/json" \
+              -H "X-Prumo-Segredo: $PRUMO_SEGREDO" \
+              --max-time 140 \
+              -d "$corpo")
+            echo "$resp"
+            [ "$TAREFA" = "categorizar" ] || break
+            falta=$(echo "$resp" | jq '(.categorizacao.restantes // 0) + (.etiquetas.restantes // 0)')
+            feito=$(echo "$resp" | jq '(.categorizacao.regras // 0) + (.categorizacao.ia // 0) + (.etiquetas.memoria // 0) + (.etiquetas.ia // 0)')
+            echo "Rodada $i: feitas $feito, faltam $falta"
+            if [ "$falta" = "0" ] || [ "$feito" = "0" ]; then break; fi
+          done

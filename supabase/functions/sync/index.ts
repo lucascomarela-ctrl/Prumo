@@ -6,7 +6,7 @@
 //
 // Exige o cabeçalho X-Prumo-Segredo. Chamado pelo GitHub Actions.
 
-import { atribuirTitulares, banco, categorizarPendentes, env, json, pluggy, pluggyConfigurada, segredoValido, sincronizarTudo } from "../_shared/servico.ts";
+import { atribuirTitulares, banco, categorizarPendentes, completarEtiquetas, env, json, pluggy, pluggyConfigurada, segredoValido, sincronizarTudo } from "../_shared/servico.ts";
 
 const EVENTOS_PLUGGY = [
   "item/created",
@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
   try {
     if (corpo?.acao === "configurar") return json(await configurar());
     // Só dono e categoria, sem buscar nada na Pluggy: para zerar pendentes na hora.
-    if (corpo?.acao === "categorizar") { const sb = banco(); return json({ titulares: await atribuirTitulares(sb), categorizacao: await categorizarPendentes(sb) }); }
+    if (corpo?.acao === "categorizar") { const sb = banco(); const titulares = await atribuirTitulares(sb); const categorizacao = await categorizarPendentes(sb); return json({ titulares, categorizacao, etiquetas: await completarEtiquetas(sb, categorizacao.ia < 100 ? 400 : 100) }); }
     return json(await sincronizarTudo(banco()));
   } catch (e) {
     console.error(String(e));
