@@ -32,13 +32,14 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;
   -webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
-html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
-#shell{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden}
+html,body{width:100%;height:100%;overflow:hidden}
+/* No app instalado do iPhone, "inset:0" deixava uma faixa vazia embaixo. A altura vem da tela inteira (100lvh). */
+#shell{position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;display:flex;flex-direction:column;overflow:hidden}
 #topo{flex:0 0 auto;padding:calc(var(--safe-t) + 10px) 18px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 #topo h1{font-family:var(--fd);font-weight:700;font-size:26px;letter-spacing:.2px}
 #topo h1 span{color:var(--acc)}
-#app{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 14px 24px}
-#abas{flex:0 0 auto;display:flex;border-top:1px solid var(--line);background:var(--card);padding:6px 6px calc(var(--safe-b) + 6px)}
+#app{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 14px 32px}
+#abas{flex:0 0 auto;display:flex;border-top:1px solid var(--line);background:var(--card);padding:4px 6px max(6px, calc(var(--safe-b) - 10px))}
 #abas button{flex:1;background:none;border:0;color:var(--faint);font:600 11.5px/1.2 var(--fd);letter-spacing:.3px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;min-height:48px}
 #abas button.on{color:var(--acc-tx)}
 #abas svg{width:23px;height:23px}
