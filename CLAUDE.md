@@ -27,3 +27,5 @@ Categorizar automaticamente as transações das contas e cartões e mandar um re
 - Sincronização nunca grava colunas de categoria nem de titular, acerto e revisão, para não apagar correções manuais.
 - App: sem dependências externas além da fonte do Google. Textos de bancos sempre passam por `esc()`; valores dinâmicos em `onclick` vão por `data-*`.
 - Ao mudar o app, testar com Playwright no modo exemplo (Perfil, "Ver com dados de exemplo", ou a tela de conexão) e simulando o servidor com `page.route`.
+- Ao mudar o app, subir `const VERSAO` em `docs/index.html`: o app instalado compara com a versão publicada e recarrega sozinho.
+- Revisão no app é otimista: muda a tela na hora (inclusive nas idênticas) e grava pela fila `enviar()`, em ordem; se falhar, avisa e recarrega do servidor. Novas gravações do app devem usar `enviar()`.
