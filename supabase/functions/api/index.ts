@@ -2,8 +2,12 @@
 //
 //   POST /functions/v1/api  { "acao": "dados", "meses": 13 }
 //   POST /functions/v1/api  { "acao": "categoria", "id": "...", "categoria": "Mercado", "regra": true }
-//   POST /functions/v1/api  { "acao": "lancar", "contaId": "manual-ticket", "data": "2026-11-28", ... }
-//   POST /functions/v1/api  { "acao": "apagar", "id": "manual-..." }
+//   POST /functions/v1/api  { "acao": "titular", "id": "...", "titular": "Empresa", "regra": "padrao" | "cartao" | null }
+//   POST /functions/v1/api  { "acao": "cartao", "final": "1234", "titular": "Empresa" }
+//   POST /functions/v1/api  { "acao": "acertar", "ids": ["..."], "desfazer": false }
+//   POST /functions/v1/api  { "acao": "meta", "categoria": "Alimentação", "teto": 1500 }
+//   POST /functions/v1/api  { "acao": "pessoa", "nome": "...", "tipo": "pessoa" }
+//   POST /functions/v1/api  { "acao": "dia", "zerou": true }
 //   POST /functions/v1/api  { "acao": "importar", "nome": "extrato.ofx", "dica": "c6 cartão", "base64": "..." }
 //   POST /functions/v1/api  { "acao": "sincronizar" }
 //
@@ -13,13 +17,18 @@ import { CATEGORIAS } from "../_shared/categorias.ts";
 import { hojeBrasilia, somarDias } from "../_shared/datas.ts";
 import { lerExtrato } from "../_shared/extrato.ts";
 import {
-  apagarManual,
+  acertar,
+  atribuirTitulares,
   banco,
   categorizarPendentes,
   corrigirCategoria,
   dadosDoApp,
+  definirTitular,
   importarExtrato,
-  lancarManual,
+  novoTitular,
+  regraCartao,
+  registrarDia,
+  salvarMeta,
   segredoValido,
   sincronizarTudo,
 } from "../_shared/servico.ts";
@@ -67,23 +76,45 @@ async function executar(c: any) {
       return r;
     }
 
-    case "lancar": {
-      const valor = Number(c.valor);
-      exigir(Number.isFinite(valor) && valor > 0 && valor < 10_000_000, "Valor inválido");
-      exigir(/^\d{4}-\d{2}-\d{2}$/.test(c.data ?? ""), "Data inválida");
-      exigir(c.direcao === "DEBIT" || c.direcao === "CREDIT", "Tipo inválido");
-      exigir(CATEGORIAS[c.categoria], "Categoria inválida");
-      const { data: conta } = await sb.from("contas").select("id, tipo").eq("id", c.contaId ?? "").maybeSingle();
-      exigir(conta?.tipo === "MANUAL", "Só dá para lançar em contas manuais");
-      const descricao = String(c.descricao ?? "").trim() || (c.direcao === "CREDIT" ? "Crédito" : "Gasto");
-      return await lancarManual(sb, { contaId: conta!.id, data: c.data, descricao, valor, direcao: c.direcao, categoria: c.categoria });
+    case "titular": {
+      exigir(typeof c.id === "string" && c.id, "Transação não informada");
+      exigir(typeof c.titular === "string" && c.titular, "Escolha de quem é a compra");
+      const { data: tit } = await sb.from("titulares").select("nome").eq("nome", c.titular).maybeSingle();
+      exigir(tit, "Pessoa não cadastrada");
+      const regra = c.regra === "padrao" || c.regra === "cartao" ? c.regra : null;
+      const r = await definirTitular(sb, c.id, c.titular, regra);
+      exigir(r, "Transação não encontrada");
+      return r;
     }
 
-    case "apagar": {
-      exigir(typeof c.id === "string", "Transação não informada");
-      await apagarManual(sb, c.id);
-      return { ok: true };
+    case "cartao": {
+      exigir(/^\d{4}$/.test(String(c.final ?? "")), "Informe os 4 últimos números do cartão");
+      const { data: tit } = await sb.from("titulares").select("nome").eq("nome", c.titular ?? "").maybeSingle();
+      exigir(tit, "Pessoa não cadastrada");
+      return await regraCartao(sb, String(c.final), c.titular);
     }
+
+    case "acertar": {
+      exigir(Array.isArray(c.ids) && c.ids.length && c.ids.length <= 2000 && c.ids.every((x: unknown) => typeof x === "string"), "Nada para acertar");
+      return await acertar(sb, c.ids, c.desfazer === true);
+    }
+
+    case "meta": {
+      exigir(CATEGORIAS[c.categoria], "Categoria inválida");
+      const teto = c.teto == null || c.teto === "" ? null : Number(c.teto);
+      exigir(teto === null || (Number.isFinite(teto) && teto > 0 && teto < 10_000_000), "Valor da meta inválido");
+      return await salvarMeta(sb, c.categoria, teto === null ? null : Math.round(teto * 100) / 100);
+    }
+
+    case "pessoa": {
+      const nome = String(c.nome ?? "").trim().replace(/\s+/g, " ");
+      exigir(nome.length >= 2 && nome.length <= 30, "Nome entre 2 e 30 letras");
+      exigir(c.tipo === "pessoa" || c.tipo === "empresa", "Tipo inválido");
+      return await novoTitular(sb, nome, c.tipo);
+    }
+
+    case "dia":
+      return await registrarDia(sb, hojeBrasilia(), c.zerou === true);
 
     case "importar": {
       exigir(typeof c.base64 === "string" && c.base64.length < 7_000_000, "Arquivo ausente ou maior que 5 MB");
@@ -99,6 +130,7 @@ async function executar(c: any) {
       exigir(extrato.instituicao, "Não identifiquei o banco. Escolha o banco antes de importar");
       const r = await importarExtrato(sb, extrato);
       const cat = await categorizarPendentes(sb);
+      await atribuirTitulares(sb);
       return { ...r, formato: extrato.formato, instituicao: extrato.instituicao, tipoConta: extrato.tipoConta, semCategoria: cat.restantes };
     }
 

@@ -1,6 +1,7 @@
 // Cliente mínimo da API da Pluggy (https://docs.pluggy.ai). Usa só fetch.
 
 import { dataPluggyParaBrasilia } from "./datas.ts";
+import { finalDoCartao } from "./titular.ts";
 
 const BASE = "https://api.pluggy.ai";
 
@@ -31,6 +32,7 @@ export interface PluggyTransacao {
     installmentNumber?: number | null;
     totalInstallments?: number | null;
     payeeMCC?: number | null;
+    cardNumber?: string | null;
   } | null;
   paymentData?: {
     payer?: { documentNumber?: { value?: string | null } | null } | null;
@@ -166,6 +168,7 @@ export function linhaTransacao(t: PluggyTransacao) {
     tipo_operacao: t.operationType ?? null,
     mcc: cc?.payeeMCC ?? null,
     parcela,
+    final_cartao: finalDoCartao(cc?.cardNumber),
     doc_pagador: t.paymentData?.payer?.documentNumber?.value ?? null,
     doc_recebedor: t.paymentData?.receiver?.documentNumber?.value ?? null,
     atualizado_em: new Date().toISOString(),

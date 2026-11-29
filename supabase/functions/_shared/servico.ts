@@ -5,6 +5,7 @@ import { categorizar, padraoDaDescricao, Regra } from "./categorizar.ts";
 import { Extrato, idContaExtrato } from "./extrato.ts";
 import { categorizarComIA } from "./ia.ts";
 import { linhaConta, linhaTransacao, Pluggy, PluggyTransacao } from "./pluggy.ts";
+import { contaComTitular, RegraTitular, sugerirTitular } from "./titular.ts";
 
 export function env(nome: string, obrigatoria = true): string {
   const v = Deno.env.get(nome) ?? "";
@@ -265,7 +266,10 @@ export async function corrigirCategoria(
     essencial: extras.essencial ?? null,
     grupo: extras.grupo ?? null,
   };
-  verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "manual", ...detalhes }).eq("id", t.id), "corrigir");
+  verificar(
+    await sb.from("transacoes").update({ categoria, origem_categoria: "manual", revisado_em: new Date().toISOString(), ...detalhes }).eq("id", t.id),
+    "corrigir",
+  );
 
   const padrao = padraoDaDescricao(t.descricao);
   let afetadas = 0;
@@ -292,12 +296,16 @@ export async function corrigirCategoria(
 // Tudo o que o app precisa para montar as telas. O app calcula os painéis no aparelho,
 // então novas visões não exigem mudar o servidor.
 export async function dadosDoApp(sb: SupabaseClient, desde: string) {
-  const [contas, investimentos, categorias, itens, subcategorias] = await Promise.all([
+  const [contas, investimentos, categorias, itens, subcategorias, titulares, regrasTitular, metas, diario] = await Promise.all([
     sb.from("contas").select("id, tipo, subtipo, nome, instituicao, saldo, atualizado_em"),
     sb.from("investimentos").select("id, item_id, nome, tipo, saldo, atualizado_em"),
     sb.from("categorias").select("nome, tipo, ordem").order("ordem"),
     sb.from("itens").select("id, instituicao, status, atualizado_em"),
     sb.from("subcategorias").select("categoria, nome").order("categoria").order("nome"),
+    sb.from("titulares").select("nome, tipo, ordem").order("ordem").order("nome"),
+    sb.from("regras_titular").select("tipo, valor, titular"),
+    sb.from("metas").select("categoria, teto"),
+    sb.from("diario").select("dia, zerou").gte("dia", desde).order("dia"),
   ]);
 
   // O PostgREST devolve no máximo 1000 linhas por página.
@@ -306,7 +314,7 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string) {
     const pagina = verificar(
       await sb
         .from("transacoes")
-        .select("id, codigo, conta_id, data, descricao, valor, direcao, status, categoria, subcategoria, essencial, grupo, origem_categoria, parcela")
+        .select("id, codigo, conta_id, data, descricao, valor, direcao, status, categoria, subcategoria, essencial, grupo, origem_categoria, parcela, final_cartao, titular, origem_titular, acertado_em, revisado_em")
         .gte("data", desde)
         .order("data", { ascending: false })
         .order("codigo", { ascending: false })
@@ -324,38 +332,12 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string) {
     categorias: verificar(categorias, "listar categorias"),
     subcategorias: verificar(subcategorias, "listar subcategorias"),
     itens: verificar(itens, "listar itens"),
+    titulares: verificar(titulares, "listar titulares"),
+    regrasTitular: verificar(regrasTitular, "listar regras de titular"),
+    metas: verificar(metas, "listar metas"),
+    diario: verificar(diario, "listar diário"),
     transacoes,
   };
-}
-
-export async function lancarManual(
-  sb: SupabaseClient,
-  l: { contaId: string; data: string; descricao: string; valor: number; direcao: "DEBIT" | "CREDIT"; categoria: string },
-) {
-  return verificar(
-    await sb
-      .from("transacoes")
-      .insert({
-        id: `manual-${crypto.randomUUID()}`,
-        conta_id: l.contaId,
-        data: l.data,
-        descricao: l.descricao.slice(0, 300),
-        valor: Math.round(l.valor * 100) / 100,
-        direcao: l.direcao,
-        status: "POSTED",
-        categoria: l.categoria,
-        origem_categoria: "manual",
-      })
-      .select("id, codigo")
-      .single(),
-    "lançar",
-  );
-}
-
-// Só apaga lançamentos manuais; o que veio do banco volta na próxima sincronização.
-export async function apagarManual(sb: SupabaseClient, id: string) {
-  if (!id.startsWith("manual-") && !id.startsWith("ticket-")) throw new Error("Só lançamentos manuais podem ser apagados");
-  verificar(await sb.from("transacoes").delete().eq("id", id), "apagar");
 }
 
 // Sincroniza todos os itens da Pluggy (se configurada) e categoriza o que estiver pendente.
@@ -373,5 +355,125 @@ export async function sincronizarTudo(sb: SupabaseClient) {
     }
   }
   const categorizacao = await categorizarPendentes(sb);
-  return { itens: resultados, categorizacao };
+  const titulares = await atribuirTitulares(sb);
+  return { itens: resultados, categorizacao, titulares };
+}
+
+// ---------- Titular das compras do cartão, acertos, metas e diário ----------
+
+async function contasComTitular(sb: SupabaseClient): Promise<string[]> {
+  const contas = verificar(await sb.from("contas").select("id, tipo, nome, instituicao"), "listar contas") as Array<
+    { id: string; tipo: string; nome: string; instituicao: string | null }
+  >;
+  return contas.filter(contaComTitular).map((c) => c.id);
+}
+
+// Aplica as regras de titular às compras do cartão que ainda não têm dono.
+// Nunca mexe no que o Lucas definiu à mão.
+export async function atribuirTitulares(sb: SupabaseClient): Promise<number> {
+  const contas = await contasComTitular(sb);
+  if (!contas.length) return 0;
+  const regras = verificar(await sb.from("regras_titular").select("tipo, valor, titular"), "listar regras de titular") as RegraTitular[];
+  if (!regras.length) return 0;
+  const pendentes = verificar(
+    await sb.from("transacoes").select("id, descricao, final_cartao").in("conta_id", contas).is("titular", null).limit(5000),
+    "listar sem titular",
+  ) as Array<{ id: string; descricao: string; final_cartao: string | null }>;
+  let n = 0;
+  for (const t of pendentes) {
+    const s = sugerirTitular({ descricao: t.descricao, finalCartao: t.final_cartao }, regras);
+    if (!s) continue;
+    verificar(
+      await sb.from("transacoes").update({ titular: s.titular, origem_titular: s.origem }).eq("id", t.id).is("titular", null),
+      "aplicar titular",
+    );
+    n++;
+  }
+  return n;
+}
+
+// Define o dono de uma compra. Com regra "padrao", vale para o estabelecimento;
+// com "cartao", para todo o cartão com aquele final. As compras já definidas à mão ficam como estão.
+export async function definirTitular(sb: SupabaseClient, id: string, titular: string, regra: "padrao" | "cartao" | null) {
+  const t = verificar(
+    await sb.from("transacoes").select("id, descricao, final_cartao, conta_id").eq("id", id).maybeSingle(),
+    "buscar transação",
+  ) as { id: string; descricao: string; final_cartao: string | null; conta_id: string } | null;
+  if (!t) return null;
+  verificar(
+    await sb.from("transacoes").update({ titular, origem_titular: "manual", revisado_em: new Date().toISOString() }).eq("id", id),
+    "definir titular",
+  );
+  let afetadas = 0;
+  const valor = regra === "cartao" ? t.final_cartao : regra === "padrao" ? padraoDaDescricao(t.descricao) : null;
+  if (regra && valor && valor.length >= 3) {
+    verificar(await sb.from("regras_titular").upsert({ tipo: regra, valor, titular }, { onConflict: "tipo,valor" }), "gravar regra de titular");
+    const contas = await contasComTitular(sb);
+    const candidatas = verificar(
+      await sb
+        .from("transacoes")
+        .select("id, descricao, final_cartao")
+        .in("conta_id", contas)
+        .or("origem_titular.is.null,origem_titular.neq.manual")
+        .neq("id", id)
+        .limit(5000),
+      "buscar parecidas",
+    ) as Array<{ id: string; descricao: string; final_cartao: string | null }>;
+    const alvo = candidatas.filter((c) =>
+      regra === "cartao" ? c.final_cartao === valor : padraoDaDescricao(c.descricao).includes(valor)
+    );
+    for (const c of alvo) {
+      verificar(
+        await sb.from("transacoes").update({ titular, origem_titular: regra === "cartao" ? "cartao" : "regra" }).eq("id", c.id),
+        "aplicar regra de titular",
+      );
+    }
+    afetadas = alvo.length;
+  }
+  return { afetadas, regra: valor };
+}
+
+// Dono fixo de um cartão pelo final (adicional de alguém ou cartão da empresa).
+export async function regraCartao(sb: SupabaseClient, final: string, titular: string) {
+  verificar(await sb.from("regras_titular").upsert({ tipo: "cartao", valor: final, titular }, { onConflict: "tipo,valor" }), "gravar regra de cartão");
+  const contas = await contasComTitular(sb);
+  if (!contas.length) return { afetadas: 0 };
+  const alvo = verificar(
+    await sb.from("transacoes").select("id").in("conta_id", contas).eq("final_cartao", final).or("origem_titular.is.null,origem_titular.neq.manual"),
+    "buscar compras do cartão",
+  ) as Array<{ id: string }>;
+  for (let i = 0; i < alvo.length; i += 200) {
+    verificar(
+      await sb.from("transacoes").update({ titular, origem_titular: "cartao" }).in("id", alvo.slice(i, i + 200).map((a) => a.id)),
+      "aplicar regra de cartão",
+    );
+  }
+  return { afetadas: alvo.length };
+}
+
+export async function acertar(sb: SupabaseClient, ids: string[], desfazer = false) {
+  if (!ids.length) return { acertadas: 0 };
+  const quando = desfazer ? null : new Date().toISOString();
+  for (let i = 0; i < ids.length; i += 200) {
+    verificar(await sb.from("transacoes").update({ acertado_em: quando }).in("id", ids.slice(i, i + 200)), "acertar");
+  }
+  return { acertadas: ids.length, acertado_em: quando };
+}
+
+export async function salvarMeta(sb: SupabaseClient, categoria: string, teto: number | null) {
+  if (teto == null) verificar(await sb.from("metas").delete().eq("categoria", categoria), "apagar meta");
+  else verificar(await sb.from("metas").upsert({ categoria, teto }), "gravar meta");
+  return { ok: true };
+}
+
+export async function novoTitular(sb: SupabaseClient, nome: string, tipo: "pessoa" | "empresa") {
+  verificar(await sb.from("titulares").upsert({ nome, tipo, ordem: tipo === "empresa" ? 90 : 50 }, { onConflict: "nome" }), "gravar titular");
+  return { ok: true };
+}
+
+// Marca o dia de hoje no diário do jogo. "zerou" nunca volta para falso no mesmo dia.
+export async function registrarDia(sb: SupabaseClient, dia: string, zerou: boolean) {
+  if (zerou) verificar(await sb.from("diario").upsert({ dia, zerou: true }), "gravar diário");
+  else verificar(await sb.from("diario").upsert({ dia, zerou: false }, { onConflict: "dia", ignoreDuplicates: true }), "gravar diário");
+  return { ok: true };
 }
