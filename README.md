@@ -1,21 +1,24 @@
 # Prumo
 
-App pessoal de controle de gastos. Puxa as contas e cartões pelo Open Finance (via MeuPluggy), categoriza cada transação automaticamente e manda um resumo semanal de entradas e despesas pelo Telegram.
+App pessoal de controle de gastos, feito para o celular. Puxa as contas e cartões pelo Open Finance (via MeuPluggy) ou por extratos OFX/CSV, categoriza cada transação automaticamente e mostra painéis do mês e da semana.
 
 ## Como funciona
 
 ```
 Bancos (C6, Itaú, BTG, Nubank)
-        │  Open Finance, autorizado por você no app de cada banco
-        ▼
-MeuPluggy (atualiza 1 vez por dia, grátis)
-        │  webhook "transações novas"            GitHub Actions (a cada 6 h e toda segunda 8 h)
-        ▼                                                  │
-Supabase: funções + banco Postgres  ◄──────────────────────┘
-        │  categoriza: sistema → suas regras → Pluggy → MCC → palavras-chave → IA
-        ▼
-Telegram: resumo semanal, lançamentos do Ticket, correções
+   │ Open Finance, autorizado por você no app de cada banco
+   ▼
+MeuPluggy (atualiza 1 vez por dia, grátis)          Extrato OFX/CSV escolhido no app
+   │ webhook "transações novas"                         │
+   ▼                                                    ▼
+Supabase: banco Postgres + funções  ◄───────────────────┘
+   │ categoriza: sistema → suas regras → Pluggy → MCC → palavras-chave → IA
+   ▼
+App no celular (GitHub Pages, instalado na tela inicial)
 ```
+
+- **App** (`docs/index.html`): um HTML só, no mesmo estilo do app Treino. Telas: Início (mês), Semana, Extrato, Lançar e Ajustes. Todos os painéis são calculados no aparelho a partir dos dados que a API entrega, então uma visão nova normalmente é só uma mudança no app.
+- **Servidor** (`supabase/`): busca os dados na Pluggy, categoriza, guarda no Postgres e entrega para o app pela função `api`, protegida pela chave `PRUMO_CHAVE_APP`.
 
 **O que entra e o que não entra nos totais**
 
@@ -24,112 +27,94 @@ Telegram: resumo semanal, lançamentos do Ticket, correções
 - Aplicação e resgate de investimento não contam. Rendimento conta como receita.
 - Estorno no cartão abate da categoria da compra.
 
-**Tempo real:** o MeuPluggy atualiza as conexões a cada 24 horas. O Prumo recebe o aviso na hora em que a atualização acontece e categoriza na sequência, mas o gasto aparece com até um dia de atraso.
+**Tempo real:** o MeuPluggy atualiza as conexões a cada 24 horas. O Prumo recebe o aviso assim que a atualização acontece, mas o gasto aparece com até um dia de atraso.
 
-**Ticket:** não participa do Open Finance. Os gastos são lançados pelo bot do Telegram (`/ticket 32,50 almoço`).
+**Ticket:** não participa do Open Finance. Os gastos e recargas são lançados na tela Lançar.
 
-## Comandos do bot
+## No app
 
-| Comando | O que faz |
+| Tela | O que tem |
 |---|---|
-| `/ticket 32,50 almoço restaurante` | Lança um gasto no Ticket (data de hoje) |
-| `/ticket 32,50 almoço 27/11` | Lança com data |
-| `/ticket recarga 1200` | Registra o crédito mensal do Ticket |
-| `/cat 123 Mercado` | Corrige a categoria da transação #123 e cria uma regra para as próximas |
-| `/semana` | Resumo da semana atual até agora |
-| `/semana passada` | Resumo da semana anterior |
-| `/categorias` | Lista as categorias |
-| Arquivo OFX ou CSV (com legenda, ex.: `c6 cartão`) | Importa o extrato, sem duplicar o que já existe |
+| Início | Entradas, despesas e saldo do mês, comparação com a média de 3 meses, projeção do mês, gasto por categoria, saldos das contas e investimentos |
+| Semana | Totais da semana vs média de 4 semanas, gasto por dia, categorias e maiores gastos |
+| Extrato | Busca, filtros por conta e categoria; toque numa transação para trocar a categoria (cria uma regra para as próximas) |
+| Lançar | Gasto ou recarga do Ticket; importação de extrato OFX/CSV |
+| Ajustes | Conexão com o servidor e modo exemplo (dados inventados, para ver as telas) |
 
 ## Configuração, passo a passo
 
 Nenhuma senha de banco passa pelo Prumo. Você autoriza cada banco no próprio app dele, dentro do MeuPluggy.
 
-### 1. MeuPluggy (conectar os bancos)
+### 1. MeuPluggy e Pluggy (opcional, para os dados chegarem sozinhos)
 
-1. Crie uma conta em [meu.pluggy.ai](https://meu.pluggy.ai).
-2. Conecte C6, Itaú, BTG e Nubank. Para cada um, o site manda você para o app do banco, onde você aprova o compartilhamento.
-3. O plano gratuito aceita até 5 conexões.
-
-### 2. Pluggy (chaves de acesso)
-
-1. Entre em [dashboard.pluggy.ai](https://dashboard.pluggy.ai) **com a mesma conta** do MeuPluggy.
-2. Crie uma aplicação (Applications → New).
-3. Abra a aplicação → **Demo** → **Connect Account** e escolha o conector **MeuPluggy** (não escolha o banco direto). Entre com a conta do MeuPluggy e autorize cada banco.
+1. Crie uma conta em [meu.pluggy.ai](https://meu.pluggy.ai) e conecte C6, Itaú, BTG e Nubank (aprovação no app de cada banco).
+2. Entre em [dashboard.pluggy.ai](https://dashboard.pluggy.ai) **com a mesma conta** e crie uma aplicação.
+3. Abra a aplicação → **Demo** → **Connect Account** e escolha o conector **MeuPluggy** (não o banco direto).
 4. Em **Connected Items**, copie o id de cada banco (são os `itemId`).
 5. Copie o **Client ID** e gere o **Client Secret** (ele só aparece uma vez).
 
-### 3. Telegram (onde chegam os resumos)
+Sem este passo, o app funciona só com extratos importados.
 
-1. No Telegram, fale com o [@BotFather](https://t.me/BotFather), mande `/newbot` e siga as instruções. Guarde o **token** que ele devolve.
-2. Mande qualquer mensagem para o seu bot novo.
-3. Abra no navegador `https://api.telegram.org/bot<TOKEN>/getUpdates` (troque `<TOKEN>`) e copie o número em `"chat":{"id": ...}`. Esse é o **chat id**.
-
-### 4. Supabase (servidor e banco)
+### 2. Supabase (servidor e banco)
 
 1. Crie uma conta em [supabase.com](https://supabase.com) e um projeto novo, na região **South America (São Paulo)**. Guarde a **senha do banco**.
 2. O **Project ref** é o código no endereço do projeto (`https://supabase.com/dashboard/project/<ref>`).
 3. Gere um **Access token** em Account → Access Tokens.
 
-### 5. Claude (opcional, para categorizar o que as regras não resolverem)
+### 3. Claude (opcional, para categorizar o que as regras não resolverem)
 
-Crie uma chave em [console.anthropic.com](https://console.anthropic.com). Sem ela, o Prumo funciona igual e deixa essas transações como "sem categoria" para você corrigir pelo bot.
+Crie uma chave em [console.anthropic.com](https://console.anthropic.com). Sem ela, essas transações ficam "sem categoria" para você corrigir no app.
 
-### 6. Segredos no GitHub
+### 4. Segredos no GitHub
 
-No repositório: **Settings → Secrets and variables → Actions → New repository secret**. Cadastre:
+No repositório: **Settings → Secrets and variables → Actions → New repository secret**.
 
 | Nome | Valor |
 |---|---|
-| `SUPABASE_ACCESS_TOKEN` | Access token do passo 4 |
-| `SUPABASE_PROJECT_REF` | Project ref do passo 4 |
-| `SUPABASE_DB_PASSWORD` | Senha do banco do passo 4 |
-| `PLUGGY_CLIENT_ID` | (opcional) Client ID do passo 2 |
-| `PLUGGY_CLIENT_SECRET` | (opcional) Client Secret do passo 2 |
-| `PLUGGY_ITEM_IDS` | (opcional) Os itemIds do passo 2, separados por vírgula |
-| `TELEGRAM_BOT_TOKEN` | Token do passo 3 |
-| `TELEGRAM_CHAT_ID` | Chat id do passo 3 |
-| `PRUMO_SEGREDO` | Uma senha aleatória só com letras e números, com 32 caracteres ou mais |
-| `ANTHROPIC_API_KEY` | (opcional) Chave do passo 5 |
+| `SUPABASE_ACCESS_TOKEN` | Access token do passo 2 |
+| `SUPABASE_PROJECT_REF` | Project ref do passo 2 |
+| `SUPABASE_DB_PASSWORD` | Senha do banco do passo 2 |
+| `PRUMO_SEGREDO` | Senha aleatória, só letras e números, 32 caracteres ou mais (usada pelos agendamentos e pela Pluggy) |
+| `PRUMO_CHAVE_APP` | Outra senha aleatória do mesmo jeito (é a que você digita no app) |
+| `PLUGGY_CLIENT_ID` | (opcional) Client ID do passo 1 |
+| `PLUGGY_CLIENT_SECRET` | (opcional) Client Secret do passo 1 |
+| `PLUGGY_ITEM_IDS` | (opcional) Os itemIds do passo 1, separados por vírgula |
+| `ANTHROPIC_API_KEY` | (opcional) Chave do passo 3 |
 
 Opcional: em **Variables**, `PRUMO_MODELO_IA` troca o modelo da IA (padrão `claude-opus-5-5`; `claude-haiku-5-5` sai mais barato).
 
-### 7. Publicar e ligar
+### 5. Publicar o servidor
 
-1. Aba **Actions → Publicar no Supabase → Run workflow**. Isso cria as tabelas e publica as funções.
-2. Aba **Actions → Agendamentos → Run workflow**, tarefa **configurar**. Isso registra os avisos da Pluggy e do Telegram.
-3. Mesma tela, tarefa **sincronizar**. A primeira vez busca até 12 meses de histórico.
-4. No Telegram, mande `/semana` para o bot.
+1. Aba **Actions → Publicar no Supabase → Run workflow**. Cria as tabelas e publica as funções.
+2. Se configurou a Pluggy: **Actions → Agendamentos → Run workflow**, tarefa **configurar**, e depois tarefa **sincronizar** (a primeira busca até 12 meses).
 
-Depois disso tudo roda sozinho: sincronização a cada 6 horas como rede de segurança, avisos da Pluggy assim que chegam transações novas e resumo toda segunda às 8 h (horário de Brasília).
+### 6. Publicar e instalar o app
 
-## Sem MeuPluggy: importando extratos
+1. **Settings → Pages**: em *Source* escolha **Deploy from a branch**, branch **main**, pasta **/docs**, e salve.
+2. Em alguns minutos o app fica em `https://lucascomarela-ctrl.github.io/Prumo/`.
+3. No celular, abra esse endereço, vá em **Ajustes** e informe o Project ref e a `PRUMO_CHAVE_APP`.
+4. iPhone: no Safari, **Compartilhar → Adicionar à Tela de Início**. Android: no Chrome, menu → **Instalar app**.
 
-Se um banco não conectar pelo MeuPluggy, o Prumo funciona com extratos baixados do próprio banco. Os passos 1 e 2 e os segredos da Pluggy viram opcionais.
-
-1. Baixe o extrato no app ou internet banking em OFX (de preferência) ou CSV. O Nubank exporta OFX e CSV pelo app; o Itaú exporta OFX pelo internet banking.
-2. Mande o arquivo para o bot no Telegram. Na legenda, escreva o banco e, se for fatura, a palavra cartão. Exemplos: `itau conta`, `c6 cartão`, `btg`.
-3. O bot responde quantos lançamentos eram novos. Mandar o mesmo período de novo não duplica nada.
-
-Cuidado: se um mesmo banco vier pelo MeuPluggy e também por arquivo, as transações ficam em dobro. Use um caminho por banco.
+Depois disso: avisos da Pluggy assim que chegam transações novas, sincronização a cada 6 horas como rede de segurança e o app atualiza os dados sempre que é aberto.
 
 ## Manutenção
 
 - **Consentimento vencido:** o Open Finance pede renovação periódica. Se um banco parar de atualizar, reconecte no MeuPluggy.
-- **Banco novo no MeuPluggy:** autorize também na aplicação da Pluggy (passo 2.3) e acrescente o itemId em `PLUGGY_ITEM_IDS`.
+- **Banco novo no MeuPluggy:** autorize também na aplicação da Pluggy (passo 1.3) e acrescente o itemId em `PLUGGY_ITEM_IDS`.
+- **MeuPluggy e extrato no mesmo banco:** as transações ficam em dobro. Use um caminho por banco.
 - **Testes:** `npm test` (Node 22 ou mais novo).
 
 ## Estrutura
 
 ```
+docs/                      o app (index.html, manifesto e ícones), publicado no GitHub Pages
 supabase/
   migrations/              esquema do banco
   functions/
-    _shared/               lógica compartilhada (categorização, resumo, Pluggy, Telegram)
+    _shared/               lógica compartilhada (categorização, extratos, Pluggy, datas)
+    api/                   API do app
     pluggy-webhook/        recebe os avisos da Pluggy
     sync/                  sincronização periódica e configuração inicial
-    weekly-summary/        resumo semanal
-    telegram-bot/          comandos do Telegram
 .github/workflows/         publicação, agendamentos e testes
 tests/                     testes da lógica (node --test)
 ```

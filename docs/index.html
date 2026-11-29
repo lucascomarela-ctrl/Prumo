@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Prumo">
+<meta name="theme-color" content="#0E0F0D">
+<title>Prumo · Lucas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="icon" type="image/png" href="icone-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ===================== sistema visual "Brasa" (mesmo do app Treino) =====================
+   Grafite quente para OLED. Laranja = ação e gasto · verde = entrada e melhora ·
+   coral = acima da média e apagar · dourado = aviso.                                     */
+:root{
+  --bg:#0E0F0D; --card:#171916; --card2:#20231F; --card3:#2A2E28; --line:#2C302A; --line2:#3A3F37;
+  --tx:#F3F1EA; --tx2:#D9D7CF; --dim:#B9B7AD; --faint:#8E8D84;
+  --acc:#FF8A3D; --acc-tx:#FFAA70; --acc-soft:rgba(255,138,61,.14); --on-acc:#1B1006;
+  --green:#5FD08A; --up:#7BE0A2; --green-soft:rgba(95,208,138,.14);
+  --red:#FF6B5E; --down:#FF8A80; --red-soft:rgba(255,107,94,.14);
+  --gold:#F2C14E; --gold-tx:#F7D27A; --gold-soft:rgba(242,193,78,.13);
+  --fd:"Barlow Semi Condensed",-apple-system,"SF Pro Display",system-ui,sans-serif;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html,body{background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
+html,body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
+#shell{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden}
+#topo{flex:0 0 auto;padding:calc(var(--safe-t) + 10px) 18px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#topo h1{font-family:var(--fd);font-weight:700;font-size:26px;letter-spacing:.2px}
+#topo h1 span{color:var(--acc)}
+#app{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 14px 24px}
+#abas{flex:0 0 auto;display:flex;border-top:1px solid var(--line);background:var(--card);padding:6px 6px calc(var(--safe-b) + 6px)}
+#abas button{flex:1;background:none;border:0;color:var(--faint);font:600 11.5px/1.2 var(--fd);letter-spacing:.3px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;min-height:48px}
+#abas button.on{color:var(--acc-tx)}
+#abas svg{width:23px;height:23px}
+button{font:inherit;color:inherit;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+.fd{font-family:var(--fd)}
+.sub{color:var(--dim);font-size:13px;margin-top:3px}
+.faint{color:var(--faint)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-top:12px}
+.card h2{font-family:var(--fd);font-weight:700;font-size:18px;letter-spacing:.2px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 small{font:500 12.5px/1.2 -apple-system,system-ui,sans-serif;color:var(--faint);white-space:nowrap}
+.icone{width:40px;height:40px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;color:var(--dim)}
+.icone svg{width:20px;height:20px}
+/* seletor de período */
+.periodo{display:flex;align-items:center;justify-content:space-between;margin-top:4px;gap:8px}
+.periodo b{font-family:var(--fd);font-size:19px;font-weight:700}
+.periodo button{width:44px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--dim);display:grid;place-items:center}
+.periodo button:disabled{opacity:.3}
+/* números grandes */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:13px 14px}
+.tile.larga{grid-column:1/-1}
+.tile span{display:block;color:var(--dim);font-size:12.5px}
+.tile b{display:block;font-family:var(--fd);font-weight:700;font-size:25px;margin-top:2px;letter-spacing:.2px}
+.tile small{display:block;color:var(--faint);font-size:12px;margin-top:2px}
+.up,.tile small.up{color:var(--up)} .down,.tile small.down{color:var(--down)} .gold{color:var(--gold-tx)}
+/* barras por categoria: uma cor só (laranja), média como traço cinza */
+.barras{margin-top:10px}
+.barra{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 0}
+.barra .lin{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.barra .lin span{color:var(--tx2)}
+.barra .lin b{font-family:var(--fd);font-weight:600;font-size:16px;white-space:nowrap}
+.barra .trilho{position:relative;height:8px;margin-top:5px;border-radius:4px;background:var(--card2)}
+.barra .valor{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0;background:var(--acc)}
+.barra .media{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--dim);border-radius:1px;box-shadow:0 0 0 2px var(--card)}
+.barra .nota{font-size:12px;color:var(--faint);margin-top:4px}
+.barra .nota .down{font-weight:600}
+.legenda{display:flex;gap:14px;align-items:center;font-size:12px;color:var(--faint);margin-top:8px}
+.legenda i{display:inline-block;vertical-align:middle;margin-right:5px}
+.legenda .q{width:12px;height:8px;border-radius:0 4px 4px 0;background:var(--acc)}
+.legenda .t{width:2px;height:12px;background:var(--dim)}
+/* colunas por dia */
+.dias{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:150px;margin-top:14px}
+.dia{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;background:none;border:0;gap:4px}
+.dia .col{width:100%;max-width:30px;border-radius:4px 4px 0 0;background:var(--acc);min-height:2px}
+.dia.sel .col{background:var(--acc-tx)}
+.dia small{font-size:11.5px;color:var(--faint)}
+.dica{min-height:20px;margin-top:8px;font-size:13px;color:var(--tx2);text-align:center}
+/* listas */
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.mrow:last-child{border-bottom:none}
+.mrow span:first-child{color:var(--tx2)}
+.mrow small{display:block;color:var(--faint);font-size:12px}
+.mrow b{white-space:nowrap;text-align:right;font-family:var(--fd);font-weight:600;font-size:16px}
+.tx{display:flex;width:100%;text-align:left;justify-content:space-between;gap:10px;align-items:center;padding:11px 2px;background:none;border:0;border-bottom:1px solid var(--line)}
+.tx:last-child{border-bottom:none}
+.tx .d{min-width:0}
+.tx .d div{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx)}
+.tx .d small{display:block;font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .d small.sem{color:var(--gold-tx)}
+.tx b{font-family:var(--fd);font-weight:600;font-size:16.5px;white-space:nowrap}
+.tx b.ent{color:var(--up)} .tx b.neu{color:var(--faint)}
+.grupo{font:700 12.5px/1 var(--fd);letter-spacing:.6px;text-transform:uppercase;color:var(--faint);margin:16px 2px 2px;display:flex;justify-content:space-between}
+/* chips e formulários */
+.chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 4px;margin-top:10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;min-height:36px;border-radius:999px;padding:7px 14px;font-size:13.5px;color:var(--dim);background:var(--card);border:1px solid var(--line)}
+.chip.on{background:var(--tx);border-color:var(--tx);color:var(--bg);font-weight:700}
+.grade{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.grade .chip{flex:0 0 auto}
+label.campo{display:block;margin-top:12px;font-size:12.5px;color:var(--dim)}
+input,select{width:100%;margin-top:5px;min-height:46px;border-radius:14px;border:1px solid var(--line2);background:var(--card2);color:var(--tx);font:16px/1.2 -apple-system,system-ui,sans-serif;padding:10px 13px;appearance:none;-webkit-appearance:none}
+input:focus,select:focus{outline:none;border-color:var(--acc)}
+.busca{margin-top:6px}
+.lado{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{display:block;width:100%;min-height:50px;border-radius:16px;border:0;background:var(--acc);color:var(--on-acc);font:700 17px/1 var(--fd);letter-spacing:.3px;margin-top:16px}
+.btn.sec{background:var(--card2);color:var(--tx);border:1px solid var(--line2)}
+.btn.perigo{background:var(--red-soft);color:var(--down)}
+.btn:disabled{opacity:.5}
+.seg{display:flex;background:var(--card2);border:1px solid var(--line2);border-radius:14px;padding:3px;margin-top:5px}
+.seg button{flex:1;min-height:40px;border:0;border-radius:11px;background:none;color:var(--dim);font:600 15px/1 var(--fd)}
+.seg button.on{background:var(--tx);color:var(--bg)}
+.aviso{background:var(--gold-soft);border:1px solid rgba(242,193,78,.3);color:var(--gold-tx);border-radius:16px;padding:12px 14px;margin-top:12px;font-size:14px;display:block;width:100%;text-align:left}
+.vazio{color:var(--faint);text-align:center;padding:26px 10px;font-size:14px}
+/* painel inferior */
+#fundo{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s}
+#fundo.on{opacity:1;pointer-events:auto}
+#painel{position:fixed;left:0;right:0;bottom:0;max-height:86%;overflow-y:auto;background:var(--card);border-top:1px solid var(--line2);border-radius:24px 24px 0 0;padding:10px 18px calc(var(--safe-b) + 18px);transform:translateY(105%);transition:transform .25s}
+#painel.on{transform:none}
+#painel .alca{width:38px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 12px}
+#painel h3{font-family:var(--fd);font-size:20px;font-weight:700;line-height:1.2}
+#aviso{position:fixed;left:50%;bottom:calc(var(--safe-b) + 84px);transform:translateX(-50%) translateY(20px);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:all .25s;pointer-events:none;max-width:90%;text-align:center}
+#aviso.on{opacity:1;transform:translateX(-50%)}
+.girando{animation:gira 1s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+table.tab{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+table.tab td,table.tab th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
+table.tab td:first-child,table.tab th:first-child{text-align:left}
+table.tab th{color:var(--faint);font-weight:600}
+details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="shell">
+  <header id="topo">
+    <h1>Prumo<span>.</span></h1>
+    <div style="display:flex;gap:8px">
+      <button class="icone" id="bSync" aria-label="Atualizar" onclick="atualizar(true)"></button>
+      <button class="icone" aria-label="Ajustes" onclick="irPara('ajustes')"></button>
+    </div>
+  </header>
+  <main id="app"></main>
+  <nav id="abas"></nav>
+</div>
+<div id="fundo" onclick="fecharPainel()"></div>
+<div id="painel" role="dialog" aria-modal="true"><div class="alca"></div><div id="painelC"></div></div>
+<div id="aviso" role="status"></div>
+
+<script>
+"use strict";
+/* ============================ ícones ============================ */
+const IC = {
+  inicio:'<path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+  semana:'<rect x="3.5" y="5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+  extrato:'<path d="M6 4h12v16l-3-2-3 2-3-2-3 2z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9 9h6M9 13h6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+  lancar:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+  ajustes:'<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+  sync:'<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+  esq:'<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  dir:'<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+const ic = (n, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${IC[n]}</svg>`;
+document.querySelector('[aria-label="Ajustes"]').innerHTML = ic("ajustes");
+document.getElementById("bSync").innerHTML = ic("sync");
+
+/* ============================ utilitários ============================ */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtBRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brl = (v) => fmtBRL.format(v || 0);
+const brlCurto = (v) => Math.abs(v) >= 10000 ? "R$ " + (v / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mil" : brl(v);
+const hojeISO = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // Brasília, UTC-3
+const somarDias = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const inicioSemana = (iso) => { const d = new Date(iso + "T12:00:00Z"); return somarDias(iso, -((d.getUTCDay() + 6) % 7)); };
+const mesDe = (iso) => iso.slice(0, 7);
+const somarMeses = (ym, n) => { let [a, m] = ym.split("-").map(Number); m += n; while (m < 1) { m += 12; a--; } while (m > 12) { m -= 12; a++; } return `${a}-${String(m).padStart(2, "0")}`; };
+const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const DIAS = ["seg","ter","qua","qui","sex","sáb","dom"];
+const nomeMes = (ym) => { const m = MESES[Number(ym.slice(5)) - 1]; return `${m[0].toUpperCase()}${m.slice(1)} ${ym.slice(0, 4)}`; };
+const ddmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const diaLongo = (iso) => { const d = new Date(iso + "T12:00:00Z"); return `${DIAS[(d.getUTCDay() + 6) % 7]}, ${ddmm(iso)}`; };
+let tAviso;
+function avisar(msg) { const a = $("aviso"); a.textContent = msg; a.classList.add("on"); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove("on"), 2600); }
+
+/* ============================ configuração e API ============================ */
+const CFG_KEY = "prumo-cfg-v1", CACHE_KEY = "prumo-dados-v1", UI_KEY = "prumo-ui-v1";
+let CFG = {};
+try { CFG = JSON.parse(localStorage.getItem(CFG_KEY) || "{}") || {}; } catch (e) {}
+// Configuração por link: .../#ref=xxxx&chave=yyyy (salva e some do endereço)
+(function lerHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get("ref") && h.get("chave")) {
+    CFG = { ref: h.get("ref").trim(), chave: h.get("chave").trim() };
+    localStorage.setItem(CFG_KEY, JSON.stringify(CFG));
+    history.replaceState(null, "", location.pathname);
+  }
+})();
+const configurado = () => CFG.exemplo || (CFG.ref && CFG.chave);
+
+async function api(acao, corpo = {}) {
+  if (CFG.exemplo) return exemploApi(acao, corpo);
+  const r = await fetch(`https://${CFG.ref}.supabase.co/functions/v1/api`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Prumo-Chave": CFG.chave },
+    body: JSON.stringify({ acao, ...corpo }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+  return j;
+}
+
+/* ============================ dados ============================ */
+let D = null; // { contas, investimentos, categorias, itens, transacoes, geradoEm }
+let TIPO = {}, CONTA = {};
+try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); if (c && !CFG.exemplo) prepararDados(c); } catch (e) {}
+
+function prepararDados(d) {
+  D = d;
+  TIPO = Object.fromEntries((d.categorias || []).map((c) => [c.nome, c.tipo]));
+  CONTA = Object.fromEntries((d.contas || []).map((c) => [c.id, c]));
+  for (const t of d.transacoes) t.valor = Number(t.valor);
+}
+const nomeConta = (id) => { const c = CONTA[id]; if (!c) return "Conta"; if (c.tipo === "MANUAL") return c.nome; return `${c.instituicao || c.nome}${c.tipo === "CREDIT" ? " cartão" : ""}`; };
+const manual = (t) => t.id.startsWith("manual-") || t.id.startsWith("ticket-");
+
+// Valor com sinal do ponto de vista da categoria: despesa soma débito e abate estorno;
+// receita soma crédito. Fatura, transferência própria e investimento não contam.
+function assinado(t) {
+  const tp = TIPO[t.categoria];
+  if (tp === "despesa") return { tp, v: t.direcao === "DEBIT" ? t.valor : -t.valor };
+  if (tp === "receita") return { tp, v: t.direcao === "CREDIT" ? t.valor : -t.valor };
+  return { tp: t.categoria ? "neutro" : null, v: 0 };
+}
+function totais(txs) {
+  let ent = 0, desp = 0, sem = 0;
+  const cat = new Map();
+  for (const t of txs) {
+    if (!t.categoria) { sem++; continue; }
+    const { tp, v } = assinado(t);
+    if (tp === "despesa") { desp += v; cat.set(t.categoria, (cat.get(t.categoria) || 0) + v); }
+    else if (tp === "receita") ent += v;
+  }
+  return { ent, desp, cat, sem };
+}
+const entre = (de, ate) => D.transacoes.filter((t) => t.data >= de && t.data <= ate);
+const doMes = (ym) => D.transacoes.filter((t) => mesDe(t.data) === ym);
+
+async function atualizar(sincronizar = false) {
+  if (!configurado()) return;
+  const b = $("bSync").firstElementChild; b && b.classList.add("girando");
+  try {
+    if (sincronizar) { await api("sincronizar"); }
+    const d = await api("dados", { meses: 13 });
+    prepararDados(d);
+    if (!CFG.exemplo) try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
+    if (sincronizar) avisar("Atualizado");
+    render();
+  } catch (e) {
+    avisar(e.message === "Failed to fetch" ? "Sem conexão com o servidor" : e.message);
+  } finally { b && b.classList.remove("girando"); }
+}
+
+/* ============================ estado de tela ============================ */
+let UI = { aba: "inicio", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), filtro: "todas", conta: "", busca: "", diaSel: null };
+try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), diaSel: null }); } catch (e) {}
+const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ aba: UI.aba, filtro: UI.filtro, conta: UI.conta })); } catch (e) {} };
+
+const ABAS = [["inicio", "Início"], ["semana", "Semana"], ["extrato", "Extrato"], ["lancar", "Lançar"]];
+function renderAbas() {
+  $("abas").innerHTML = ABAS.map(([id, n]) => `<button class="${UI.aba === id ? "on" : ""}" onclick="irPara('${id}')">${ic(id, 23)}${n}</button>`).join("");
+}
+function irPara(aba) { UI.aba = aba; guardarUI(); render(); $("app").scrollTop = 0; }
+
+function render() {
+  renderAbas();
+  const el = $("app");
+  if (!configurado() || UI.aba === "ajustes") { el.innerHTML = telaAjustes(); return; }
+  if (!D) { el.innerHTML = `<div class="vazio">Carregando…</div>`; return; }
+  el.innerHTML = ({ inicio: telaInicio, semana: telaSemana, extrato: telaExtrato, lancar: telaLancar }[UI.aba] || telaInicio)();
+}
+
+/* ============================ componentes ============================ */
+function seletor(texto, ant, prox, podeProx) {
+  return `<div class="periodo"><button onclick="${ant}" aria-label="Anterior">${ic("esq")}</button><b>${texto}</b><button onclick="${prox}" aria-label="Próximo" ${podeProx ? "" : "disabled"}>${ic("dir")}</button></div>`;
+}
+// Barras horizontais de uma cor só. O traço cinza marca a média do período de comparação.
+function barrasCategorias(cat, media, rotuloMedia) {
+  const linhas = [...cat.entries()].filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]);
+  if (!linhas.length) return `<div class="vazio">Nenhuma despesa no período.</div>`;
+  const max = Math.max(...linhas.map(([c, v]) => Math.max(v, media.get(c) || 0)));
+  const html = linhas.map(([c, v]) => {
+    const m = media.get(c) || 0;
+    const dif = m > 0 ? (v - m) / m : null;
+    const nota = m > 0
+      ? `${rotuloMedia}: ${brl(m)}${dif > 0.3 && v - m > 50 ? ` · <span class="down">${Math.round(dif * 100)}% acima</span>` : dif < -0.2 ? ` · <span class="up">${Math.round(-dif * 100)}% abaixo</span>` : ""}`
+      : "sem histórico para comparar";
+    return `<button class="barra" data-c="${esc(c)}" onclick="verCategoria(this.dataset.c)">
+      <div class="lin"><span>${esc(c)}</span><b class="num">${brl(v)}</b></div>
+      <div class="trilho"><div class="valor" style="width:${(v / max) * 100}%"></div>${m > 0 ? `<div class="media" style="left:calc(${(m / max) * 100}% - 1px)"></div>` : ""}</div>
+      <div class="nota">${nota}</div></button>`;
+  }).join("");
+  const tabela = `<details><summary>Ver como tabela</summary><table class="tab"><tr><th>Categoria</th><th>Período</th><th>${rotuloMedia}</th></tr>${linhas.map(([c, v]) => `<tr><td>${esc(c)}</td><td class="num">${brl(v)}</td><td class="num">${brl(media.get(c) || 0)}</td></tr>`).join("")}</table></details>`;
+  return `<div class="barras">${html}</div><div class="legenda"><span><i class="q"></i>gasto</span><span><i class="t"></i>${rotuloMedia}</span></div>${tabela}`;
+}
+function verCategoria(c) { UI.filtro = "cat:" + c; UI.busca = ""; irPara("extrato"); }
+function variacao(atual, ref, maiorEhBom) {
+  if (!ref) return "";
+  const p = Math.round(((atual - ref) / ref) * 100);
+  if (p === 0) return `<small>igual à média</small>`;
+  const bom = maiorEhBom ? p > 0 : p < 0;
+  return `<small class="${bom ? "up" : "down"}">${p > 0 ? "+" : ""}${p}% vs média</small>`;
+}
+
+/* ============================ Início (mês) ============================ */
+function telaInicio() {
+  const ym = UI.mes, atual = mesDe(hojeISO());
+  const t = totais(doMes(ym));
+  // média dos 3 meses anteriores
+  const ant = [1, 2, 3].map((n) => totais(doMes(somarMeses(ym, -n))));
+  const comHist = ant.filter((a) => a.desp > 0 || a.ent > 0);
+  const n = comHist.length || 1;
+  const media = new Map();
+  for (const a of comHist) for (const [c, v] of a.cat) media.set(c, (media.get(c) || 0) + v / n);
+  const mDesp = comHist.reduce((s, a) => s + a.desp, 0) / n, mEnt = comHist.reduce((s, a) => s + a.ent, 0) / n;
+
+  // projeção simples do mês corrente: ritmo diário até hoje
+  let proj = "";
+  if (ym === atual) {
+    const dia = Number(hojeISO().slice(8)), diasMes = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5), 0)).getUTCDate();
+    if (dia >= 5 && t.desp > 0) proj = `<small>no ritmo atual: ${brl((t.desp / dia) * diasMes)} no mês</small>`;
+  }
+
+  const semCat = D.transacoes.filter((x) => !x.categoria).length;
+  const contas = (D.contas || []).filter((c) => c.tipo !== "MANUAL" && c.saldo != null);
+  const bancos = contas.filter((c) => c.tipo === "BANK"), cartoes = contas.filter((c) => c.tipo === "CREDIT");
+  const invest = (D.investimentos || []).reduce((s, i) => s + Number(i.saldo || 0), 0);
+
+  return `
+  ${seletor(nomeMes(ym), "mudarMes(-1)", "mudarMes(1)", ym < atual)}
+  ${semCat ? `<button class="aviso" onclick="UI.filtro='sem';irPara('extrato')">${semCat} transaç${semCat > 1 ? "ões" : "ão"} sem categoria. Toque para revisar.</button>` : ""}
+  <div class="tiles">
+    <div class="tile"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${variacao(t.ent, mEnt, true)}</div>
+    <div class="tile"><span>Despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, mDesp, false)}</div>
+    <div class="tile larga"><span>Saldo do mês</span><b class="num ${t.ent - t.desp >= 0 ? "up" : "down"}">${brl(t.ent - t.desp)}</b>${proj}</div>
+  </div>
+  <div class="card"><h2>Por categoria <small>vs média 3 meses</small></h2>${barrasCategorias(t.cat, media, "média 3 meses")}</div>
+  ${bancos.length || cartoes.length || invest ? `<div class="card"><h2>Contas <small>${D.geradoEm ? "atualizado " + new Date(D.geradoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : ""}</small></h2>
+    ${bancos.map((c) => `<div class="mrow"><span>${esc(c.instituicao || c.nome)}<small>${esc(c.nome)}</small></span><b class="num">${brl(Number(c.saldo))}</b></div>`).join("")}
+    ${cartoes.map((c) => `<div class="mrow"><span>${esc(c.instituicao || c.nome)} cartão<small>fatura atual</small></span><b class="num">${brl(Number(c.saldo))}</b></div>`).join("")}
+    ${invest ? `<div class="mrow"><span>Investimentos<small>${(D.investimentos || []).length} aplicações</small></span><b class="num">${brl(invest)}</b></div>` : ""}
+  </div>` : ""}`;
+}
+function mudarMes(n) { const ym = somarMeses(UI.mes, n); if (ym <= mesDe(hojeISO())) { UI.mes = ym; render(); } }
+
+/* ============================ Semana ============================ */
+function telaSemana() {
+  const ini = UI.semana, fim = somarDias(ini, 6), atual = inicioSemana(hojeISO());
+  const txs = entre(ini, fim), t = totais(txs);
+  const ant = [1, 2, 3, 4].map((n) => totais(entre(somarDias(ini, -7 * n), somarDias(ini, -7 * n + 6))));
+  const media = new Map();
+  for (const a of ant) for (const [c, v] of a.cat) media.set(c, (media.get(c) || 0) + v / 4);
+  const mDesp = ant.reduce((s, a) => s + a.desp, 0) / 4, mEnt = ant.reduce((s, a) => s + a.ent, 0) / 4;
+
+  // gasto por dia
+  const porDia = [0, 1, 2, 3, 4, 5, 6].map((i) => {
+    const d = somarDias(ini, i);
+    return { d, v: totais(txs.filter((x) => x.data === d)).desp };
+  });
+  const maxDia = Math.max(1, ...porDia.map((p) => p.v));
+  const sel = porDia.find((p) => p.d === UI.diaSel);
+
+  const maiores = txs.filter((x) => x.direcao === "DEBIT" && TIPO[x.categoria] === "despesa").sort((a, b) => b.valor - a.valor).slice(0, 5);
+  const rotulo = ini === atual ? "Esta semana" : `${ddmm(ini)} a ${ddmm(fim)}`;
+
+  return `
+  ${seletor(rotulo, "mudarSemana(-1)", "mudarSemana(1)", ini < atual)}
+  <div class="tiles">
+    <div class="tile"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${variacao(t.ent, mEnt, true)}</div>
+    <div class="tile"><span>Despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, mDesp, false)}</div>
+  </div>
+  <div class="card"><h2>Gasto por dia <small>toque numa coluna</small></h2>
+    <div class="dias">${porDia.map((p, i) => `<button class="dia ${UI.diaSel === p.d ? "sel" : ""}" onclick="UI.diaSel=UI.diaSel==='${p.d}'?null:'${p.d}';render()" aria-label="${DIAS[i]} ${brl(p.v)}"><div class="col" style="height:${(p.v / maxDia) * 118}px"></div><small>${DIAS[i]}</small></button>`).join("")}</div>
+    <div class="dica">${sel ? `${diaLongo(sel.d)}: <b class="num">${brl(sel.v)}</b>` : `média diária: ${brl(t.desp / 7)}`}</div>
+  </div>
+  <div class="card"><h2>Por categoria <small>vs média 4 semanas</small></h2>${barrasCategorias(t.cat, media, "média 4 semanas")}</div>
+  ${maiores.length ? `<div class="card"><h2>Maiores gastos</h2>${maiores.map(linhaTx).join("")}</div>` : ""}`;
+}
+function mudarSemana(n) { const s = somarDias(UI.semana, 7 * n); if (s <= inicioSemana(hojeISO())) { UI.semana = s; UI.diaSel = null; render(); } }
+
+/* ============================ Extrato ============================ */
+function linhaTx(t) {
+  const { tp } = assinado(t);
+  const cls = !t.categoria ? "" : tp === "neutro" ? "neu" : t.direcao === "CREDIT" ? "ent" : "";
+  const sinal = t.direcao === "CREDIT" ? "+" : "−";
+  const cat = t.categoria ? esc(t.categoria) : `<span>sem categoria</span>`;
+  return `<button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(t.descricao)}</div><small class="${t.categoria ? "" : "sem"}">${esc(nomeConta(t.conta_id))} · ${cat}${t.parcela ? " · " + esc(t.parcela) : ""}${t.status === "PENDING" ? " · pendente" : ""}</small></div><b class="num ${cls}">${sinal} ${brl(t.valor)}</b></button>`;
+}
+function telaExtrato() {
+  const contas = [...new Set(D.transacoes.map((t) => t.conta_id))];
+  let txs = D.transacoes;
+  if (UI.filtro === "sem") txs = txs.filter((t) => !t.categoria);
+  else if (UI.filtro.startsWith("cat:")) txs = txs.filter((t) => t.categoria === UI.filtro.slice(4));
+  if (UI.conta) txs = txs.filter((t) => t.conta_id === UI.conta);
+  const q = UI.busca.trim().toLowerCase();
+  if (q) txs = txs.filter((t) => t.descricao.toLowerCase().includes(q) || String(t.valor).includes(q.replace(",", ".")));
+  const mostrar = txs.slice(0, 300);
+  let html = "", dia = "";
+  for (const t of mostrar) {
+    if (t.data !== dia) { dia = t.data; html += `<div class="grupo"><span>${diaLongo(dia)}</span></div>`; }
+    html += linhaTx(t);
+  }
+  const chipCat = UI.filtro.startsWith("cat:") ? `<button class="chip on" onclick="UI.filtro='todas';render()">${esc(UI.filtro.slice(4))} ✕</button>` : "";
+  return `
+  <input class="busca" type="search" placeholder="Buscar descrição ou valor" value="${esc(UI.busca)}" oninput="UI.busca=this.value;clearTimeout(window._tb);window._tb=setTimeout(()=>{const p=this.selectionStart;render();const i=document.querySelector('.busca');i.focus();i.setSelectionRange(p,p)},250)">
+  <div class="chips">
+    <button class="chip ${UI.filtro === "todas" ? "on" : ""}" onclick="UI.filtro='todas';guardarUI();render()">Todas</button>
+    <button class="chip ${UI.filtro === "sem" ? "on" : ""}" onclick="UI.filtro='sem';guardarUI();render()">Sem categoria</button>
+    ${chipCat}
+    <button class="chip ${!UI.conta ? "on" : ""}" onclick="UI.conta='';guardarUI();render()">Todas as contas</button>
+    ${contas.map((c) => `<button class="chip ${UI.conta === c ? "on" : ""}" data-c="${esc(c)}" onclick="UI.conta=this.dataset.c;guardarUI();render()">${esc(nomeConta(c))}</button>`).join("")}
+  </div>
+  <div class="card" style="padding-top:4px">${html || `<div class="vazio">Nada por aqui.</div>`}</div>
+  ${txs.length > 300 ? `<div class="sub" style="text-align:center;margin-top:10px">Mostrando 300 de ${txs.length}. Use a busca para achar o resto.</div>` : ""}`;
+}
+
+/* ============================ painel da transação ============================ */
+let TX_ABERTA = null, APLICAR_PARECIDAS = true;
+function abrirTx(id) {
+  TX_ABERTA = D.transacoes.find((t) => t.id === id); if (!TX_ABERTA) return;
+  APLICAR_PARECIDAS = true; desenharPainelTx(); abrirPainel();
+}
+function desenharPainelTx() {
+  const t = TX_ABERTA;
+  const grupos = { despesa: "Despesas", receita: "Receitas", neutro: "Não entram no resumo" };
+  const cats = D.categorias || [];
+  $("painelC").innerHTML = `
+    <h3>${esc(t.descricao)}</h3>
+    <div class="sub">${diaLongo(t.data)} · ${esc(nomeConta(t.conta_id))} · <b class="num">${t.direcao === "CREDIT" ? "+" : "−"} ${brl(t.valor)}</b></div>
+    ${Object.entries(grupos).map(([tp, nome]) => `<div class="grupo" style="margin-top:14px">${nome}</div><div class="grade">${cats.filter((c) => c.tipo === tp).map((c) => `<button class="chip ${t.categoria === c.nome ? "on" : ""}" data-c="${esc(c.nome)}" onclick="escolherCategoria(this.dataset.c)">${esc(c.nome)}</button>`).join("")}</div>`).join("")}
+    ${manual(t) ? "" : `<label style="display:flex;gap:10px;align-items:center;margin-top:16px;font-size:14px;color:var(--tx2)"><input type="checkbox" style="width:22px;min-height:22px;margin:0;appearance:auto;-webkit-appearance:auto" ${APLICAR_PARECIDAS ? "checked" : ""} onchange="APLICAR_PARECIDAS=this.checked"> Aplicar também às parecidas e às próximas</label>`}
+    ${manual(t) ? `<button class="btn perigo" onclick="apagarTx()">Apagar lançamento</button>` : ""}
+    <button class="btn sec" onclick="fecharPainel()">Fechar</button>`;
+}
+async function escolherCategoria(c) {
+  const t = TX_ABERTA; const antes = t.categoria;
+  t.categoria = c; desenharPainelTx();
+  try {
+    const r = await api("categoria", { id: t.id, categoria: c, regra: !manual(t) && APLICAR_PARECIDAS });
+    fecharPainel();
+    avisar(r.afetadas ? `${c}, e mais ${r.afetadas} parecida${r.afetadas > 1 ? "s" : ""}` : `Agora é ${c}`);
+    if (r.afetadas) await atualizar(); else render();
+  } catch (e) { t.categoria = antes; desenharPainelTx(); avisar(e.message); }
+}
+async function apagarTx() {
+  const t = TX_ABERTA;
+  if (!confirm("Apagar este lançamento?")) return;
+  try { await api("apagar", { id: t.id }); D.transacoes = D.transacoes.filter((x) => x.id !== t.id); fecharPainel(); render(); avisar("Apagado"); }
+  catch (e) { avisar(e.message); }
+}
+function abrirPainel() { $("fundo").classList.add("on"); $("painel").classList.add("on"); }
+function fecharPainel() { $("fundo").classList.remove("on"); $("painel").classList.remove("on"); }
+
+/* ============================ Lançar ============================ */
+let LAN = { direcao: "DEBIT", categoria: "Restaurantes e delivery" };
+function telaLancar() {
+  const contasManuais = (D.contas || []).filter((c) => c.tipo === "MANUAL");
+  const catsDoTipo = (D.categorias || []).filter((c) => c.tipo === (LAN.direcao === "DEBIT" ? "despesa" : "receita"));
+  return `
+  <div class="card"><h2>Lançar no Ticket</h2>
+    <div class="seg"><button class="${LAN.direcao === "DEBIT" ? "on" : ""}" onclick="LAN.direcao='DEBIT';LAN.categoria='Restaurantes e delivery';render()">Gasto</button><button class="${LAN.direcao === "CREDIT" ? "on" : ""}" onclick="LAN.direcao='CREDIT';LAN.categoria='Benefícios';render()">Recarga</button></div>
+    <div class="lado">
+      <label class="campo">Valor<input id="lValor" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+      <label class="campo">Data<input id="lData" type="date" value="${hojeISO()}" max="${hojeISO()}"></label>
+    </div>
+    <label class="campo">Descrição<input id="lDesc" placeholder="${LAN.direcao === "DEBIT" ? "Almoço, padaria…" : "Recarga mensal"}" autocomplete="off"></label>
+    ${contasManuais.length > 1 ? `<label class="campo">Conta<select id="lConta">${contasManuais.map((c) => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join("")}</select></label>` : ""}
+    <label class="campo">Categoria<select id="lCat">${catsDoTipo.map((c) => `<option ${c.nome === LAN.categoria ? "selected" : ""}>${esc(c.nome)}</option>`).join("")}</select></label>
+    <button class="btn" onclick="lancar(this)">Lançar</button>
+  </div>
+  <div class="card"><h2>Importar extrato <small>OFX ou CSV</small></h2>
+    <div class="sub">Baixe o extrato no app ou site do banco e escolha o arquivo aqui. Mandar o mesmo período de novo não duplica nada.</div>
+    <div class="lado">
+      <label class="campo">Banco<select id="iBanco"><option value="">Pelo arquivo</option><option>C6</option><option>Itaú</option><option>BTG</option><option>Nubank</option><option>Ticket</option></select></label>
+      <label class="campo">Tipo<select id="iTipo"><option value="conta">Conta</option><option value="cartão">Cartão</option></select></label>
+    </div>
+    <input id="iArq" type="file" accept=".ofx,.csv,.txt,text/csv,application/x-ofx" style="display:none" onchange="importar(this)">
+    <button class="btn sec" onclick="$('iArq').click()">Escolher arquivo</button>
+  </div>`;
+}
+function lerValorBR(s) {
+  s = String(s).replace(/R\$|\s/g, "");
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  const v = Number(s); return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null;
+}
+async function lancar(btn) {
+  const valor = lerValorBR($("lValor").value);
+  if (!valor) { avisar("Informe o valor"); return; }
+  const contaId = $("lConta") ? $("lConta").value : ((D.contas || []).find((c) => c.tipo === "MANUAL") || {}).id || "manual-ticket";
+  btn.disabled = true;
+  try {
+    await api("lancar", { contaId, valor, data: $("lData").value || hojeISO(), descricao: $("lDesc").value, direcao: LAN.direcao, categoria: $("lCat").value });
+    avisar(`${LAN.direcao === "DEBIT" ? "Gasto" : "Recarga"} de ${brl(valor)} lançado`);
+    await atualizar();
+  } catch (e) { avisar(e.message); btn.disabled = false; }
+}
+async function importar(inp) {
+  const f = inp.files[0]; inp.value = ""; if (!f) return;
+  if (f.size > 5 * 1024 * 1024) { avisar("Arquivo maior que 5 MB"); return; }
+  const dica = `${$("iBanco").value} ${$("iTipo").value === "cartão" ? "cartão" : ""}`.trim();
+  const buf = new Uint8Array(await f.arrayBuffer());
+  let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  avisar("Importando…");
+  try {
+    const r = await api("importar", { nome: f.name, dica, base64: btoa(bin) });
+    await atualizar();
+    abrirResultadoImport(r);
+  } catch (e) { avisar(e.message); }
+}
+function abrirResultadoImport(r) {
+  const per = r.de && r.ate ? `${ddmm(r.de)} a ${ddmm(r.ate)}` : "";
+  $("painelC").innerHTML = `<h3>Extrato importado</h3>
+    <div class="mrow"><span>Banco</span><b>${esc(r.instituicao)} ${r.tipoConta === "CREDIT" ? "cartão" : "conta"}</b></div>
+    <div class="mrow"><span>Período</span><b>${per}</b></div>
+    <div class="mrow"><span>Lançamentos novos</span><b class="num up">${r.novas}</b></div>
+    <div class="mrow"><span>Já existiam</span><b class="num">${r.repetidas}</b></div>
+    <div class="mrow"><span>Sem categoria</span><b class="num ${r.semCategoria ? "gold" : ""}">${r.semCategoria}</b></div>
+    ${r.semCategoria ? `<button class="btn" onclick="fecharPainel();UI.filtro='sem';irPara('extrato')">Revisar sem categoria</button>` : ""}
+    <button class="btn sec" onclick="fecharPainel()">Fechar</button>`;
+  abrirPainel();
+}
+
+/* ============================ Ajustes ============================ */
+function telaAjustes() {
+  return `
+  <div class="card"><h2>Conexão com o servidor</h2>
+    <div class="sub">Os dados ficam no seu projeto do Supabase. Informe o código do projeto e a chave do app (o segredo PRUMO_CHAVE_APP).</div>
+    <label class="campo">Código do projeto (Project ref)<input id="cRef" value="${esc(CFG.ref || "")}" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="abcdefghijklmnop"></label>
+    <label class="campo">Chave do app<input id="cChave" type="password" value="${esc(CFG.chave || "")}" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    <button class="btn" onclick="salvarCfg(this)">Salvar e conectar</button>
+    <button class="btn sec" onclick="usarExemplo()">${CFG.exemplo ? "Já está no modo exemplo" : "Ver com dados de exemplo"}</button>
+    ${configurado() ? `<button class="btn sec" onclick="irPara('inicio')">Voltar</button>` : ""}
+  </div>
+  <div class="card"><h2>Instalar no celular</h2>
+    <div class="sub">iPhone: abra no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". Android: no Chrome, menu e "Instalar app".</div>
+  </div>
+  ${configurado() && !CFG.exemplo ? `<div class="card"><h2>Neste aparelho</h2><button class="btn perigo" onclick="sair()">Desconectar e apagar dados locais</button></div>` : ""}`;
+}
+async function salvarCfg(btn) {
+  const ref = $("cRef").value.trim().replace(/^https?:\/\//, "").replace(/\.supabase\.co.*$/, ""), chave = $("cChave").value.trim();
+  if (!/^[a-z0-9]{10,40}$/.test(ref)) { avisar("Código do projeto inválido"); return; }
+  if (chave.length < 16) { avisar("Chave muito curta"); return; }
+  btn.disabled = true;
+  const antes = CFG; CFG = { ref, chave };
+  try {
+    const d = await api("dados", { meses: 13 });
+    localStorage.setItem(CFG_KEY, JSON.stringify(CFG));
+    prepararDados(d); try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
+    avisar("Conectado"); irPara("inicio");
+  } catch (e) { CFG = antes; btn.disabled = false; avisar(e.message === "Failed to fetch" ? "Não achei o servidor. Confira o código do projeto." : e.message); }
+}
+function sair() {
+  if (!confirm("Desconectar este aparelho?")) return;
+  [CFG_KEY, CACHE_KEY, UI_KEY].forEach((k) => localStorage.removeItem(k));
+  CFG = {}; D = null; render();
+}
+
+/* ============================ modo exemplo ============================ */
+// Dados inventados, só para ver as telas antes de configurar o servidor. Nada é salvo.
+function usarExemplo() { CFG = { exemplo: true }; prepararDados(gerarExemplo()); irPara("inicio"); avisar("Modo exemplo: dados inventados"); }
+function gerarExemplo() {
+  let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const cats = [["Mercado","despesa"],["Restaurantes e delivery","despesa"],["Transporte","despesa"],["Combustível","despesa"],["Moradia","despesa"],["Contas da casa","despesa"],["Saúde","despesa"],["Educação","despesa"],["Lazer","despesa"],["Compras","despesa"],["Assinaturas e serviços","despesa"],["Viagem","despesa"],["Impostos e taxas","despesa"],["Pets","despesa"],["Presentes e doações","despesa"],["Outras despesas","despesa"],["Salário","receita"],["Rendimentos","receita"],["Reembolsos","receita"],["Benefícios","receita"],["Outras receitas","receita"],["Transferência entre contas","neutro"],["Pagamento de fatura","neutro"],["Investimentos","neutro"]].map(([nome, tipo], i) => ({ nome, tipo, ordem: i }));
+  const contas = [
+    { id: "c6c", tipo: "BANK", nome: "Conta corrente", instituicao: "C6 Bank", saldo: 4210.55 },
+    { id: "c6k", tipo: "CREDIT", nome: "C6 Carbon", instituicao: "C6 Bank", saldo: 3120.4 },
+    { id: "itau", tipo: "BANK", nome: "Conta corrente", instituicao: "Itaú", saldo: 1890.1 },
+    { id: "nu", tipo: "CREDIT", nome: "Nubank", instituicao: "Nubank", saldo: 860.3 },
+    { id: "manual-ticket", tipo: "MANUAL", nome: "Ticket", instituicao: "Ticket", saldo: null },
+  ];
+  const modelos = [
+    ["EXTRABOM SUPERMERCADOS", "Mercado", "c6k", 80, 420, 0.5], ["IFOOD *RESTAURANTE", "Restaurantes e delivery", "nu", 35, 110, 0.6],
+    ["UBER *TRIP", "Transporte", "c6k", 14, 48, 0.5], ["POSTO SHELL VILA VELHA", "Combustível", "c6k", 150, 280, 0.18],
+    ["DROGASIL", "Saúde", "nu", 25, 160, 0.12], ["NETFLIX.COM", "Assinaturas e serviços", "c6k", 55.9, 55.9, 0.033],
+    ["AMAZON MARKETPLACE", "Compras", "nu", 40, 380, 0.12], ["CINEMARK", "Lazer", "c6k", 60, 140, 0.07],
+    ["RESTAURANTE COCO BAMBU", "Restaurantes e delivery", "manual-ticket", 45, 120, 0.25], ["PADARIA PAO QUENTE", "Restaurantes e delivery", "manual-ticket", 12, 30, 0.35],
+    ["ABC COMERCIO 9921", null, "c6k", 30, 90, 0.04],
+  ];
+  const tx = []; let cod = 1; const hoje = hojeISO();
+  for (let i = 120; i >= 0; i--) {
+    const d = somarDias(hoje, -i);
+    for (const [desc, cat, conta, a, b, p] of modelos) if (rnd() < p) tx.push({ id: "ex" + cod, codigo: cod++, conta_id: conta, data: d, descricao: desc, valor: Math.round((a + rnd() * (b - a)) * 100) / 100, direcao: "DEBIT", status: "POSTED", categoria: cat, parcela: null });
+    const dia = d.slice(8);
+    if (dia === "05") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "SALARIO", valor: 14500, direcao: "CREDIT", status: "POSTED", categoria: "Salário" });
+    if (dia === "10") { tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "ALUGUEL", valor: 3200, direcao: "DEBIT", status: "POSTED", categoria: "Moradia" }); tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "c6c", data: d, descricao: "PAGAMENTO FATURA C6", valor: 2800, direcao: "DEBIT", status: "POSTED", categoria: "Pagamento de fatura" }); }
+    if (dia === "15") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "EDP ESCELSA", valor: 280 + Math.round(rnd() * 90), direcao: "DEBIT", status: "POSTED", categoria: "Contas da casa" });
+    if (dia === "01") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "manual-ticket", data: d, descricao: "Recarga Ticket", valor: 1200, direcao: "CREDIT", status: "POSTED", categoria: "Benefícios" });
+  }
+  tx.sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : b.codigo - a.codigo));
+  return { geradoEm: new Date().toISOString(), contas, investimentos: [{ id: "i1", nome: "CDB BTG", saldo: 42000 }, { id: "i2", nome: "Tesouro Selic", saldo: 18500 }], categorias: cats, itens: [], transacoes: tx };
+}
+async function exemploApi(acao, c) {
+  if (acao === "dados") return D || gerarExemplo();
+  if (acao === "categoria") { const t = D.transacoes.find((x) => x.id === c.id); if (t) t.categoria = c.categoria; return { afetadas: 0 }; }
+  if (acao === "lancar") { const id = "manual-ex" + Date.now(); D.transacoes.unshift({ id, codigo: 0, conta_id: c.contaId, data: c.data, descricao: c.descricao || "Gasto", valor: c.valor, direcao: c.direcao, status: "POSTED", categoria: c.categoria }); D.transacoes.sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0)); return { id }; }
+  if (acao === "apagar") return { ok: true };
+  if (acao === "sincronizar") return {};
+  throw new Error("No modo exemplo não dá para importar arquivos");
+}
+
+/* ============================ início ============================ */
+render();
+if (configurado() && !CFG.exemplo) atualizar();
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && configurado() && !CFG.exemplo && D && Date.now() - Date.parse(D.geradoEm) > 10 * 60e3) atualizar(); });
+</script>
+</body>
+</html>

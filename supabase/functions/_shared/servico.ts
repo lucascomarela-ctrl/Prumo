@@ -1,11 +1,10 @@
-// Operações compartilhadas pelas funções: banco de dados, Pluggy, Telegram.
+// Operações compartilhadas pelas funções: banco de dados e Pluggy.
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { categorizar, padraoDaDescricao, Regra } from "./categorizar.ts";
 import { Extrato, idContaExtrato } from "./extrato.ts";
 import { categorizarComIA } from "./ia.ts";
 import { linhaConta, linhaTransacao, Pluggy, PluggyTransacao } from "./pluggy.ts";
-import { TransacaoResumo } from "./resumo.ts";
 
 export function env(nome: string, obrigatoria = true): string {
   const v = Deno.env.get(nome) ?? "";
@@ -28,8 +27,8 @@ export function pluggy(): Pluggy {
 }
 
 // Comparação em tempo constante do segredo compartilhado.
-export function segredoValido(recebido: string | null): boolean {
-  const esperado = env("PRUMO_SEGREDO");
+export function segredoValido(recebido: string | null, variavel = "PRUMO_SEGREDO"): boolean {
+  const esperado = env(variavel);
   if (!recebido || recebido.length !== esperado.length) return false;
   let dif = 0;
   for (let i = 0; i < esperado.length; i++) dif |= recebido.charCodeAt(i) ^ esperado.charCodeAt(i);
@@ -216,11 +215,11 @@ export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras
   return { regras: porRegra, ia: sugestoes.size, restantes: paraIA.length - sugestoes.size };
 }
 
-// Correção manual: grava a categoria, cria uma regra e aplica a regra às
+// Correção manual: grava a categoria e, se pedido, cria uma regra e aplica às
 // transações parecidas que ainda não foram corrigidas à mão.
-export async function corrigirCategoria(sb: SupabaseClient, codigo: number, categoria: string) {
+export async function corrigirCategoria(sb: SupabaseClient, id: string, categoria: string, criarRegra = true) {
   const t = verificar(
-    await sb.from("transacoes").select("id, descricao").eq("codigo", codigo).maybeSingle(),
+    await sb.from("transacoes").select("id, descricao").eq("id", id).maybeSingle(),
     "buscar transação",
   ) as { id: string; descricao: string } | null;
   if (!t) return null;
@@ -228,7 +227,7 @@ export async function corrigirCategoria(sb: SupabaseClient, codigo: number, cate
 
   const padrao = padraoDaDescricao(t.descricao);
   let afetadas = 0;
-  if (padrao.length >= 3) {
+  if (criarRegra && padrao.length >= 3) {
     verificar(await sb.from("regras").upsert({ padrao, categoria, prioridade: 100 }, { onConflict: "padrao" }), "gravar regra");
     const parecidas = verificar(
       await sb.from("transacoes").select("id, descricao").or("origem_categoria.is.null,origem_categoria.neq.manual").ilike("descricao", `%${padrao.split(" ")[0]}%`),
@@ -243,51 +242,89 @@ export async function corrigirCategoria(sb: SupabaseClient, codigo: number, cate
   return { descricao: t.descricao, padrao, afetadas };
 }
 
-// ---------- Resumo ----------
+// ---------- Dados para o app ----------
 
-export async function transacoesParaResumo(sb: SupabaseClient, desde: string, ate: string): Promise<TransacaoResumo[]> {
-  const linhas = verificar(
-    await sb
-      .from("transacoes")
-      .select("codigo, data, descricao, valor, direcao, categoria, contas(nome, instituicao, tipo)")
-      .gte("data", desde)
-      .lte("data", ate)
-      .limit(10000),
-    "listar transações do resumo",
-  ) as any[];
-  return linhas.map((t) => ({
-    codigo: t.codigo,
-    data: t.data,
-    descricao: t.descricao,
-    valor: Number(t.valor),
-    direcao: t.direcao,
-    categoria: t.categoria,
-    conta: t.contas?.tipo === "MANUAL" ? "Ticket" : `${t.contas?.instituicao ?? t.contas?.nome ?? ""}${t.contas?.tipo === "CREDIT" ? " cartão" : ""}`,
-  }));
+// Tudo o que o app precisa para montar as telas. O app calcula os painéis no aparelho,
+// então novas visões não exigem mudar o servidor.
+export async function dadosDoApp(sb: SupabaseClient, desde: string) {
+  const [contas, investimentos, categorias, itens] = await Promise.all([
+    sb.from("contas").select("id, tipo, subtipo, nome, instituicao, saldo, atualizado_em"),
+    sb.from("investimentos").select("id, item_id, nome, tipo, saldo, atualizado_em"),
+    sb.from("categorias").select("nome, tipo, ordem").order("ordem"),
+    sb.from("itens").select("id, instituicao, status, atualizado_em"),
+  ]);
+
+  // O PostgREST devolve no máximo 1000 linhas por página.
+  const transacoes: unknown[] = [];
+  for (let de = 0; de < 50000; de += 1000) {
+    const pagina = verificar(
+      await sb
+        .from("transacoes")
+        .select("id, codigo, conta_id, data, descricao, valor, direcao, status, categoria, origem_categoria, parcela")
+        .gte("data", desde)
+        .order("data", { ascending: false })
+        .order("codigo", { ascending: false })
+        .range(de, de + 999),
+      "listar transações",
+    ) as unknown[];
+    transacoes.push(...pagina);
+    if (pagina.length < 1000) break;
+  }
+
+  return {
+    geradoEm: new Date().toISOString(),
+    contas: verificar(contas, "listar contas"),
+    investimentos: verificar(investimentos, "listar investimentos"),
+    categorias: verificar(categorias, "listar categorias"),
+    itens: verificar(itens, "listar itens"),
+    transacoes,
+  };
 }
 
-// ---------- Telegram ----------
+export async function lancarManual(
+  sb: SupabaseClient,
+  l: { contaId: string; data: string; descricao: string; valor: number; direcao: "DEBIT" | "CREDIT"; categoria: string },
+) {
+  return verificar(
+    await sb
+      .from("transacoes")
+      .insert({
+        id: `manual-${crypto.randomUUID()}`,
+        conta_id: l.contaId,
+        data: l.data,
+        descricao: l.descricao.slice(0, 300),
+        valor: Math.round(l.valor * 100) / 100,
+        direcao: l.direcao,
+        status: "POSTED",
+        categoria: l.categoria,
+        origem_categoria: "manual",
+      })
+      .select("id, codigo")
+      .single(),
+    "lançar",
+  );
+}
 
-export async function enviarTelegram(texto: string, chatId = env("TELEGRAM_CHAT_ID")) {
-  const token = env("TELEGRAM_BOT_TOKEN");
-  // O Telegram limita mensagens a 4096 caracteres.
-  const partes: string[] = [];
-  let atual = "";
-  for (const linha of texto.split("\n")) {
-    if ((atual + "\n" + linha).length > 3900) {
-      partes.push(atual);
-      atual = linha;
-    } else {
-      atual = atual ? atual + "\n" + linha : linha;
+// Só apaga lançamentos manuais; o que veio do banco volta na próxima sincronização.
+export async function apagarManual(sb: SupabaseClient, id: string) {
+  if (!id.startsWith("manual-") && !id.startsWith("ticket-")) throw new Error("Só lançamentos manuais podem ser apagados");
+  verificar(await sb.from("transacoes").delete().eq("id", id), "apagar");
+}
+
+// Sincroniza todos os itens da Pluggy (se configurada) e categoriza o que estiver pendente.
+export async function sincronizarTudo(sb: SupabaseClient) {
+  const resultados: unknown[] = [];
+  if (pluggyConfigurada()) {
+    const p = pluggy();
+    for (const id of await todosOsItens(sb)) {
+      try {
+        resultados.push(await sincronizarItem(sb, p, id));
+      } catch (e) {
+        console.error("Falha no item", id, String(e));
+        resultados.push({ itemId: id, erro: String(e) });
+      }
     }
   }
-  if (atual) partes.push(atual);
-  for (const parte of partes) {
-    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text: parte, parse_mode: "HTML", disable_web_page_preview: true }),
-    });
-    if (!r.ok) console.error("Telegram falhou:", r.status, await r.text());
-  }
+  const categorizacao = await categorizarPendentes(sb);
+  return { itens: resultados, categorizacao };
 }

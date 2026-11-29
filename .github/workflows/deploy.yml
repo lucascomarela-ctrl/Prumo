@@ -55,14 +55,13 @@ jobs:
           PLUGGY_CLIENT_SECRET: ${{ secrets.PLUGGY_CLIENT_SECRET }}
           PLUGGY_ITEM_IDS: ${{ secrets.PLUGGY_ITEM_IDS }}
           PRUMO_SEGREDO: ${{ secrets.PRUMO_SEGREDO }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PRUMO_CHAVE_APP: ${{ secrets.PRUMO_CHAVE_APP }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           PRUMO_MODELO_IA: ${{ vars.PRUMO_MODELO_IA }}
         run: |
           : > /tmp/segredos.env
           chmod 600 /tmp/segredos.env
-          for nome in PLUGGY_CLIENT_ID PLUGGY_CLIENT_SECRET PLUGGY_ITEM_IDS PRUMO_SEGREDO TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID ANTHROPIC_API_KEY PRUMO_MODELO_IA; do
+          for nome in PLUGGY_CLIENT_ID PLUGGY_CLIENT_SECRET PLUGGY_ITEM_IDS PRUMO_SEGREDO PRUMO_CHAVE_APP ANTHROPIC_API_KEY PRUMO_MODELO_IA; do
             valor="${!nome}"
             if [ -n "$valor" ]; then printf '%s=%s\n' "$nome" "$valor" >> /tmp/segredos.env; fi
           done

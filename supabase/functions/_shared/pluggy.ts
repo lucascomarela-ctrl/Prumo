@@ -1,6 +1,6 @@
 // Cliente mínimo da API da Pluggy (https://docs.pluggy.ai). Usa só fetch.
 
-import { dataPluggyParaBrasilia } from "./resumo.ts";
+import { dataPluggyParaBrasilia } from "./datas.ts";
 
 const BASE = "https://api.pluggy.ai";
 
