@@ -52,3 +52,11 @@ export function normalizar(texto: string): string {
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
+
+// Categorias de verdade vêm do banco (o Lucas pode criar novas pelo app). A lista fixa acima
+// serve de base e de reserva se o banco não responder.
+export function mesclarCategorias(doBanco: Array<{ nome: string; tipo: string }> | null | undefined): Record<string, TipoCategoria> {
+  const out: Record<string, TipoCategoria> = { ...CATEGORIAS };
+  for (const c of doBanco ?? []) if (c.tipo === "despesa" || c.tipo === "receita" || c.tipo === "neutro") out[c.nome] = c.tipo;
+  return out;
+}
