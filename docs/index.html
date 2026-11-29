@@ -358,7 +358,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-29-15";
+const VERSAO = "2026-11-29-16";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -1472,22 +1472,36 @@ function padraoDesc(d) {
     .replace(/\s+/g, " ").trim().split(" ").slice(0, 3).join(" ");
 }
 const PALAVRAS_VAZIAS = new Set(["enviado", "enviada", "recebido", "recebida", "transferencia", "para", "com", "ltda", "eireli", "comercio", "servicos", "sao", "dos", "das", "www", "com", "help", "br"]);
-const palavras = (d) => normalizarTxt(d).split(" ").filter((w) => w.length >= 3 && !/^\d+$/.test(w) && !PALAVRAS_VAZIAS.has(w));
-// Parecidas: não são idênticas (essas a regra já resolve), mas dividem o nome principal ou boa parte das palavras.
-// O que você já decidiu à mão fica de fora.
+// Cidade, país, UF e prefixo de maquininha não dizem nada sobre o estabelecimento.
+const PALAVRAS_LOCAL = new Set(["bra", "brasil", "vila", "velha", "vitoria", "serra", "cariacica", "guarapari", "viana", "niteroi", "rio", "janeiro", "paulo", "montes", "claros", "belo", "horizonte", "campos", "goytacazes", "mg", "rj", "es", "sp", "ifd", "pag", "pagseguro", "sumup", "stone", "cielo", "mercadopago", "pagbank", "getnet", "rede", "ebanx", "ebn"]);
+const palavras = (d) => normalizarTxt(d).split(" ").filter((w) => w.length >= 3 && !/^\d+$/.test(w) && !PALAVRAS_VAZIAS.has(w) && !PALAVRAS_LOCAL.has(w));
+// Palavras que aparecem em muitos estabelecimentos diferentes (restaurante, posto, loja...) também não servem para comparar.
+function palavrasComuns() {
+  const df = new Map(), vistos = new Set();
+  for (const x of D.transacoes) {
+    const p = padraoDesc(x.descricao); if (vistos.has(p)) continue; vistos.add(p);
+    for (const w of new Set(palavras(x.descricao))) df.set(w, (df.get(w) || 0) + 1);
+  }
+  const lim = Math.max(6, vistos.size * 0.02);
+  return new Set([...df].filter(([, n]) => n > lim).map(([w]) => w));
+}
+// Parecidas: não são idênticas (essas a regra já resolve), mas têm o mesmo nome principal
+// ou dividem pelo menos duas palavras próprias do estabelecimento.
+// O que você já decidiu à mão ou conferiu fica de fora.
 function buscarParecidas(t, cat) {
-  const p = padraoDesc(t.descricao), base = palavras(t.descricao);
+  const comuns = palavrasComuns(), uteis = (d) => palavras(d).filter((w) => !comuns.has(w));
+  const p = padraoDesc(t.descricao), base = uteis(t.descricao);
   if (!base.length) return [];
   const conj = new Set(base), principal = base[0], out = [];
   for (const x of D.transacoes) {
-    if (x.id === t.id || x.direcao !== t.direcao || x.categoria === cat || x.origem_categoria === "manual") continue;
+    if (x.id === t.id || x.direcao !== t.direcao || x.categoria === cat || x.origem_categoria === "manual" || x.revisado_em) continue;
     const px = padraoDesc(x.descricao);
     if (p.length >= 3 && px.includes(p)) continue;
-    const w = new Set(palavras(x.descricao)); if (!w.size) continue;
+    const w = new Set(uteis(x.descricao)); if (!w.size) continue;
     let com = 0; for (const a of conj) if (w.has(a)) com++;
     const jac = com / (conj.size + w.size - com);
     const forte = principal.length >= 4 && w.has(principal);
-    if (forte || jac >= 0.34) out.push({ t: x, forte, nota: jac + (forte ? 1 : 0) });
+    if (forte || (com >= 2 && jac >= 0.5)) out.push({ t: x, forte, nota: jac + (forte ? 1 : 0) });
   }
   return out.sort((a, b) => b.nota - a.nota || (a.t.data < b.t.data ? 1 : -1)).slice(0, 40);
 }
