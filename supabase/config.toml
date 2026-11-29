@@ -1,0 +1,14 @@
+# Configuração mínima do Supabase CLI para o Prumo.
+# As funções conferem o próprio segredo (X-Prumo-Segredo / X-Prumo-Chave),
+# por isso não exigem o JWT do Supabase.
+
+project_id = "prumo"
+
+[functions.pluggy-webhook]
+verify_jwt = false
+
+[functions.sync]
+verify_jwt = false
+
+[functions.api]
+verify_jwt = false

@@ -1,0 +1,75 @@
+name: Publicar no Supabase
+
+# Roda a cada push na main (e manualmente pela aba Actions).
+# Aplica as migrações do banco, publica as funções e grava os segredos das funções.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir se o Supabase já foi configurado
+        id: conferir
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$PROJECT_REF" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo "Segredos do Supabase ainda não cadastrados no GitHub. Nada a publicar."
+            echo "pronto=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "pronto=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: supabase/setup-cli@v1
+        if: steps.conferir.outputs.pronto == 'true'
+        with:
+          version: latest
+
+      - name: Ligar ao projeto
+        if: steps.conferir.outputs.pronto == 'true'
+        run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Aplicar migrações do banco
+        if: steps.conferir.outputs.pronto == 'true'
+        run: supabase db push --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Gravar segredos das funções
+        if: steps.conferir.outputs.pronto == 'true'
+        env:
+          PLUGGY_CLIENT_ID: ${{ secrets.PLUGGY_CLIENT_ID }}
+          PLUGGY_CLIENT_SECRET: ${{ secrets.PLUGGY_CLIENT_SECRET }}
+          PLUGGY_ITEM_IDS: ${{ secrets.PLUGGY_ITEM_IDS }}
+          PRUMO_SEGREDO: ${{ secrets.PRUMO_SEGREDO }}
+          PRUMO_CHAVE_APP: ${{ secrets.PRUMO_CHAVE_APP }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PRUMO_MODELO_IA: ${{ vars.PRUMO_MODELO_IA }}
+        run: |
+          : > /tmp/segredos.env
+          chmod 600 /tmp/segredos.env
+          for nome in PLUGGY_CLIENT_ID PLUGGY_CLIENT_SECRET PLUGGY_ITEM_IDS PRUMO_SEGREDO PRUMO_CHAVE_APP ANTHROPIC_API_KEY PRUMO_MODELO_IA; do
+            valor="${!nome}"
+            if [ -n "$valor" ]; then printf '%s=%s\n' "$nome" "$valor" >> /tmp/segredos.env; fi
+          done
+          if [ -s /tmp/segredos.env ]; then
+            supabase secrets set --project-ref "$PROJECT_REF" --env-file /tmp/segredos.env
+          fi
+          rm -f /tmp/segredos.env
+
+      - name: Publicar funções
+        if: steps.conferir.outputs.pronto == 'true'
+        run: supabase functions deploy --project-ref "$PROJECT_REF"

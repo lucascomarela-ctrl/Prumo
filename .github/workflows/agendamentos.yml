@@ -1,0 +1,37 @@
+name: Agendamentos
+
+# Sincronização a cada 6 horas (rede de segurança; o normal é chegar por webhook da Pluggy).
+# Horários em UTC. Também dá para rodar manualmente pela aba Actions.
+
+on:
+  schedule:
+    - cron: "15 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      tarefa:
+        description: "O que rodar"
+        type: choice
+        options: [sincronizar, configurar]
+        default: sincronizar
+
+jobs:
+  rodar:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      PRUMO_SEGREDO: ${{ secrets.PRUMO_SEGREDO }}
+      TAREFA: ${{ inputs.tarefa || 'sincronizar' }}
+    steps:
+      - name: Chamar a função
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ -z "$PRUMO_SEGREDO" ]; then
+            echo "Segredos ainda não configurados. Nada a fazer."
+            exit 0
+          fi
+          corpo='{}'
+          if [ "$TAREFA" = "configurar" ]; then corpo='{"acao":"configurar"}'; fi
+          curl --fail-with-body -sS -X POST "https://${PROJECT_REF}.supabase.co/functions/v1/sync" \
+            -H "Content-Type: application/json" \
+            -H "X-Prumo-Segredo: $PRUMO_SEGREDO" \
+            --max-time 140 \
+            -d "$corpo"
