@@ -451,6 +451,24 @@ export async function regraCartao(sb: SupabaseClient, final: string, titular: st
   return { afetadas: alvo.length };
 }
 
+// Aplica a mesma categoria a transações escolhidas pelo Lucas (as parecidas que ele aprovou).
+// Não cria regra: só vale para essas.
+export async function aplicarCategoria(
+  sb: SupabaseClient,
+  ids: string[],
+  categoria: string,
+  extras: { subcategoria: string | null; essencial: boolean | null },
+) {
+  const agora = new Date().toISOString();
+  for (let i = 0; i < ids.length; i += 200) {
+    verificar(
+      await sb.from("transacoes").update({ categoria, origem_categoria: "manual", revisado_em: agora, ...extras }).in("id", ids.slice(i, i + 200)),
+      "aplicar categoria",
+    );
+  }
+  return { aplicadas: ids.length, revisado_em: agora };
+}
+
 // Confirma de uma vez as categorias sugeridas pela IA (só as que ainda são da IA).
 export async function confirmarLote(sb: SupabaseClient, ids: string[]) {
   const agora = new Date().toISOString();

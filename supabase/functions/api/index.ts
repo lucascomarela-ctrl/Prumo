@@ -5,6 +5,8 @@
 //   POST /functions/v1/api  { "acao": "titular", "id": "...", "titular": "Empresa", "regra": "padrao" | "cartao" | null }
 //   POST /functions/v1/api  { "acao": "cartao", "final": "1234", "titular": "Empresa" }
 //   POST /functions/v1/api  { "acao": "confirmar", "ids": ["..."] }
+//   POST /functions/v1/api  { "acao": "aplicar", "ids": ["..."], "categoria": "Supermercado", "subcategoria": null, "essencial": true }
+//   POST /functions/v1/api  { "acao": "analise", "resumo": { ... } }
 //   POST /functions/v1/api  { "acao": "acertar", "ids": ["..."], "desfazer": false }
 //   POST /functions/v1/api  { "acao": "meta", "categoria": "Alimentação", "teto": 1500 }
 //   POST /functions/v1/api  { "acao": "pessoa", "nome": "...", "tipo": "pessoa" }
@@ -16,9 +18,11 @@
 
 import { CATEGORIAS } from "../_shared/categorias.ts";
 import { hojeBrasilia, somarDias } from "../_shared/datas.ts";
+import { analisarComIA } from "../_shared/analise.ts";
 import { lerExtrato } from "../_shared/extrato.ts";
 import {
   acertar,
+  aplicarCategoria,
   atribuirTitulares,
   banco,
   categorizarPendentes,
@@ -99,6 +103,22 @@ async function executar(c: any) {
     case "confirmar": {
       exigir(Array.isArray(c.ids) && c.ids.length && c.ids.length <= 2000 && c.ids.every((x: unknown) => typeof x === "string"), "Nada para confirmar");
       return await confirmarLote(sb, c.ids);
+    }
+
+    case "aplicar": {
+      exigir(Array.isArray(c.ids) && c.ids.length && c.ids.length <= 2000 && c.ids.every((x: unknown) => typeof x === "string"), "Nada para aplicar");
+      exigir(CATEGORIAS[c.categoria], "Categoria inválida");
+      const sub = typeof c.subcategoria === "string" && c.subcategoria ? c.subcategoria.slice(0, 60) : null;
+      const essencial = typeof c.essencial === "boolean" ? c.essencial : null;
+      return await aplicarCategoria(sb, c.ids, c.categoria, { subcategoria: sub, essencial });
+    }
+
+    case "analise": {
+      const texto = JSON.stringify(c.resumo ?? null);
+      exigir(c.resumo && typeof c.resumo === "object" && texto.length < 40_000, "Resumo inválido");
+      const r = await analisarComIA(c.resumo);
+      exigir(r, "A análise com IA não está disponível agora");
+      return r;
     }
 
     case "acertar": {
