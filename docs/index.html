@@ -156,6 +156,12 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 .rev .sug{margin-top:14px;background:var(--acc-soft);border:1px solid rgba(255,138,61,.35);border-radius:16px;padding:12px 14px}
 .rev .sug span{display:block;font-size:12.5px;color:var(--dim)}
 .rev .sug b{font-family:var(--fd);font-size:20px;color:var(--acc-tx)}
+.rev button.sug{display:block;width:100%;text-align:left;color:inherit}
+.acoes{display:flex;gap:8px;margin-top:14px}
+.acoes .btn{margin-top:0;flex:1}
+.acoes .btn.curto{flex:0 0 auto;width:auto;padding:0 20px}
+.mais{display:block;width:100%;background:none;border:0;color:var(--acc-tx);font:600 14px var(--fd);padding:10px 0 2px}
+.seg-rev button{font-size:14px;padding:0 4px}
 .prog{height:5px;border-radius:3px;background:var(--card2);margin-top:10px;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--green)}
 .orig{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line2);color:var(--faint);margin-left:4px;vertical-align:1px}
@@ -318,7 +324,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-29-7";
+const VERSAO = "2026-11-29-8";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -639,9 +645,9 @@ function prontoSplash() { SPLASH.pronto = true; montarSplash(); const falta = 16
 function fecharSplash() { if (SPLASH.fechado) return; SPLASH.fechado = true; $("splash").classList.add("sai"); setTimeout(() => $("splash").remove(), 400); }
 
 /* ============================ estado de tela ============================ */
-let UI = { aba: "inicio", visao: "mes", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), filtro: "todas", conta: "", dono: "", busca: "", diaSel: null, acerto: "", histCat: "", histMes: null };
+let UI = { aba: "inicio", visao: "mes", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), filtro: "todas", conta: "", dono: "", busca: "", diaSel: null, acerto: "", histCat: "", histMes: null, revModo: "cat" };
 try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), diaSel: null }); } catch (e) {}
-const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ aba: UI.aba === "revisar" ? "inicio" : UI.aba, filtro: UI.filtro, conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto })); } catch (e) {} };
+const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ aba: UI.aba === "revisar" ? "inicio" : UI.aba, filtro: UI.filtro, conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, revModo: UI.revModo })); } catch (e) {} };
 
 const ABAS = [["inicio", "Início"], ["revisar", "Revisar"], ["extrato", "Extrato"], ["relatorio", "Relatório"], ["acertos", "Acertos"], ["perfil", "Perfil"]];
 function renderAbas() {
@@ -865,9 +871,43 @@ function seletorDono(o, v, sugerido, redesenho, final) {
     <div class="donos">${TITS.map((x) => `<button class="${o.dono === x.nome ? "on" : ""} ${sugerido === x.nome ? "sug" : ""}" data-n="${esc(x.nome)}" onclick="${v}.dono=this.dataset.n;${redesenho}">${esc(x.nome)}</button>`).join("")}</div>
     <div class="seg" style="margin-top:10px"><button class="${o.lembrar === "padrao" ? "on" : ""}" onclick="${v}.lembrar='padrao';${redesenho}">Lembrar o local</button>${final ? `<button class="${o.lembrar === "cartao" ? "on" : ""}" onclick="${v}.lembrar='cartao';${redesenho}">Cartão final ${esc(final)}</button>` : ""}<button class="${o.lembrar === "" ? "on" : ""}" onclick="${v}.lembrar='';${redesenho}">Só esta</button></div>`;
 }
+// Ordem das categorias na hora de classificar: primeiro as mais prováveis para essas transações
+// (mesmo estabelecimento, palavras em comum, mesma conta e valor parecido), depois as mais usadas
+// no último ano, e o tipo que combina (entrada ou saída) vem antes.
+function rankCategorias(ts) {
+  const desde = somarDias(hojeISO(), -365), afin = {}, freq = {};
+  const alvo = ts.slice(0, 30).map((t) => ({ t, p: padraoDesc(t.descricao), w: new Set(palavras(t.descricao).slice(0, 3)) }));
+  const ids = new Set(ts.map((t) => t.id));
+  for (const x of D.transacoes) {
+    if (!x.categoria || x.origem_categoria === "ia" || ids.has(x.id)) continue;
+    if (x.data >= desde) freq[x.categoria] = (freq[x.categoria] || 0) + 1;
+    const px = padraoDesc(x.descricao), wx = palavras(x.descricao);
+    for (const a of alvo) {
+      if (x.direcao !== a.t.direcao) continue;
+      let s = 0;
+      if (a.p.length >= 3 && px.includes(a.p)) s += 5;
+      else if (wx.some((w) => a.w.has(w))) s += 2;
+      if (x.conta_id === a.t.conta_id && Math.abs(x.valor - a.t.valor) <= Math.max(1, a.t.valor * 0.05)) s += 1;
+      if (s) afin[x.categoria] = (afin[x.categoria] || 0) + s;
+    }
+  }
+  const entrada = ts.filter((t) => t.direcao === "CREDIT").length > ts.length / 2;
+  const ordemTipo = entrada ? ["receita", "neutro", "despesa"] : ["despesa", "neutro", "receita"];
+  const cats = (D.categorias || []).slice().sort((a, b) => (freq[b.nome] || 0) - (freq[a.nome] || 0) || a.nome.localeCompare(b.nome, "pt-BR"));
+  const provaveis = Object.entries(afin).sort((a, b) => b[1] - a[1]).map(([c]) => c).filter((c) => TIPO[c]).slice(0, 6);
+  if (provaveis.length < 6) for (const c of cats) { if (provaveis.length >= 6) break; if (c.tipo === ordemTipo[0] && !provaveis.includes(c.nome)) provaveis.push(c.nome); }
+  return { provaveis, cats, ordemTipo };
+}
+function gradeCategorias(ts, atual, fn) {
+  const { provaveis, cats, ordemTipo } = rankCategorias(ts);
+  const nomes = { despesa: "Despesas", receita: "Receitas", neutro: "Não entram no resumo" };
+  const chip = (c) => `<button class="chip ${atual === c ? "on" : ""}" data-c="${esc(c)}" onclick="${fn}(this.dataset.c)">${esc(c)}</button>`;
+  return `<div class="grupo" style="margin-top:14px">Mais prováveis</div><div class="grade">${provaveis.map(chip).join("")}</div>` +
+    ordemTipo.map((tp) => `<div class="grupo" style="margin-top:14px">${nomes[tp]}</div><div class="grade">${cats.filter((c) => c.tipo === tp && !provaveis.includes(c.nome)).map((c) => chip(c.nome)).join("")}</div>`).join("");
+}
+function escolherCatGrupo(c) { SELG.cat = SELG.cat === c ? null : c; SELG.sub = null; SELG.ess = null; desenharPainelGrupo(); }
 function desenharPainelTx() {
   const t = TX_ABERTA;
-  const grupos = { despesa: "Despesas", receita: "Receitas", neutro: "Não entram no resumo" };
   const cats = D.categorias || [];
   const subs = SEL.cat ? SUBS[SEL.cat] || [] : [];
   const desp = SEL.cat && TIPO[SEL.cat] === "despesa";
@@ -875,7 +915,7 @@ function desenharPainelTx() {
     <h3>${esc(t.descricao)}</h3>
     <div class="sub">${diaLongo(t.data)} · ${esc(nomeConta(t.conta_id))}${t.final_cartao ? " final " + esc(t.final_cartao) : ""} · <b class="num">${t.direcao === "CREDIT" ? "+" : "−"} ${brl(t.valor)}</b></div>
     ${temDono(t) ? seletorDono(SEL, "SEL", sugestaoDono(t).nome, "desenharPainelTx()", t.final_cartao) : ""}
-    ${Object.entries(grupos).map(([tp, nome]) => `<div class="grupo" style="margin-top:14px">${nome}</div><div class="grade">${cats.filter((c) => c.tipo === tp).map((c) => `<button class="chip ${SEL.cat === c.nome ? "on" : ""}" data-c="${esc(c.nome)}" onclick="escolherCat(this.dataset.c)">${esc(c.nome)}</button>`).join("")}</div>`).join("")}
+    ${gradeCategorias([t], SEL.cat, "escolherCat")}
     ${subs.length ? `<div class="grupo" style="margin-top:14px">Subcategoria</div><div class="grade">${subs.map((x) => `<button class="chip ${SEL.sub === x ? "on" : ""}" data-s="${esc(x)}" onclick="SEL.sub=SEL.sub===this.dataset.s?null:this.dataset.s;desenharPainelTx()">${esc(x)}</button>`).join("")}</div>` : ""}
     ${desp ? `<div class="grupo" style="margin-top:14px">É essencial?</div><div class="seg"><button class="${SEL.ess === true ? "on" : ""}" onclick="SEL.ess=SEL.ess===true?null:true;desenharPainelTx()">Essencial</button><button class="${SEL.ess === false ? "on" : ""}" onclick="SEL.ess=SEL.ess===false?null:false;desenharPainelTx()">Não essencial</button></div>` : ""}
     <label class="lembrar"><input type="checkbox" ${APLICAR_PARECIDAS ? "checked" : ""} onchange="APLICAR_PARECIDAS=this.checked"> Aplicar nas idênticas e nas próximas, e me perguntar sobre as parecidas</label>
@@ -972,49 +1012,124 @@ function sugestaoDono(t) {
   }
   return { nome: proprio(), motivo: "sem pista, ficou com você" };
 }
+// Revisar: por padrão em grupos (categoria, origem ou receita e custo), com dois botões por grupo.
+// "Uma a uma" continua para quem quer olhar transação por transação.
+const MODOS_REV = [["cat", "Categoria"], ["origem", "Origem"], ["tipo", "Tipo"], ["uma", "Uma a uma"]];
 function telaRevisar() {
   const f = fila();
   if (!f.length) {
     const j = jogo();
     return `<div class="card rev" style="text-align:center">${prumi("festa", 90)}<div class="alvo" style="margin-top:6px">Caixa zerada</div><div class="sub">Nada esperando confirmação. ${plural(j.seq.atual, "dia seguido", "dias seguidos")} no prumo.</div><button class="btn" onclick="irPara('inicio')">Ver o início</button></div>`;
   }
-  const t = f[0], s = sugestao(t), sd = temDono(t) ? sugestaoDono(t) : null;
-  if (!REV || REV.id !== t.id) REV = { id: t.id, cat: s ? s.cat : null, sub: s ? s.sub || null : null, ess: s && typeof s.ess === "boolean" ? s.ess : null, dono: sd ? sd.nome : null, lembrar: "padrao" };
   const desde = somarDias(hojeISO(), -6);
   const feitas = D.transacoes.filter((x) => x.revisado_em && String(x.revisado_em).slice(0, 10) >= desde).length;
   const total = feitas + f.length;
-  const blocoDono = sd ? seletorDono(REV, "REV", sd.nome, "render()", t.final_cartao) : "";
-  return `<div class="periodo" style="margin-top:6px"><b>${plural(f.length, "para revisar", "para revisar")}</b><span class="pill nv">+${(precisaCategoria(t) ? 10 : 0) + (sd && !t.origem_titular ? 5 : 0)} XP</span></div>
+  const modo = MODOS_REV.some(([m]) => m === UI.revModo) ? UI.revModo : "cat";
+  return `<div class="periodo" style="margin-top:6px"><b>${plural(f.length, "para revisar", "para revisar")}</b></div>
   <div class="xp verde"><i style="width:${total ? (feitas / total) * 100 : 0}%"></i></div>
-  <div class="card rev">
+  <div class="seg topo seg-rev">${MODOS_REV.map(([m, nome]) => `<button class="${modo === m ? "on" : ""}" onclick="UI.revModo='${m}';guardarUI();render()">${nome}</button>`).join("")}</div>
+  ${modo === "uma" ? cartaoUmaUma(f) : telaGrupos(f, modo)}`;
+}
+function cartaoUmaUma(f) {
+  const t = f[0], s = sugestao(t), sd = temDono(t) ? sugestaoDono(t) : null;
+  if (!REV || REV.id !== t.id) REV = { id: t.id, cat: s ? s.cat : null, sub: s ? s.sub || null : null, ess: s && typeof s.ess === "boolean" ? s.ess : null, dono: sd ? sd.nome : null, lembrar: "padrao" };
+  const blocoDono = sd ? seletorDono(REV, "REV", sd.nome, "render()", t.final_cartao) : "";
+  return `<div class="card rev">
     <div class="sub">${diaLongo(t.data)} · ${esc(nomeConta(t.conta_id))}${t.final_cartao ? " final " + esc(t.final_cartao) : ""}</div>
     <div class="alvo">${esc(t.descricao)}</div>
     <div class="val num ${t.direcao === "CREDIT" ? "up" : ""}">${t.direcao === "CREDIT" ? "+" : "−"} ${brl(t.valor)}</div>
-    ${REV.cat ? `<div class="sug"><span>${t.categoria && REV.cat === t.categoria ? "Categoria atual" + (t.origem_categoria === "ia" ? " (sugerida pela IA)" : "") : "Sugestão"}</span><b>${esc(REV.cat)}${REV.sub ? " › " + esc(REV.sub) : ""}</b></div>` : `<div class="sub" style="margin-top:14px">Sem sugestão de categoria. Toque em Trocar.</div>`}
+    ${REV.cat ? `<button class="sug" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><span>${t.categoria && REV.cat === t.categoria ? "Categoria atual" + (t.origem_categoria === "ia" ? " (sugerida pela IA)" : "") : "Sugestão"} · toque para trocar</span><b>${esc(REV.cat)}${REV.sub ? " › " + esc(REV.sub) : ""}</b></button>` : ""}
     ${sd ? `<div class="sub" style="margin-top:12px">Sugestão de dono: <span style="color:${corDono(sd.nome)}">${esc(sd.nome)}</span>, ${esc(sd.motivo)}</div>` : ""}
     <div id="blocoDono">${blocoDono}</div>
-    <button class="btn" onclick="confirmarRev(this)" ${REV.cat ? "" : "disabled"}>Confirmar</button>
-    ${loteIA(t)}
-    <button class="btn sec" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)">Trocar categoria</button>
-    <button class="btn sec" data-id="${esc(t.id)}" onclick="REVISADAS.add(this.dataset.id);REV=null;render()">Pular</button>
+    <div class="acoes">${REV.cat ? `<button class="btn" onclick="confirmarRev(this)">Confirmar</button>` : `<button class="btn" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)">Classificar</button>`}<button class="btn sec curto" data-id="${esc(t.id)}" onclick="REVISADAS.add(this.dataset.id);REV=null;render()">Pular</button></div>
   </div>`;
 }
-// Todas as da fila com a mesma categoria sugerida pela IA, para confirmar de uma vez.
-const mesmasDaIA = (cat) => fila().filter((x) => x.origem_categoria === "ia" && x.categoria === cat);
-function loteIA(t) {
-  if (t.origem_categoria !== "ia" || REV.cat !== t.categoria) return "";
-  const n = mesmasDaIA(t.categoria).length;
-  return n > 1 ? `<button class="btn sec" data-c="${esc(t.categoria)}" onclick="confirmarLoteIA(this)">Confirmar as ${n} de ${esc(t.categoria)} da IA</button>` : "";
+
+/* ---------- grupos ---------- */
+const ABERTOS = new Set();
+let GRUPOS_REV = [], GRP = null, SELG = null;
+function tipoDe(t) {
+  const tp = t.categoria ? TIPO[t.categoria] : null;
+  if (tp === "neutro") return "Não entram no resumo";
+  if (tp === "receita" || (!tp && t.direcao === "CREDIT")) return "Receitas";
+  return "Custos";
 }
-function confirmarLoteIA(b) {
-  const ts = mesmasDaIA(b.dataset.c); if (!ts.length) return;
-  if (!doisToques(b, `Toque de novo: confirma ${ts.length}`)) return;
-  enviar("confirmar", { ids: ts.map((t) => t.id) });
-  const quando = new Date().toISOString();
-  for (const t of ts) Object.assign(t, { origem_categoria: "manual", revisado_em: quando });
-  ganhou(10 * ts.length); REV = null; avisar(`${plural(ts.length, "confirmada", "confirmadas")} em ${b.dataset.c}`);
+function chaveGrupo(t, modo) {
+  if (modo === "origem") return nomeConta(t.conta_id) + (t.final_cartao ? " final " + t.final_cartao : "");
+  if (modo === "tipo") return tipoDe(t);
+  return t.categoria ? t.categoria + (t.origem_categoria === "ia" ? " (IA)" : "") : "Sem categoria";
+}
+function linhaRev(t, modo) {
+  const sinal = t.direcao === "CREDIT" ? "+" : "−";
+  const partes = [ddmm(t.data)];
+  if (modo !== "origem") partes.push(esc(nomeConta(t.conta_id)));
+  if (modo !== "cat") partes.push(t.categoria ? esc(t.categoria) + (t.origem_categoria === "ia" ? " (IA)" : "") : "sem categoria");
+  if (precisaDono(t)) partes.push("dono: " + esc(sugestaoDono(t).nome));
+  return `<button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(t.descricao)}</div><small class="${t.categoria ? "" : "sem"}">${partes.join(" · ")}</small></div><b class="num ${t.direcao === "CREDIT" ? "ent" : ""}">${sinal} ${brl(t.valor)}</b></button>`;
+}
+function telaGrupos(f, modo) {
+  const m = new Map();
+  for (const t of f) { const k = chaveGrupo(t, modo); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }
+  GRUPOS_REV = [...m.entries()].map(([nome, ts]) => ({ nome, ts })).sort((a, b) => b.ts.length - a.ts.length || a.nome.localeCompare(b.nome, "pt-BR"));
+  return `<div class="sub" style="margin:10px 2px 0">Confirme o grupo todo ou mude a categoria de uma vez. Para ajustar uma só, toque na linha.</div>` +
+    GRUPOS_REV.map((g, i) => {
+      const aberto = ABERTOS.has(modo + g.nome), vis = aberto ? g.ts : g.ts.slice(0, 4);
+      const prontas = g.ts.filter((t) => t.categoria).length;
+      const soma = g.ts.reduce((s, t) => s + (t.direcao === "CREDIT" ? t.valor : -t.valor), 0);
+      return `<div class="card grp"><h2><span>${esc(g.nome)}</span><small>${plural(g.ts.length, "transação", "transações")} · ${soma < 0 ? "−" : "+"} ${brl(Math.abs(soma))}</small></h2>
+        ${vis.map((t) => linhaRev(t, modo)).join("")}
+        ${g.ts.length > 4 ? `<button class="mais" data-k="${esc(modo + g.nome)}" onclick="ABERTOS.has(this.dataset.k)?ABERTOS.delete(this.dataset.k):ABERTOS.add(this.dataset.k);render()">${aberto ? "Mostrar menos" : `Ver mais ${g.ts.length - 4}`}</button>` : ""}
+        <div class="acoes">${prontas ? `<button class="btn" data-i="${i}" onclick="confirmarGrupo(this)">Confirmar ${prontas === g.ts.length ? "" : prontas + " de "}${g.ts.length}</button><button class="btn sec curto" data-i="${i}" onclick="abrirGrupo(this.dataset.i)">Mudar</button>` : `<button class="btn" data-i="${i}" onclick="abrirGrupo(this.dataset.i)">Classificar ${g.ts.length}</button>`}</div>
+      </div>`;
+    }).join("");
+}
+// Confirma o que já tem categoria (da IA ou das regras) e o dono sugerido nas compras do C6.
+function confirmarGrupo(b) {
+  const g = GRUPOS_REV[b.dataset.i]; if (!g) return;
+  const ts = g.ts.filter((t) => t.categoria); if (!ts.length) return;
+  if (ts.length > 1 && !doisToques(b, `Toque de novo: confirma ${ts.length}`)) return;
+  const agora = new Date().toISOString(); let xp = 0;
+  const ia = ts.filter((t) => t.origem_categoria === "ia");
+  if (ia.length) enviar("confirmar", { ids: ia.map((t) => t.id) });
+  for (const t of ts) {
+    if (precisaCategoria(t)) { t.origem_categoria = "manual"; xp += 10; }
+    if (precisaDono(t)) { const n = sugestaoDono(t).nome; enviar("titular", { id: t.id, titular: n, regra: null }); Object.assign(t, { titular: n, origem_titular: "manual" }); xp += 5; }
+    t.revisado_em = agora;
+  }
+  ganhou(Math.min(300, xp)); avisar(`${plural(ts.length, "confirmada", "confirmadas")}`);
   if (!fila().length) registrarDia();
   render(); conferirConquistas();
+}
+function abrirGrupo(i) {
+  GRP = GRUPOS_REV[i]; if (!GRP) return;
+  const cats = new Set(GRP.ts.map((t) => t.categoria || ""));
+  const c = cats.size === 1 ? [...cats][0] || null : null;
+  SELG = { cat: c, sub: null, ess: null, dono: null };
+  desenharPainelGrupo(); abrirPainel();
+}
+function desenharPainelGrupo() {
+  const cats = D.categorias || [], subs = SELG.cat ? SUBS[SELG.cat] || [] : [];
+  const desp = SELG.cat && TIPO[SELG.cat] === "despesa", comDono = GRP.ts.some(temDono);
+  $("painelC").innerHTML = `<h3>${esc(GRP.nome)}</h3><div class="sub">Vale para as ${plural(GRP.ts.length, "transação", "transações")} do grupo.</div>
+    ${gradeCategorias(GRP.ts, SELG.cat, "escolherCatGrupo")}
+    ${subs.length ? `<div class="grupo" style="margin-top:14px">Subcategoria</div><div class="grade">${subs.map((x) => `<button class="chip ${SELG.sub === x ? "on" : ""}" data-s="${esc(x)}" onclick="SELG.sub=SELG.sub===this.dataset.s?null:this.dataset.s;desenharPainelGrupo()">${esc(x)}</button>`).join("")}</div>` : ""}
+    ${desp ? `<div class="grupo" style="margin-top:14px">É essencial?</div><div class="seg"><button class="${SELG.ess === true ? "on" : ""}" onclick="SELG.ess=SELG.ess===true?null:true;desenharPainelGrupo()">Essencial</button><button class="${SELG.ess === false ? "on" : ""}" onclick="SELG.ess=SELG.ess===false?null:false;desenharPainelGrupo()">Não essencial</button></div>` : ""}
+    ${comDono ? `<div class="grupo" style="margin-top:14px">De quem são as compras do C6? (opcional)</div><div class="donos">${TITS.map((x) => `<button class="${SELG.dono === x.nome ? "on" : ""}" data-n="${esc(x.nome)}" onclick="SELG.dono=SELG.dono===this.dataset.n?null:this.dataset.n;desenharPainelGrupo()">${esc(x.nome)}</button>`).join("")}</div>` : ""}
+    <div class="acoes"><button class="btn" onclick="aplicarGrupo()" ${SELG.cat || SELG.dono ? "" : "disabled"}>Aplicar em ${GRP.ts.length}</button><button class="btn sec curto" onclick="fecharPainel()">Fechar</button></div>`;
+}
+function aplicarGrupo() {
+  if (!GRP || !(SELG.cat || SELG.dono)) return;
+  const ts = GRP.ts, agora = new Date().toISOString();
+  if (SELG.cat) {
+    enviar("aplicar", { ids: ts.map((t) => t.id), categoria: SELG.cat, subcategoria: SELG.sub, essencial: SELG.ess });
+    for (const t of ts) Object.assign(t, { categoria: SELG.cat, subcategoria: SELG.sub, essencial: SELG.ess, origem_categoria: "manual", revisado_em: agora });
+  }
+  if (SELG.dono) for (const t of ts) if (temDono(t)) {
+    enviar("titular", { id: t.id, titular: SELG.dono, regra: null });
+    Object.assign(t, { titular: SELG.dono, origem_titular: "manual", revisado_em: agora });
+  }
+  fecharPainel(); ganhou(Math.min(300, 10 * ts.length)); avisar(`${plural(ts.length, "transação atualizada", "transações atualizadas")}`);
+  GRP = null; if (!fila().length) registrarDia(); render(); conferirConquistas();
 }
 function confirmarRev() {
   const t = fila()[0]; if (!t || !REV || REV.id !== t.id || !REV.cat) return;

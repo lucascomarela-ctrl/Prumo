@@ -29,3 +29,4 @@ Categorizar automaticamente as transações das contas e cartões e mandar um re
 - Ao mudar o app, testar com Playwright no modo exemplo (Perfil, "Ver com dados de exemplo", ou a tela de conexão) e simulando o servidor com `page.route`.
 - Ao mudar o app, subir `const VERSAO` em `docs/index.html`: o app instalado compara com a versão publicada e recarrega sozinho.
 - Revisão no app é otimista: muda a tela na hora (inclusive nas idênticas) e grava pela fila `enviar()`, em ordem; se falhar, avisa e recarrega do servidor. Novas gravações do app devem usar `enviar()`.
+- Revisar (29/11/2026): por padrão em grupos (Categoria, Origem, Tipo), com só "Confirmar" e "Mudar" por grupo; "Uma a uma" tem Confirmar e Pular, e a categoria se troca tocando nela. Na escolha de categoria, "Mais prováveis" (afinidade com estabelecimento, palavras, conta e valor) vem antes, e o resto segue ordenado pelo uso no último ano.
