@@ -105,16 +105,19 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tx{display:flex;width:100%;text-align:left;justify-content:space-between;gap:10px;align-items:center;padding:11px 2px;background:none;border:0;border-bottom:1px solid var(--line)}
 .tx:last-child{border-bottom:none}
 .tx .d{min-width:0;flex:1}
-.tx .d small.meta{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;font-size:12px;color:var(--faint)}
+.tx.linha{display:block}
+.linha .l1{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.linha .nm{flex:1;min-width:0;font-size:15px;line-height:1.3;color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.linha .l1 b{flex:none;line-height:1.3}
+.linha .meta{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;margin-top:4px;font-size:12px;line-height:1.35;color:var(--faint)}
 .meta .pt{width:8px;height:8px;border-radius:50%;flex:none}
-.meta .qm{flex:none;font-size:11.5px;font-weight:600}
-.meta .mc{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+.meta .qm{font-size:11.5px;font-weight:600;margin-left:-4px}
+.meta .mc{color:var(--dim)}
+.meta .mo{white-space:nowrap}
 .tx .meta .mc b{font-family:inherit;font-size:12px;font-weight:600;color:hsl(var(--h) 70% 74%)}
 .meta .mc u{text-decoration:none;font-size:10px;font-weight:700;color:var(--gold-tx)}
 .meta .mc.sem{color:var(--gold-tx)}
-.tx .vl{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
-.tx .vl .abc{margin:0 0 0 5px;font-size:10px;line-height:1.3;padding:0 4px;min-width:16px;vertical-align:0}
-.tx .vl small{font-size:11.5px;color:var(--faint);white-space:nowrap;display:flex;align-items:center}
+.meta .abc{margin:0;font-size:10px;line-height:1.3;padding:0 4px;min-width:16px;vertical-align:0}
 .tx .d div{font-size:14.5px;line-height:1.25;color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;margin-bottom:3px}
 .tx .d small{display:flex;flex-wrap:wrap;align-items:center;row-gap:3px;font-size:12px;color:var(--faint);overflow:hidden}
 .tx .d small.sem{color:var(--gold-tx)}
@@ -163,6 +166,18 @@ label.campo{display:block;margin-top:12px;font-size:12.5px;color:var(--dim)}
 input,select{width:100%;margin-top:5px;min-height:46px;border-radius:14px;border:1px solid var(--line2);background:var(--card2);color:var(--tx);font:16px/1.2 -apple-system,system-ui,sans-serif;padding:10px 13px;appearance:none;-webkit-appearance:none}
 input:focus,select:focus{outline:none;border-color:var(--acc)}
 .busca{margin-top:6px}
+.grade.forte .chip{font-size:15px;min-height:42px;padding:9px 16px;color:var(--tx);border-color:var(--line2);background:var(--card2)}
+.grade.forte .chip.on{background:var(--tx);color:var(--bg)}
+.escolhida{margin-top:12px;padding:12px;border-radius:16px;background:var(--card2);border:1px solid var(--line)}
+.escolhida .grade{margin-top:8px}
+.busca-cat{margin-top:8px;min-height:42px;font-size:16px}
+details.mais{margin-top:12px}
+details.mais summary{cursor:pointer;color:var(--acc-tx);font:600 14px var(--fd);padding:6px 0;list-style:none}
+details.mais summary::-webkit-details-marker{display:none}
+details.mais summary::before{content:"▸ "}
+details.mais[open] summary::before{content:"▾ "}
+.acoes.rodape{position:sticky;bottom:calc(-18px - var(--safe-b));margin:14px -18px calc(-18px - var(--safe-b));padding:10px 18px calc(var(--safe-b) + 14px);background:var(--card);border-top:1px solid var(--line);z-index:3}
+#painel .origtx{font-size:11.5px;color:var(--faint);margin-top:2px;overflow-wrap:anywhere}
 .lado{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btn{display:block;width:100%;min-height:50px;border-radius:16px;border:0;background:var(--acc);color:var(--on-acc);font:700 17px/1 var(--fd);letter-spacing:.3px;margin-top:16px}
 .btn.sec{background:var(--card2);color:var(--tx);border:1px solid var(--line2)}
@@ -221,7 +236,7 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 .txs{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
 .txs:last-child{border-bottom:none}
 .txs .tx{border-bottom:0;flex:1;min-width:0}
-.txs.on .tx .d div{color:var(--acc-tx)}
+.txs.on .tx .nm{color:var(--acc-tx)}
 .caixa{flex:0 0 auto;width:26px;height:26px;border-radius:8px;border:1.5px solid var(--line2);background:var(--card2);color:var(--on-acc);font:700 15px/1 var(--fd);display:grid;place-items:center;padding:0}
 .txs.on .caixa{background:var(--acc);border-color:var(--acc)}
 .barra-sel{position:sticky;bottom:0;margin:12px -4px 0;display:flex;align-items:center;gap:8px;background:var(--card3);border:1px solid var(--line2);border-radius:18px;padding:8px 8px 8px 14px;box-shadow:0 -6px 20px rgba(0,0,0,.25);z-index:5}
@@ -392,7 +407,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-29-21";
+const VERSAO = "2026-11-29-23";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -1000,9 +1015,22 @@ function nomeLimpo(d) {
   s = s.replace(/\s+bra\s*$/i, "").replace(CIDADES_FIM, "").replace(CIDADES_FIM, "").trim();
   return s || String(d || "");
 }
-// Metadados da lista: à esquerda, numa linha só, dono (pontinho) e categoria › subcategoria
-// (corta com reticências); à direita, embaixo do valor, origem e data. Devolve [esquerda, direita].
-function metaLinha(t, comData) {
+// Nome em caixa normal: o banco manda tudo em maiúsculas ("PAI & FILHA TRANSOUSA").
+// Palavras com número (C6, 99POP) e siglas curtas sem vogal ficam como estão.
+const MINUSCULAS = new Set(["de", "da", "do", "das", "dos", "e", "em", "na", "no", "para", "por", "com", "a", "o"]);
+function caixaNormal(s) {
+  const letras = s.replace(/[^A-Za-zÀ-ÿ]/g, "");
+  if (!letras || letras.replace(/[^a-zà-ÿ]/g, "").length > letras.length * 0.3) return s;
+  return s.split(/(\s+)/).map((w, i) => {
+    if (/\s/.test(w) || /\d/.test(w) || (w.length <= 3 && !/[AEIOUÁÉÍÓÚÂÊÔÃÕ]/i.test(w))) return w;
+    const m = w.toLocaleLowerCase("pt-BR");
+    if (i > 0 && MINUSCULAS.has(m)) return m;
+    return m.replace(/(^|[*\-/.(])(\p{L})/gu, (x, a, b) => a + b.toLocaleUpperCase("pt-BR"));
+  }).join("");
+}
+// Linha da lista: nome na largura toda (até 2 linhas) com o valor ao lado; embaixo, uma linha
+// de metadados (dono, categoria › subcategoria, origem, data, parcela, ABC) que quebra se precisar.
+function metaLinha(t, comData, abc = "") {
   let dono = "";
   if (temDono(t)) {
     const d = donoDe(t), ok = t.origem_titular || donoFixo(t);
@@ -1012,15 +1040,15 @@ function metaLinha(t, comData) {
     ? `<span class="mc sem">❔ a revisar</span>`
     : `<span class="mc" style="--h:${matizCat(t.categoria)}">${iconeCat(t.categoria)} <b>${esc(t.categoria)}</b>${t.subcategoria && t.subcategoria !== t.categoria ? ` › ${esc(t.subcategoria)}` : ""}${t.origem_categoria === "ia" ? ` <u>IA</u>` : ""}</span>`;
   const resto = [nomeConta(t.conta_id), comData ? ddmm(t.data) : "", t.parcela || "", t.status === "PENDING" ? "pendente" : ""].filter(Boolean).map(esc).join(" · ");
-  return [`<small class="meta">${dono}${cat}</small>`, resto];
+  return `<small class="meta">${dono}${cat}<span class="mo">${resto}${abc ? " " + abc : ""}</span></small>`;
 }
-function linhaTx(t) {
+function corpoLinha(t, comData, abc) {
   const { tp } = assinado(t);
   const cls = !t.categoria ? "" : tp === "neutro" ? "neu" : t.direcao === "CREDIT" ? "ent" : "";
   const sinal = t.direcao === "CREDIT" ? "+" : "−";
-  const m = metaLinha(t, false);
-  return `<button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(nomeLimpo(t.descricao))}</div>${m[0]}</div><span class="vl"><b class="num ${cls}">${sinal} ${brl(t.valor)}</b><small>${m[1]}</small></span></button>`;
+  return `<button class="tx linha" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="l1"><div class="nm">${esc(caixaNormal(nomeLimpo(t.descricao)))}</div><b class="num ${cls}">${sinal} ${brl(t.valor)}</b></div>${metaLinha(t, comData, abc)}</button>`;
 }
+function linhaTx(t) { return corpoLinha(t, false, ""); }
 /* ============================ Detalhamento ============================ */
 // Lista com filtros por situação, período, origem, dono, tipo, categoria e subcategoria.
 // Cada linha tem uma caixinha: marcadas, viram um pacote para confirmar ou reclassificar de uma vez.
@@ -1231,13 +1259,9 @@ function telaExtrato() {
   ${SELECAO.size ? `<div class="barra-sel"><span><b>${SELECAO.size}</b> ${SELECAO.size === 1 ? "marcada" : "marcadas"}</span><button class="btn" onclick="confirmarSelecao(this)">Confirmar</button><button class="btn sec" onclick="reclassificarSelecao()">Reclassificar</button><button class="x" aria-label="Desmarcar" onclick="SELECAO.clear();render()">✕</button></div>` : ""}`;
 }
 function linhaDet(t, curva) {
-  const { tp } = assinado(t);
-  const cls = !t.categoria ? "" : tp === "neutro" ? "neu" : t.direcao === "CREDIT" ? "ent" : "";
-  const sinal = t.direcao === "CREDIT" ? "+" : "−";
   const on = SELECAO.has(t.id);
   const abc = curva ? `<i class="abc abc-${curva}">${curva}</i>` : "";
-  const m = metaLinha(t, true);
-  return `<div class="txs ${on ? "on" : ""}"><button class="caixa" data-id="${esc(t.id)}" onclick="alternarSel(this.dataset.id)" aria-label="Marcar" aria-pressed="${on}">${on ? "✓" : ""}</button><button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(nomeLimpo(t.descricao))}</div>${m[0]}</div><span class="vl"><b class="num ${cls}">${sinal} ${brl(t.valor)}</b><small>${m[1]}${abc}</small></span></button></div>`;
+  return `<div class="txs ${on ? "on" : ""}"><button class="caixa" data-id="${esc(t.id)}" onclick="alternarSel(this.dataset.id)" aria-label="Marcar" aria-pressed="${on}">${on ? "✓" : ""}</button>${corpoLinha(t, true, abc)}</div>`;
 }
 function alternarSel(id) { SELECAO.has(id) ? SELECAO.delete(id) : SELECAO.add(id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
 function marcarTodas(on) { const ts = listaDetalhe(contextoDetalhe()).slice(0, 300); for (const t of ts) on ? SELECAO.add(t.id) : SELECAO.delete(t.id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
@@ -1263,6 +1287,9 @@ function abrirTx(id) {
   APLICAR_PARECIDAS = true;
   const pv = t.categoria && (!t.subcategoria || typeof t.essencial !== "boolean") ? provavelSub([t], t.categoria) : { sub: null, ess: null };
   SEL = { cat: t.categoria || null, sub: t.subcategoria || pv.sub, ess: typeof t.essencial === "boolean" ? t.essencial : pv.ess, dono: temDono(t) ? (t.titular && TIT[t.titular] ? t.titular : sugestaoDono(t).nome) : null, lembrar: "padrao" };
+  // Sem categoria: já vem marcada a sugestão principal quando há histórico do mesmo estabelecimento.
+  if (!SEL.cat) { const r = rankCategorias([t]); if (r.temAfin) { const p = provavelSub([t], r.provaveis[0]); Object.assign(SEL, { cat: r.provaveis[0], sub: p.sub, ess: p.ess }); } }
+  CAT_UI = { q: "", mais: false }; $("painel").scrollTop = 0;
   desenharPainelTx(); abrirPainel();
 }
 function seletorDono(o, v, sugerido, redesenho, final) {
@@ -1295,18 +1322,42 @@ function rankCategorias(ts) {
   const cats = (D.categorias || []).slice().sort((a, b) => (freq[b.nome] || 0) - (freq[a.nome] || 0) || a.nome.localeCompare(b.nome, "pt-BR"));
   const provaveis = Object.entries(afin).sort((a, b) => b[1] - a[1]).map(([c]) => c).filter((c) => TIPO[c]).slice(0, 6);
   if (provaveis.length < 6) for (const c of cats) { if (provaveis.length >= 6) break; if (c.tipo === ordemTipo[0] && !provaveis.includes(c.nome)) provaveis.push(c.nome); }
-  return { provaveis, cats, ordemTipo };
+  return { provaveis, cats, ordemTipo, temAfin: !!afin[provaveis[0]] };
 }
-function gradeCategorias(ts, atual, fn) {
+// Escolha de categoria pensada para o momento: primeiro as sugestões; logo abaixo a subcategoria e o
+// essencial da escolhida; depois só o grupo que combina com a transação (saída: despesas; entrada:
+// receitas). "Não entram no resumo" só abre direto quando parece transferência, fatura ou investimento.
+let CAT_UI = { q: "", mais: false };
+const PARECE_NEUTRO = /transf|\bpix\b|\bted\b|\bdoc\b|fatura|aplica[cç]|resgate|invest|cdb|tesouro|entre contas/i;
+function gradeCategorias(ts, atual, fn, extra = "") {
   const { provaveis, cats, ordemTipo } = rankCategorias(ts);
   const nomes = { despesa: "Despesas", receita: "Receitas", neutro: "Não entram no resumo" };
   const chip = (c) => `<button class="chip ${atual === c ? "on" : ""}" data-c="${esc(c)}" onclick="${fn}(this.dataset.c)">${iconeCat(c)} ${esc(c)}</button>`;
   const volta = fn === "escolherCat" ? "tx" : "grupo";
-  // Grupo sem nenhuma categoria (todas já estão em "Mais prováveis") não aparece.
-  const grupos = ordemTipo.map((tp) => [tp, cats.filter((c) => c.tipo === tp && !provaveis.includes(c.nome))]).filter(([, l]) => l.length);
-  return `<div class="grupo" style="margin-top:14px">Mais prováveis</div><div class="grade">${provaveis.map(chip).join("")}</div>` +
-    grupos.map(([tp, l]) => `<div class="grupo" style="margin-top:14px">${nomes[tp]}</div><div class="grade">${l.map((c) => chip(c.nome)).join("")}</div>`).join("") +
-    `<div class="grade"><button class="chip nova" data-v="${volta}" onclick="abrirNova('cat',this.dataset.v)">＋ Nova categoria</button></div>`;
+  let top = provaveis.slice(0, 4);
+  if (atual && TIPO[atual] && !top.includes(atual)) top = [atual, ...top].slice(0, 4);
+  const neutro = ts.some((t) => PARECE_NEUTRO.test(t.descricao || "") || TIPO[t.categoria] === "neutro");
+  const abertos = neutro && ordemTipo[0] !== "neutro" ? [ordemTipo[0], "neutro"] : [ordemTipo[0]];
+  const bloco = (tp) => { const l = cats.filter((c) => c.tipo === tp && !top.includes(c.nome)); return l.length ? `<div class="grupo" style="margin-top:14px">${nomes[tp]}</div><div class="grade">${l.map((c) => chip(c.nome)).join("")}</div>` : ""; };
+  const mais = ordemTipo.filter((tp) => !abertos.includes(tp)).map(bloco).join("");
+  return `<div class="grupo" style="margin-top:14px">Sugestões</div><div class="grade forte">${top.map(chip).join("")}</div>
+    ${extra}
+    <div class="grupo" style="margin-top:18px">Outras categorias</div>
+    <input class="busca-cat" type="search" placeholder="Buscar categoria" value="${esc(CAT_UI.q)}" autocomplete="off" oninput="CAT_UI.q=this.value;filtrarCats()">
+    <div id="todasCats">${abertos.map(bloco).join("")}${mais ? `<details class="mais" ${CAT_UI.mais ? "open" : ""} ontoggle="CAT_UI.mais=this.open"><summary>Mais opções</summary>${mais}</details>` : ""}
+    <div class="grade"><button class="chip nova" data-v="${volta}" onclick="abrirNova('cat',this.dataset.v)">＋ Nova categoria</button></div></div>`;
+}
+// Busca rápida: esconde as categorias que não batem e os grupos que ficam vazios.
+function filtrarCats() {
+  const box = $("todasCats"); if (!box) return;
+  const q = normalizarTxt(CAT_UI.q);
+  for (const b of box.querySelectorAll(".chip[data-c]")) b.style.display = !q || normalizarTxt(b.dataset.c).includes(q) ? "" : "none";
+  for (const g of box.querySelectorAll(".grade")) {
+    const vis = [...g.children].some((b) => b.style.display !== "none");
+    g.style.display = vis ? "" : "none";
+    if (g.previousElementSibling && g.previousElementSibling.classList.contains("grupo")) g.previousElementSibling.style.display = vis ? "" : "none";
+  }
+  const d = box.querySelector("details.mais"); if (d && q) d.open = true;
 }
 // Subcategorias da categoria escolhida, com o botão de criar uma nova.
 function gradeSubs(sel, redesenho, volta) {
@@ -1382,21 +1433,28 @@ function provavelSub(ts, cat) {
   return { sub, ess: e === null ? null : e === "true" };
 }
 function escolherCatGrupo(c) { SELG.cat = SELG.cat === c ? null : c; const p = SELG.cat ? provavelSub(GRP.ts, c) : { sub: null, ess: null }; SELG.sub = p.sub; SELG.ess = p.ess; desenharPainelGrupo(); }
+// Subcategoria e essencial da categoria escolhida, mostrados logo abaixo das sugestões.
+function blocoEtiquetas(sel, nomeSel, redesenho, volta) {
+  if (!sel.cat) return "";
+  const desp = TIPO[sel.cat] === "despesa";
+  return `<div class="escolhida">${gradeSubs(sel, redesenho, volta).replace('style="margin-top:14px">Subcategoria', () => `style="margin-top:0">Subcategoria de ${iconeCat(sel.cat)} ${esc(sel.cat)}`)}
+    ${desp ? `<div class="grupo" style="margin-top:12px">É essencial?</div><div class="seg"><button class="${sel.ess === true ? "on" : ""}" onclick="${nomeSel}.ess=${nomeSel}.ess===true?null:true;${redesenho}">Essencial</button><button class="${sel.ess === false ? "on" : ""}" onclick="${nomeSel}.ess=${nomeSel}.ess===false?null:false;${redesenho}">Não essencial</button></div>` : ""}</div>`;
+}
+function tituloTx(texto) {
+  const limpo = caixaNormal(nomeLimpo(texto));
+  return `<h3>${esc(limpo)}</h3>${normalizarTxt(limpo) !== normalizarTxt(texto) ? `<div class="origtx">${esc(texto)}</div>` : ""}`;
+}
 function desenharPainelTx() {
   const t = TX_ABERTA;
-  const cats = D.categorias || [];
-  const subs = SEL.cat ? SUBS[SEL.cat] || [] : [];
-  const desp = SEL.cat && TIPO[SEL.cat] === "despesa";
+  const y = $("painel").scrollTop;
   $("painelC").innerHTML = `
-    <h3>${esc(t.descricao)}</h3>
+    ${tituloTx(t.descricao)}
     <div class="sub">${donoFixo(t) ? marcaDono(t) : ""}${diaLongo(t.data)} · ${esc(nomeConta(t.conta_id))}${t.final_cartao && escolheDono(t) ? " final " + esc(t.final_cartao) : ""} · <b class="num">${t.direcao === "CREDIT" ? "+" : "−"} ${brl(t.valor)}</b></div>
     ${escolheDono(t) ? seletorDono(SEL, "SEL", sugestaoDono(t).nome, "desenharPainelTx()", t.final_cartao) : ""}
-    ${gradeCategorias([t], SEL.cat, "escolherCat")}
-    ${gradeSubs(SEL, "desenharPainelTx()", "tx")}
-    ${desp ? `<div class="grupo" style="margin-top:14px">É essencial?</div><div class="seg"><button class="${SEL.ess === true ? "on" : ""}" onclick="SEL.ess=SEL.ess===true?null:true;desenharPainelTx()">Essencial</button><button class="${SEL.ess === false ? "on" : ""}" onclick="SEL.ess=SEL.ess===false?null:false;desenharPainelTx()">Não essencial</button></div>` : ""}
+    ${gradeCategorias([t], SEL.cat, "escolherCat", blocoEtiquetas(SEL, "SEL", "desenharPainelTx()", "tx"))}
     <label class="lembrar"><input type="checkbox" ${APLICAR_PARECIDAS ? "checked" : ""} onchange="APLICAR_PARECIDAS=this.checked"> Aplicar nas idênticas e nas próximas, e me perguntar sobre as parecidas</label>
-    <button class="btn" onclick="salvarTx(this)" ${SEL.cat ? "" : "disabled"}>Salvar</button>
-    <button class="btn sec" onclick="fecharPainel()">Fechar</button>`;
+    <div class="acoes rodape"><button class="btn" onclick="salvarTx(this)" ${SEL.cat ? "" : "disabled"}>Salvar</button><button class="btn sec curto" onclick="fecharPainel()">Fechar</button></div>`;
+  filtrarCats(); $("painel").scrollTop = y;
 }
 function escolherCat(c) {
   if (SEL.cat !== c) { const p = provavelSub([TX_ABERTA], c); SEL.cat = c; SEL.sub = p.sub; SEL.ess = p.ess; }
@@ -1613,18 +1671,16 @@ function abrirGrupo(i) {
   GRP = GRUPOS_REV[i]; if (!GRP) return;
   const cats = new Set(GRP.ts.map((t) => t.categoria || ""));
   const c = cats.size === 1 ? [...cats][0] || null : null;
-  SELG = { cat: c, sub: null, ess: null, dono: null };
+  SELG = { cat: c, sub: null, ess: null, dono: null }; CAT_UI = { q: "", mais: false }; $("painel").scrollTop = 0;
   desenharPainelGrupo(); abrirPainel();
 }
 function desenharPainelGrupo() {
-  const cats = D.categorias || [], subs = SELG.cat ? SUBS[SELG.cat] || [] : [];
-  const desp = SELG.cat && TIPO[SELG.cat] === "despesa", comDono = GRP.ts.some(escolheDono);
-  $("painelC").innerHTML = `<h3>${esc(GRP.nome)}</h3><div class="sub">Vale para as ${plural(GRP.ts.length, "transação", "transações")} do grupo.</div>
-    ${gradeCategorias(GRP.ts, SELG.cat, "escolherCatGrupo")}
-    ${gradeSubs(SELG, "desenharPainelGrupo()", "grupo")}
-    ${desp ? `<div class="grupo" style="margin-top:14px">É essencial?</div><div class="seg"><button class="${SELG.ess === true ? "on" : ""}" onclick="SELG.ess=SELG.ess===true?null:true;desenharPainelGrupo()">Essencial</button><button class="${SELG.ess === false ? "on" : ""}" onclick="SELG.ess=SELG.ess===false?null:false;desenharPainelGrupo()">Não essencial</button></div>` : ""}
+  const comDono = GRP.ts.some(escolheDono), y = $("painel").scrollTop;
+  $("painelC").innerHTML = `<h3>${esc(caixaNormal(GRP.nome))}</h3><div class="sub">Vale para as ${plural(GRP.ts.length, "transação", "transações")} do grupo.</div>
+    ${gradeCategorias(GRP.ts, SELG.cat, "escolherCatGrupo", blocoEtiquetas(SELG, "SELG", "desenharPainelGrupo()", "grupo"))}
     ${comDono ? `<div class="grupo" style="margin-top:14px">De quem são as compras do C6? (opcional)</div><div class="donos">${TITS.map((x) => `<button class="${SELG.dono === x.nome ? "on" : ""}" data-n="${esc(x.nome)}" onclick="SELG.dono=SELG.dono===this.dataset.n?null:this.dataset.n;desenharPainelGrupo()">${esc(x.nome)}</button>`).join("")}</div>` : ""}
-    <div class="acoes"><button class="btn" onclick="aplicarGrupo()" ${SELG.cat || SELG.dono ? "" : "disabled"}>Aplicar em ${GRP.ts.length}</button><button class="btn sec curto" onclick="fecharPainel()">Fechar</button></div>`;
+    <div class="acoes rodape"><button class="btn" onclick="aplicarGrupo()" ${SELG.cat || SELG.dono ? "" : "disabled"}>Aplicar em ${GRP.ts.length}</button><button class="btn sec curto" onclick="fecharPainel()">Fechar</button></div>`;
+  filtrarCats(); $("painel").scrollTop = y;
 }
 function aplicarGrupo() {
   if (!GRP || !(SELG.cat || SELG.dono)) return;
