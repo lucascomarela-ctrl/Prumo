@@ -24,15 +24,23 @@ export interface TransacaoParaCategorizar {
   docRecebedor?: string | null;
 }
 
+export type Grupo = "Pessoal" | "Compartilhado" | "Casamento";
+
 export interface Regra {
   padrao: string;
   categoria: string;
   prioridade: number;
+  subcategoria?: string | null;
+  essencial?: boolean | null;
+  grupo?: Grupo | null;
 }
 
 export interface Resultado {
   categoria: string;
   origem: Origem;
+  subcategoria?: string;
+  essencial?: boolean;
+  grupo?: Grupo;
 }
 
 const soDigitos = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "");
@@ -76,7 +84,13 @@ function camadaRegras(t: TransacaoParaCategorizar, regras: Regra[]): Resultado |
   const ordenadas = [...regras].sort((a, b) => b.prioridade - a.prioridade || b.padrao.length - a.padrao.length);
   for (const r of ordenadas) {
     const p = normalizar(r.padrao);
-    if (p && d.includes(p)) return { categoria: r.categoria, origem: "regra" };
+    if (p && d.includes(p)) {
+      const res: Resultado = { categoria: r.categoria, origem: "regra" };
+      if (r.subcategoria) res.subcategoria = r.subcategoria;
+      if (r.essencial !== null && r.essencial !== undefined) res.essencial = r.essencial;
+      if (r.grupo) res.grupo = r.grupo;
+      return res;
+    }
   }
   return null;
 }
@@ -88,15 +102,15 @@ function camadaRegras(t: TransacaoParaCategorizar, regras: Regra[]): Resultado |
 const MAPA_PLUGGY: Array<[string, string]> = [
   ["salary", "Salário"],
   ["retirement", "Outras receitas"],
-  ["interest", "Impostos e taxas"],
+  ["interest", "Impostos"],
   ["fixed income", "Investimentos"],
   ["variable income", "Investimentos"],
   ["investment", "Investimentos"],
-  ["food delivery", "Restaurantes e delivery"],
-  ["eating out", "Restaurantes e delivery"],
-  ["groceries", "Mercado"],
-  ["food and drinks", "Restaurantes e delivery"],
-  ["gas station", "Combustível"],
+  ["food delivery", "Alimentação"],
+  ["eating out", "Alimentação"],
+  ["groceries", "Supermercado"],
+  ["food and drinks", "Alimentação"],
+  ["gas station", "Transporte"],
   ["parking", "Transporte"],
   ["toll", "Transporte"],
   ["taxi", "Transporte"],
@@ -105,11 +119,11 @@ const MAPA_PLUGGY: Array<[string, string]> = [
   ["car rental", "Transporte"],
   ["automotive", "Transporte"],
   ["transport", "Transporte"],
-  ["airport", "Viagem"],
-  ["airline", "Viagem"],
-  ["accomodation", "Viagem"],
-  ["accommodation", "Viagem"],
-  ["travel", "Viagem"],
+  ["airport", "Diversão"],
+  ["airline", "Diversão"],
+  ["accomodation", "Diversão"],
+  ["accommodation", "Diversão"],
+  ["travel", "Diversão"],
   ["pharmacy", "Saúde"],
   ["dentist", "Saúde"],
   ["hospital", "Saúde"],
@@ -118,30 +132,30 @@ const MAPA_PLUGGY: Array<[string, string]> = [
   ["wellness", "Saúde"],
   ["education", "Educação"],
   ["course", "Educação"],
-  ["streaming", "Assinaturas e serviços"],
-  ["telecom", "Contas da casa"],
-  ["internet", "Contas da casa"],
-  ["mobile", "Contas da casa"],
-  ["electricity", "Contas da casa"],
-  ["water", "Contas da casa"],
-  ["utilities", "Contas da casa"],
+  ["streaming", "Contas de Casa"],
+  ["telecom", "Contas de Casa"],
+  ["internet", "Contas de Casa"],
+  ["mobile", "Contas de Casa"],
+  ["electricity", "Contas de Casa"],
+  ["water", "Contas de Casa"],
+  ["utilities", "Contas de Casa"],
   ["rent", "Moradia"],
   ["housing", "Moradia"],
-  ["houseware", "Compras"],
-  ["pet", "Pets"],
-  ["donation", "Presentes e doações"],
-  ["tax", "Impostos e taxas"],
-  ["bank fee", "Impostos e taxas"],
-  ["insurance", "Contas da casa"],
-  ["cinema", "Lazer"],
-  ["sport", "Lazer"],
-  ["leisure", "Lazer"],
-  ["gambling", "Lazer"],
-  ["digital service", "Assinaturas e serviços"],
-  ["services", "Assinaturas e serviços"],
-  ["shopping", "Compras"],
-  ["electronics", "Compras"],
-  ["clothing", "Compras"],
+  ["houseware", "Coisas para casa"],
+  ["pet", "Gatos"],
+  ["donation", "Presentes"],
+  ["tax", "Impostos"],
+  ["bank fee", "Impostos"],
+  ["insurance", "Contas de Casa"],
+  ["cinema", "Diversão"],
+  ["sport", "Diversão"],
+  ["leisure", "Diversão"],
+  ["gambling", "Diversão"],
+  ["digital service", "Contas de Casa"],
+  ["services", "Contas de Casa"],
+  ["shopping", "Coisas para casa"],
+  ["electronics", "Coisas para casa"],
+  ["clothing", "Vestuário"],
 ];
 
 function camadaPluggy(t: TransacaoParaCategorizar): Resultado | null {
@@ -164,43 +178,44 @@ function camadaMcc(t: TransacaoParaCategorizar): Resultado | null {
   const m = t.mcc ?? 0;
   if (!m) return null;
   const c = (categoria: string): Resultado => ({ categoria, origem: "mcc" });
-  if ([5411, 5422, 5441, 5451, 5462, 5499, 5300].includes(m)) return c("Mercado");
-  if ([5812, 5813, 5814].includes(m)) return c("Restaurantes e delivery");
-  if ([5541, 5542, 5983].includes(m)) return c("Combustível");
+  if ([5411, 5422, 5441, 5451, 5462, 5499, 5300].includes(m)) return c("Supermercado");
+  if ([5812, 5813, 5814].includes(m)) return c("Alimentação");
+  if ([5541, 5542, 5983].includes(m)) return c("Transporte");
   if ([4111, 4121, 4131, 4784, 7523, 7512].includes(m)) return c("Transporte");
-  if (m >= 3000 && m <= 3350) return c("Viagem"); // companhias aéreas
-  if ((m >= 3351 && m <= 3999) || [4511, 4722, 7011].includes(m)) return c("Viagem");
+  if (m >= 3000 && m <= 3350) return c("Diversão"); // companhias aéreas
+  if ((m >= 3351 && m <= 3999) || [4511, 4722, 7011].includes(m)) return c("Diversão");
   if ([5912, 8011, 8021, 8031, 8041, 8042, 8043, 8049, 8050, 8062, 8071, 8099, 7997].includes(m)) return c("Saúde");
   if ([8211, 8220, 8241, 8244, 8249, 8299, 5942, 5943].includes(m)) return c("Educação");
-  if ([4812, 4814, 4899, 4900].includes(m)) return c("Contas da casa");
-  if ([5815, 5816, 5817, 5818].includes(m)) return c("Assinaturas e serviços");
-  if ([7832, 7922, 7929, 7991, 7996, 7998, 7999, 5813].includes(m)) return c("Lazer");
-  if ([742, 5995].includes(m)) return c("Pets");
-  if ([9311, 9399, 9222].includes(m)) return c("Impostos e taxas");
-  if (m >= 5000 && m <= 5999) return c("Compras");
+  if ([4812, 4814, 4899, 4900].includes(m)) return c("Contas de Casa");
+  if ([5815, 5816, 5817, 5818].includes(m)) return c("Contas de Casa");
+  if ([7832, 7922, 7929, 7991, 7996, 7998, 7999, 5813].includes(m)) return c("Diversão");
+  if ([742, 5995].includes(m)) return c("Gatos");
+  if ([9311, 9399, 9222].includes(m)) return c("Impostos");
+  if (m >= 5000 && m <= 5999) return c("Coisas para casa");
   return null;
 }
 
 // ---------- 5. Palavras-chave ----------
 
 const PALAVRAS: Array<[RegExp, string]> = [
-  [/\b(ifood|rappi|ze delivery|aiqfome|restaurante|lanchonete|padaria|pizzaria|burger|mcdonald|bk |outback|coco bambu|cafe)/, "Restaurantes e delivery"],
-  [/\b(supermercado|mercado|carrefour|assai|atacadao|extrabom|perim|epa |bh supermercados|pao de acucar|hortifruti|sacolao|atacarejo)/, "Mercado"],
-  [/\b(posto|shell|ipiranga|petrobras|br mania|combustivel|gasolina)/, "Combustível"],
+  [/\b(ifood|rappi|ze delivery|aiqfome|restaurante|lanchonete|padaria|pizzaria|burger|mcdonald|bk |outback|coco bambu|cafe)/, "Alimentação"],
+  [/\b(supermercado|mercado|carrefour|assai|atacadao|extrabom|perim|epa |bh supermercados|pao de acucar|hortifruti|sacolao|atacarejo)/, "Supermercado"],
+  [/\b(posto|shell|ipiranga|petrobras|br mania|combustivel|gasolina)/, "Transporte"],
   [/\b(uber|99 ?app|99 ?pop|99 ?taxi|cabify|estacionamento|sem parar|conectcar|veloe|pedagio|metro|onibus|transcol)/, "Transporte"],
   [/\b(drogaria|farmacia|raia|drogasil|pague menos|pacheco|hospital|clinica|laboratorio|unimed|odonto|dentista)/, "Saúde"],
-  [/\b(netflix|spotify|disney|hbo|max |prime video|amazon prime|youtube|apple com|google one|icloud|deezer|globoplay|chatgpt|openai|anthropic|claude)/, "Assinaturas e serviços"],
-  [/\b(edp|cesan|energisa|cemig|light |enel|vivo|claro|tim |oi |net virtua|condominio)/, "Contas da casa"],
+  [/\b(netflix|spotify|disney|hbo|max |prime video|amazon prime|youtube|apple com|google one|icloud|deezer|globoplay|chatgpt|openai|anthropic|claude)/, "Contas de Casa"],
+  [/\b(edp|cesan|energisa|cemig|light |enel|vivo|claro|tim |oi |net virtua|condominio)/, "Contas de Casa"],
   [/\b(aluguel|imobiliaria)/, "Moradia"],
   [/\b(escola|faculdade|curso|udemy|alura|livraria)/, "Educação"],
-  [/\b(latam|gol |azul |airbnb|booking|hotel|pousada|decolar|123 ?milhas)/, "Viagem"],
-  [/\b(iof|tarifa|anuidade|juros|multa|ipva|iptu|darf|imposto)/, "Impostos e taxas"],
-  [/\b(petz|cobasi|petshop|pet shop|veterinari)/, "Pets"],
-  [/\b(cinema|cinemark|ingresso|sympla|eventim|show|teatro)/, "Lazer"],
-  [/\b(amazon|mercado ?livre|mercadolivre|shopee|magalu|magazine luiza|americanas|shein|aliexpress|renner|riachuelo|c a |zara|decathlon|kabum)/, "Compras"],
+  [/\b(latam|gol |azul |airbnb|booking|hotel|pousada|decolar|123 ?milhas)/, "Diversão"],
+  [/\b(iof|tarifa|anuidade|juros|multa|ipva|iptu|darf|imposto)/, "Impostos"],
+  [/\b(petz|cobasi|petshop|pet shop|veterinari)/, "Gatos"],
+  [/\b(cinema|cinemark|ingresso|sympla|eventim|show|teatro)/, "Diversão"],
+  [/\b(amazon|mercado ?livre|mercadolivre|shopee|magalu|magazine luiza|americanas|aliexpress|decathlon|kabum)/, "Coisas para casa"],
+  [/\b(shein|renner|riachuelo|c a |zara|cia terno)/, "Vestuário"],
   [/\b(salario|folha|pagto salario|proventos)/, "Salário"],
   [/\b(rendimento|remuneracao|juros sobre capital|dividendo)/, "Rendimentos"],
-  [/\b(estorno|reembolso|cashback|devolucao)/, "Reembolsos"],
+  [/\b(estorno|reembolso|cashback|devolucao)/, "Reembolso"],
 ];
 
 function camadaPalavras(t: TransacaoParaCategorizar): Resultado | null {
@@ -208,9 +223,9 @@ function camadaPalavras(t: TransacaoParaCategorizar): Resultado | null {
   for (const [re, categoria] of PALAVRAS) {
     if (re.test(d)) {
       // Estorno ou cashback em cartão abate gasto; em conta corrente é receita.
-      if (categoria === "Reembolsos" && t.tipoConta === "CREDIT") continue;
+      if (categoria === "Reembolso" && t.tipoConta === "CREDIT") continue;
       // Uma palavra de despesa num crédito de conta corrente provavelmente é estorno: deixa para a IA.
-      if (t.direcao === "CREDIT" && t.tipoConta === "BANK" && !["Salário", "Rendimentos", "Reembolsos"].includes(categoria)) continue;
+      if (t.direcao === "CREDIT" && t.tipoConta === "BANK" && !["Salário", "Rendimentos", "Reembolso"].includes(categoria)) continue;
       return { categoria, origem: "palavra" };
     }
   }

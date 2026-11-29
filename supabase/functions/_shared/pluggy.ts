@@ -172,15 +172,27 @@ export function linhaTransacao(t: PluggyTransacao) {
   };
 }
 
-export function linhaConta(c: PluggyConta, instituicao: string | null) {
+// O conector do MeuPluggy se chama "MeuPluggy" para todos os bancos. O banco real
+// vem do nome da conta (BTG Banking, itau, Nubank...). Sem pista, mantém o conector.
+export function instituicaoReal(nomeConta: string | null | undefined, conector: string | null): string | null {
+  const n = (nomeConta ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  if (/btg/.test(n)) return "BTG";
+  if (/\bitau/.test(n)) return "Itaú";
+  if (/nubank|\bnu\b|nu pagamentos/.test(n)) return "Nubank";
+  if (/\bc6\b/.test(n)) return "C6 Bank";
+  return conector;
+}
+
+export function linhaConta(c: PluggyConta, conector: string | null) {
+  const nome = c.marketingName || c.name;
   return {
     id: c.id,
     item_id: c.itemId,
     tipo: c.type,
     subtipo: c.subtype,
-    nome: c.marketingName || c.name,
+    nome,
     numero: c.number ?? null,
-    instituicao,
+    instituicao: instituicaoReal(`${nome} ${c.name}`, conector),
     documento_titular: c.taxNumber ? c.taxNumber.replace(/\D/g, "") : null,
     saldo: c.balance ?? null,
     atualizado_em: new Date().toISOString(),

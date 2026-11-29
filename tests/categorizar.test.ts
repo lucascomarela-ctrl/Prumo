@@ -29,26 +29,26 @@ test("PIX para outra pessoa não é transferência própria", () => {
 });
 
 test("regra do usuário vence a palavra-chave", () => {
-  const r = categorizar({ ...base, descricao: "IFOOD *MERCADO EXTRA" }, [{ padrao: "ifood mercado", categoria: "Mercado", prioridade: 100 }]);
-  assert.deepEqual(r, { categoria: "Mercado", origem: "regra" });
+  const r = categorizar({ ...base, descricao: "IFOOD *MERCADO EXTRA" }, [{ padrao: "ifood mercado", categoria: "Supermercado", prioridade: 100 }]);
+  assert.deepEqual(r, { categoria: "Supermercado", origem: "regra" });
 });
 
 test("categoria da Pluggy é traduzida", () => {
-  assert.equal(categorizar({ ...base, descricao: "XPTO LTDA", categoriaPluggy: "Food delivery" })?.categoria, "Restaurantes e delivery");
-  assert.equal(categorizar({ ...base, descricao: "XPTO LTDA", categoriaPluggy: "Gas stations" })?.categoria, "Combustível");
+  assert.equal(categorizar({ ...base, descricao: "XPTO LTDA", categoriaPluggy: "Food delivery" })?.categoria, "Alimentação");
+  assert.equal(categorizar({ ...base, descricao: "XPTO LTDA", categoriaPluggy: "Gas stations" })?.categoria, "Transporte");
 });
 
 test("MCC do cartão", () => {
-  assert.deepEqual(categorizar({ ...base, descricao: "ESTAB 123", mcc: 5411 }), { categoria: "Mercado", origem: "mcc" });
+  assert.deepEqual(categorizar({ ...base, descricao: "ESTAB 123", mcc: 5411 }), { categoria: "Supermercado", origem: "mcc" });
   assert.equal(categorizar({ ...base, descricao: "ESTAB 123", mcc: 5912 })?.categoria, "Saúde");
 });
 
 test("palavras-chave comuns", () => {
   assert.equal(categorizar({ ...base, descricao: "UBER *TRIP HELP.UBER.COM" })?.categoria, "Transporte");
   assert.equal(categorizar({ ...base, descricao: "DROGASIL 1234" })?.categoria, "Saúde");
-  assert.equal(categorizar({ ...base, descricao: "NETFLIX.COM" })?.categoria, "Assinaturas e serviços");
-  assert.equal(categorizar({ ...base, descricao: "EXTRABOM SUPERMERCADOS" })?.categoria, "Mercado");
-  assert.equal(categorizar({ ...base, descricao: "POSTO SHELL VILA VELHA" })?.categoria, "Combustível");
+  assert.equal(categorizar({ ...base, descricao: "NETFLIX.COM" })?.categoria, "Contas de Casa");
+  assert.equal(categorizar({ ...base, descricao: "EXTRABOM SUPERMERCADOS" })?.categoria, "Supermercado");
+  assert.equal(categorizar({ ...base, descricao: "POSTO SHELL VILA VELHA" })?.categoria, "Transporte");
 });
 
 test("salário e investimentos na conta corrente", () => {
@@ -63,4 +63,17 @@ test("sem pista nenhuma, vai para a IA", () => {
 test("padrão da regra a partir da descrição", () => {
   assert.equal(padraoDaDescricao("PIX ENVIADO 27/11 PADARIA PAO QUENTE 1234"), "enviado padaria pao");
   assert.equal(padraoDaDescricao("IFOOD *RESTAURANTE 02/03"), "ifood restaurante");
+});
+
+test("regra devolve subcategoria, essencial e grupo quando existem", () => {
+  const r = categorizar(
+    { ...base, descricao: "ENERGISA MS DISTRIB" },
+    [{ padrao: "energisa", categoria: "Contas de Casa", prioridade: 100, subcategoria: "Energia", essencial: true, grupo: "Compartilhado" }],
+  );
+  assert.deepEqual(r, { categoria: "Contas de Casa", origem: "regra", subcategoria: "Energia", essencial: true, grupo: "Compartilhado" });
+});
+
+test("lojas de roupa viram Vestuário e compras gerais Coisas para casa", () => {
+  assert.equal(categorizar({ ...base, descricao: "RENNER LOJA 123" })?.categoria, "Vestuário");
+  assert.equal(categorizar({ ...base, descricao: "AMAZON MARKETPLACE" })?.categoria, "Coisas para casa");
 });
