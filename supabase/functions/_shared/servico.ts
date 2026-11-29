@@ -283,8 +283,10 @@ export async function corrigirCategoria(
       "buscar parecidas",
     ) as Array<{ id: string; descricao: string }>;
     const alvo = parecidas.filter((p) => padraoDaDescricao(p.descricao).includes(padrao) && p.id !== t.id);
-    for (const p of alvo) {
-      verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "regra", ...detalhes }).eq("id", p.id), "aplicar regra");
+    // Em lotes de 200 numa chamada só, em vez de uma por transação (era o que deixava lento).
+    const ids = alvo.map((p) => p.id);
+    for (let i = 0; i < ids.length; i += 200) {
+      verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "regra", ...detalhes }).in("id", ids.slice(i, i + 200)), "aplicar regra");
     }
     afetadas = alvo.length;
   }
@@ -422,9 +424,10 @@ export async function definirTitular(sb: SupabaseClient, id: string, titular: st
     const alvo = candidatas.filter((c) =>
       regra === "cartao" ? c.final_cartao === valor : padraoDaDescricao(c.descricao).includes(valor)
     );
-    for (const c of alvo) {
+    const ids = alvo.map((c) => c.id);
+    for (let i = 0; i < ids.length; i += 200) {
       verificar(
-        await sb.from("transacoes").update({ titular, origem_titular: regra === "cartao" ? "cartao" : "regra" }).eq("id", c.id),
+        await sb.from("transacoes").update({ titular, origem_titular: regra === "cartao" ? "cartao" : "regra" }).in("id", ids.slice(i, i + 200)),
         "aplicar regra de titular",
       );
     }

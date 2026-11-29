@@ -33,8 +33,10 @@
 html,body{background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;
   -webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
 html,body{width:100%;height:100%;overflow:hidden}
-/* No app instalado do iPhone, "inset:0" deixava uma faixa vazia embaixo. A altura vem da tela inteira (100lvh). */
-#shell{position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;display:flex;flex-direction:column;overflow:hidden}
+/* Altura da área visível (100dvh): no navegador do Android e do tablet, 100lvh passava da tela e cortava as abas.
+   Só o app instalado no iPhone usa a tela inteira (100lvh), porque lá "inset:0" deixava uma faixa vazia embaixo. */
+#shell{position:fixed;top:0;left:0;right:0;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+html.ios-app #shell{height:100lvh}
 #topo{flex:0 0 auto;padding:calc(var(--safe-t) + 10px) 18px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 #topo h1{font-family:var(--fd);font-weight:700;font-size:26px;letter-spacing:.2px}
 #topo h1 span{color:var(--acc)}
@@ -313,9 +315,10 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 <script>
 "use strict";
 const INICIO_APP = Date.now();
+if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-29-6";
+const VERSAO = "2026-11-29-7";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -518,6 +521,7 @@ async function atualizar(sincronizar = false) {
   if (!configurado()) return;
   const b = $("bSync").firstElementChild; b && b.classList.add("girando");
   try {
+    await ENVIO.p; // espera o que ainda está sendo gravado, para não trazer dados velhos
     if (sincronizar) { await api("sincronizar"); }
     const d = await api("dados", { meses: 25 });
     prepararDados(d);
@@ -528,7 +532,7 @@ async function atualizar(sincronizar = false) {
     conferirConquistas();
   } catch (e) {
     avisar(e.message === "Failed to fetch" ? "Sem conexão com o servidor" : e.message);
-  } finally { b && b.classList.remove("girando"); prontoSplash(); }
+  } finally { b && b.classList.remove("girando"); marcarEnvio(); prontoSplash(); }
 }
 
 /* ============================ fila de revisão ============================ */
@@ -882,33 +886,59 @@ function escolherCat(c) {
   if (SEL.cat !== c) { SEL.cat = c; SEL.sub = null; SEL.ess = null; }
   desenharPainelTx();
 }
-// Grava categoria e dono. Devolve quantas parecidas mudaram junto.
-async function gravarRevisao(t, s, regraCat) {
+// Gravação em segundo plano: a tela muda na hora e os pedidos vão ao servidor em fila, na ordem.
+// Se algum falhar, o app avisa e recarrega do servidor para não ficar diferente do banco.
+const ENVIO = { p: Promise.resolve(), pend: 0 };
+function enviar(acao, corpo) {
+  ENVIO.pend++; marcarEnvio();
+  ENVIO.p = ENVIO.p.then(() => api(acao, corpo)).catch((e) => {
+    avisar(`Não consegui salvar (${e.message === "Failed to fetch" ? "sem conexão" : e.message}). Recarregando.`);
+    ENVIO.falhou = true;
+  }).finally(() => {
+    ENVIO.pend--; marcarEnvio();
+    if (!ENVIO.pend && ENVIO.falhou) { ENVIO.falhou = false; atualizar(); }
+  });
+}
+function marcarEnvio() { const b = $("bSync") && $("bSync").firstElementChild; if (b) b.classList.toggle("girando", ENVIO.pend > 0); }
+window.addEventListener("beforeunload", (e) => { if (ENVIO.pend) { e.preventDefault(); e.returnValue = ""; } });
+// Grava categoria e dono. Aplica nas idênticas aqui mesmo, com a mesma regra do servidor
+// (mesmo nome do estabelecimento e ainda não corrigidas à mão), e manda o pedido em segundo plano.
+function gravarRevisao(t, s, regraCat) {
   let afetadas = 0, xp = 0;
+  const agora = new Date().toISOString();
   const mudouCat = s.cat !== t.categoria || s.sub !== (t.subcategoria || null) || s.ess !== (typeof t.essencial === "boolean" ? t.essencial : null) || precisaCategoria(t);
   if (mudouCat) {
-    const r = await api("categoria", { id: t.id, categoria: s.cat, subcategoria: s.sub, essencial: s.ess, regra: regraCat });
-    afetadas += r.afetadas || 0; xp += t.origem_categoria === "manual" ? 0 : s.cat !== t.categoria && t.categoria ? 15 : 10;
-    Object.assign(t, { categoria: s.cat, subcategoria: s.sub, essencial: s.ess, origem_categoria: "manual", revisado_em: new Date().toISOString() });
+    enviar("categoria", { id: t.id, categoria: s.cat, subcategoria: s.sub, essencial: s.ess, regra: regraCat });
+    xp += t.origem_categoria === "manual" ? 0 : s.cat !== t.categoria && t.categoria ? 15 : 10;
+    Object.assign(t, { categoria: s.cat, subcategoria: s.sub, essencial: s.ess, origem_categoria: "manual", revisado_em: agora });
+    const p = padraoDesc(t.descricao);
+    if (regraCat && p.length >= 3) for (const x of D.transacoes) {
+      if (x.id === t.id || x.origem_categoria === "manual" || !padraoDesc(x.descricao).includes(p)) continue;
+      Object.assign(x, { categoria: s.cat, subcategoria: s.sub, essencial: s.ess, origem_categoria: "regra" }); afetadas++;
+    }
   }
   if (temDono(t) && s.dono && (s.dono !== t.titular || !t.origem_titular || t.origem_titular !== "manual")) {
-    const r = await api("titular", { id: t.id, titular: s.dono, regra: s.lembrar || null });
-    afetadas += r.afetadas || 0; xp += 5;
-    Object.assign(t, { titular: s.dono, origem_titular: "manual", revisado_em: new Date().toISOString() });
+    enviar("titular", { id: t.id, titular: s.dono, regra: s.lembrar || null });
+    xp += 5;
+    Object.assign(t, { titular: s.dono, origem_titular: "manual", revisado_em: agora });
+    const v = s.lembrar === "cartao" ? t.final_cartao : s.lembrar === "padrao" ? padraoDesc(t.descricao) : null;
+    if (v && v.length >= 3) for (const x of D.transacoes) {
+      if (x.id === t.id || !temDono(x) || x.origem_titular === "manual") continue;
+      if (s.lembrar === "cartao" ? x.final_cartao !== v : !padraoDesc(x.descricao).includes(v)) continue;
+      Object.assign(x, { titular: s.dono, origem_titular: s.lembrar === "cartao" ? "cartao" : "regra" }); afetadas++;
+    }
   }
   return { afetadas, xp, mudouCat };
 }
-async function salvarTx(btn) {
+function salvarTx() {
   const t = TX_ABERTA; if (!SEL.cat) return;
-  btn.disabled = true;
-  try {
-    const s0 = { ...SEL };
-    const r = await gravarRevisao(t, SEL, APLICAR_PARECIDAS);
-    fecharPainel(); ganhou(r.xp);
-    avisar(r.afetadas ? `Salvo, e mais ${plural(r.afetadas, "idêntica", "idênticas")}` : "Salvo");
-    if (r.afetadas) await atualizar(); else { render(); conferirConquistas(); }
-    if (r.mudouCat && APLICAR_PARECIDAS) perguntarParecidas(t, s0);
-  } catch (e) { btn.disabled = false; avisar(e.message); }
+  const s0 = { ...SEL };
+  const r = gravarRevisao(t, SEL, APLICAR_PARECIDAS);
+  fecharPainel(); ganhou(r.xp);
+  avisar(r.afetadas ? `Salvo, e mais ${plural(r.afetadas, "idêntica", "idênticas")}` : "Salvo");
+  if (!fila().length) registrarDia();
+  render(); conferirConquistas();
+  if (r.mudouCat && APLICAR_PARECIDAS) perguntarParecidas(t, s0);
 }
 function abrirPainel() { $("fundo").classList.add("on"); $("painel").classList.add("on"); }
 function fecharPainel() { $("fundo").classList.remove("on"); $("painel").classList.remove("on"); }
@@ -976,31 +1006,26 @@ function loteIA(t) {
   const n = mesmasDaIA(t.categoria).length;
   return n > 1 ? `<button class="btn sec" data-c="${esc(t.categoria)}" onclick="confirmarLoteIA(this)">Confirmar as ${n} de ${esc(t.categoria)} da IA</button>` : "";
 }
-async function confirmarLoteIA(b) {
+function confirmarLoteIA(b) {
   const ts = mesmasDaIA(b.dataset.c); if (!ts.length) return;
   if (!doisToques(b, `Toque de novo: confirma ${ts.length}`)) return;
-  b.disabled = true;
-  try {
-    const r = await api("confirmar", { ids: ts.map((t) => t.id) });
-    const quando = r.revisado_em || new Date().toISOString();
-    for (const t of ts) Object.assign(t, { origem_categoria: "manual", revisado_em: quando });
-    ganhou(10 * ts.length); REV = null; avisar(`${plural(ts.length, "confirmada", "confirmadas")} em ${b.dataset.c}`);
-    if (!fila().length) registrarDia();
-    render(); conferirConquistas();
-  } catch (e) { b.disabled = false; avisar(e.message); }
+  enviar("confirmar", { ids: ts.map((t) => t.id) });
+  const quando = new Date().toISOString();
+  for (const t of ts) Object.assign(t, { origem_categoria: "manual", revisado_em: quando });
+  ganhou(10 * ts.length); REV = null; avisar(`${plural(ts.length, "confirmada", "confirmadas")} em ${b.dataset.c}`);
+  if (!fila().length) registrarDia();
+  render(); conferirConquistas();
 }
-async function confirmarRev(b) {
+function confirmarRev() {
   const t = fila()[0]; if (!t || !REV || REV.id !== t.id || !REV.cat) return;
-  b.disabled = true;
-  try {
-    const s0 = { ...REV };
-    const r = await gravarRevisao(t, REV, true);
-    if (!r.xp) Object.assign(t, { revisado_em: new Date().toISOString(), origem_categoria: "manual" });
-    ganhou(r.xp || 10); REV = null;
-    if (!fila().length) registrarDia();
-    if (r.afetadas) { avisar(`Confirmado, e mais ${plural(r.afetadas, "idêntica", "idênticas")}`); await atualizar(); } else { render(); conferirConquistas(); }
-    if (r.mudouCat) perguntarParecidas(t, s0);
-  } catch (e) { b.disabled = false; avisar(e.message); }
+  const s0 = { ...REV };
+  const r = gravarRevisao(t, REV, true);
+  if (!r.xp) Object.assign(t, { revisado_em: new Date().toISOString(), origem_categoria: "manual" });
+  ganhou(r.xp || 10); REV = null;
+  if (!fila().length) registrarDia();
+  if (r.afetadas) avisar(`Confirmado, e mais ${plural(r.afetadas, "idêntica", "idênticas")}`);
+  render(); conferirConquistas();
+  if (r.mudouCat) perguntarParecidas(t, s0);
 }
 
 /* ============================ parecidas ============================ */
@@ -1054,16 +1079,13 @@ function desenharParecidas() {
     <button class="btn" onclick="aplicarParecidas(this)" ${marcadas ? "" : "disabled"}>Aplicar em ${plural(marcadas, "transação", "transações")}</button>
     <button class="btn sec" onclick="PAR=null;fecharPainel()">Agora não</button>`;
 }
-async function aplicarParecidas(btn) {
+function aplicarParecidas() {
   const alvo = PAR.grupos.filter((g) => g.on).flatMap((g) => g.ts); if (!alvo.length) return;
-  btn.disabled = true;
-  try {
-    const r = await api("aplicar", { ids: alvo.map((t) => t.id), categoria: PAR.cat, subcategoria: PAR.sub, essencial: PAR.ess });
-    const quando = r.revisado_em || new Date().toISOString();
-    for (const t of alvo) Object.assign(t, { categoria: PAR.cat, subcategoria: PAR.sub, essencial: PAR.ess, origem_categoria: "manual", revisado_em: quando });
-    fecharPainel(); ganhou(Math.min(100, 5 * alvo.length)); avisar(`${plural(alvo.length, "parecida atualizada", "parecidas atualizadas")}`);
-    PAR = null; if (!fila().length) registrarDia(); render(); conferirConquistas();
-  } catch (e) { btn.disabled = false; avisar(e.message); }
+  enviar("aplicar", { ids: alvo.map((t) => t.id), categoria: PAR.cat, subcategoria: PAR.sub, essencial: PAR.ess });
+  const quando = new Date().toISOString();
+  for (const t of alvo) Object.assign(t, { categoria: PAR.cat, subcategoria: PAR.sub, essencial: PAR.ess, origem_categoria: "manual", revisado_em: quando });
+  fecharPainel(); ganhou(Math.min(100, 5 * alvo.length)); avisar(`${plural(alvo.length, "parecida atualizada", "parecidas atualizadas")}`);
+  PAR = null; if (!fila().length) registrarDia(); render(); conferirConquistas();
 }
 
 /* ============================ Histórico ============================ */
