@@ -125,13 +125,13 @@ input:focus,select:focus{outline:none;border-color:var(--acc)}
 .aviso{background:var(--gold-soft);border:1px solid rgba(242,193,78,.3);color:var(--gold-tx);border-radius:16px;padding:12px 14px;margin-top:12px;font-size:14px;display:block;width:100%;text-align:left}
 .vazio{color:var(--faint);text-align:center;padding:26px 10px;font-size:14px}
 /* painel inferior */
-#fundo{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s}
+#fundo{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .2s}
 #fundo.on{opacity:1;pointer-events:auto}
-#painel{position:fixed;left:0;right:0;bottom:0;max-height:86%;overflow-y:auto;background:var(--card);border-top:1px solid var(--line2);border-radius:24px 24px 0 0;padding:10px 18px calc(var(--safe-b) + 18px);transform:translateY(105%);transition:transform .25s}
+#painel{position:fixed;z-index:31;left:0;right:0;bottom:0;max-height:86%;overflow-y:auto;background:var(--card);border-top:1px solid var(--line2);border-radius:24px 24px 0 0;padding:10px 18px calc(var(--safe-b) + 18px);transform:translateY(105%);transition:transform .25s}
 #painel.on{transform:none}
 #painel .alca{width:38px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 12px}
 #painel h3{font-family:var(--fd);font-size:20px;font-weight:700;line-height:1.2}
-#aviso{position:fixed;left:50%;bottom:calc(var(--safe-b) + 84px);transform:translateX(-50%) translateY(20px);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:all .25s;pointer-events:none;max-width:90%;text-align:center}
+#aviso{position:fixed;z-index:35;left:50%;bottom:calc(var(--safe-b) + 84px);transform:translateX(-50%) translateY(20px);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:all .25s;pointer-events:none;max-width:90%;text-align:center}
 #aviso.on{opacity:1;transform:translateX(-50%)}
 .girando{animation:gira 1s linear infinite}
 @keyframes gira{to{transform:rotate(360deg)}}
@@ -224,7 +224,7 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 #marcaDagua .m1{right:-46px;top:calc(var(--safe-t) + 70px);transform:rotate(8deg)}
 #marcaDagua .m2{left:-60px;top:46%;transform:rotate(-10deg)}
 #marcaDagua .m3{right:-30px;bottom:60px;width:170px;height:170px;transform:rotate(-4deg)}
-#shell{z-index:1}
+#shell{z-index:1} /* folha, fundo escuro e aviso ficam acima (z-index 30+) */
 #splash .s-sig{display:flex;align-items:center;gap:18px}
 #splash .s-sig svg:not(.prumi-bal){width:42px;height:42px;color:var(--gold);opacity:.55}
 .sig{display:inline-block;width:20px;height:20px;color:var(--gold);opacity:.8;vertical-align:-4px;margin-right:6px}
@@ -315,7 +315,7 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 const INICIO_APP = Date.now();
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-29-5";
+const VERSAO = "2026-11-29-6";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
