@@ -21,8 +21,8 @@ export interface SugestaoIA {
   essencial: boolean | null;
 }
 
-function sistema(subs: Map<string, string[]>): string {
-  const lista = NOMES_CATEGORIAS.map((c) => {
+function sistema(subs: Map<string, string[]>, nomes: string[]): string {
+  const lista = nomes.map((c) => {
     const s = subs.get(c) ?? [];
     return `- ${c}${s.length ? `: ${s.join(" | ")}` : ""}`;
   }).join("\n");
@@ -39,14 +39,15 @@ Categorias e subcategorias:
 ${lista}`;
 }
 
-export async function categorizarComIA(itens: ItemParaIA[], subs: Map<string, string[]>): Promise<Map<string, SugestaoIA>> {
+export async function categorizarComIA(itens: ItemParaIA[], subs: Map<string, string[]>, tipos: Record<string, string> = CATEGORIAS): Promise<Map<string, SugestaoIA>> {
+  const NOMES = Object.keys(tipos).length ? Object.keys(tipos) : NOMES_CATEGORIAS;
   const resultado = new Map<string, SugestaoIA>();
   const chave = Deno.env.get("ANTHROPIC_API_KEY");
   if (!chave || itens.length === 0) return resultado;
 
   const client = new Anthropic({ apiKey: chave });
   const modelo = Deno.env.get("PRUMO_MODELO_IA") || "claude-opus-5-5";
-  const SISTEMA = sistema(subs);
+  const SISTEMA = sistema(subs, NOMES);
   const todasSubs = [...new Set([...subs.values()].flat())];
 
   // Lotes de 50, até 5 ao mesmo tempo: em sequência, mil transações passavam do tempo da função.
@@ -76,7 +77,7 @@ export async function categorizarComIA(itens: ItemParaIA[], subs: Map<string, st
                     type: "object",
                     properties: {
                       indice: { type: "integer" },
-                      categoria: { type: "string", enum: NOMES_CATEGORIAS },
+                      categoria: { type: "string", enum: NOMES },
                       subcategoria: { anyOf: [{ type: "string", enum: todasSubs.length ? todasSubs : ["-"] }, { type: "null" }] },
                       essencial: { anyOf: [{ type: "boolean" }, { type: "null" }] },
                     },
@@ -105,9 +106,9 @@ export async function categorizarComIA(itens: ItemParaIA[], subs: Map<string, st
         const t = lote[r.indice];
         if (!t) continue;
         const categoria = t.categoria || r.categoria;
-        if (!NOMES_CATEGORIAS.includes(categoria)) continue;
+        if (!NOMES.includes(categoria)) continue;
         const sub = r.subcategoria && (subs.get(categoria) ?? []).includes(r.subcategoria) ? r.subcategoria : null;
-        const essencial = CATEGORIAS[categoria] === "despesa" && typeof r.essencial === "boolean" ? r.essencial : null;
+        const essencial = tipos[categoria] === "despesa" && typeof r.essencial === "boolean" ? r.essencial : null;
         resultado.set(t.id, { categoria, subcategoria: sub, essencial });
       }
     } catch (e) {

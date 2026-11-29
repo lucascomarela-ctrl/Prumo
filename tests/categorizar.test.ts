@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { categorizar, padraoDaDescricao } from "../supabase/functions/_shared/categorizar.ts";
+import { mesclarCategorias } from "../supabase/functions/_shared/categorias.ts";
 
 const base = { direcao: "DEBIT" as const, tipoConta: "CREDIT" as const };
 
@@ -76,4 +77,12 @@ test("regra devolve subcategoria, essencial e grupo quando existem", () => {
 test("lojas de roupa viram Vestuário e compras gerais Coisas para casa", () => {
   assert.equal(categorizar({ ...base, descricao: "RENNER LOJA 123" })?.categoria, "Vestuário");
   assert.equal(categorizar({ ...base, descricao: "AMAZON MARKETPLACE" })?.categoria, "Coisas para casa");
+});
+
+test("mesclarCategorias junta as criadas no app e ignora tipo inválido", () => {
+  const t = mesclarCategorias([{ nome: "Pets", tipo: "despesa" }, { nome: "Bico", tipo: "receita" }, { nome: "X", tipo: "outro" }]);
+  assert.equal(t["Pets"], "despesa");
+  assert.equal(t["Bico"], "receita");
+  assert.equal(t["X"], undefined);
+  assert.equal(t["Supermercado"], "despesa");
 });

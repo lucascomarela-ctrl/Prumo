@@ -142,6 +142,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:0 0 auto;min-height:36px;border-radius:999px;padding:7px 14px;font-size:13.5px;color:var(--dim);background:var(--card);border:1px solid var(--line)}
 .chip.on{background:var(--tx);border-color:var(--tx);color:var(--bg);font-weight:700}
+.chip.nova{border-style:dashed;border-color:var(--acc);color:var(--acc-tx);background:none;font-weight:600}
+.emojis .chip{font-size:20px;padding:4px 10px;min-width:46px}
 .abc{display:inline-block;font-style:normal;font-size:11px;font-weight:700;min-width:18px;padding:1px 5px;border-radius:6px;margin-right:6px;vertical-align:2px;text-align:center;border:1px solid var(--line2);color:var(--dim)}
 .abc-A{color:var(--acc);border-color:var(--acc)}
 .abc-B{color:var(--gold-tx);border-color:rgba(242,193,78,.5)}
@@ -380,7 +382,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-29-19";
+const VERSAO = "2026-11-29-20";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -490,6 +492,7 @@ function prepararDados(d) {
   CONTA = Object.fromEntries((d.contas || []).map((c) => [c.id, c]));
   SUBS = {};
   for (const s of d.subcategorias || []) (SUBS[s.categoria] = SUBS[s.categoria] || []).push(s.nome);
+  for (const c of d.categorias || []) if (c.icone) ICONE_CAT[c.nome] = c.icone;
   for (const t of d.transacoes) t.valor = Number(t.valor);
   TITS = (d.titulares && d.titulares.length ? d.titulares : [{ nome: "Lucas", tipo: "proprio", ordem: 0 }, { nome: "Empresa", tipo: "empresa", ordem: 90 }]).slice();
   TITS.sort((a, b) => (a.ordem ?? 100) - (b.ordem ?? 100) || a.nome.localeCompare(b.nome, "pt-BR"));
@@ -1270,9 +1273,69 @@ function rankCategorias(ts) {
 function gradeCategorias(ts, atual, fn) {
   const { provaveis, cats, ordemTipo } = rankCategorias(ts);
   const nomes = { despesa: "Despesas", receita: "Receitas", neutro: "Não entram no resumo" };
-  const chip = (c) => `<button class="chip ${atual === c ? "on" : ""}" data-c="${esc(c)}" onclick="${fn}(this.dataset.c)">${esc(c)}</button>`;
+  const chip = (c) => `<button class="chip ${atual === c ? "on" : ""}" data-c="${esc(c)}" onclick="${fn}(this.dataset.c)">${iconeCat(c)} ${esc(c)}</button>`;
+  const volta = fn === "escolherCat" ? "tx" : "grupo";
+  // Grupo sem nenhuma categoria (todas já estão em "Mais prováveis") não aparece.
+  const grupos = ordemTipo.map((tp) => [tp, cats.filter((c) => c.tipo === tp && !provaveis.includes(c.nome))]).filter(([, l]) => l.length);
   return `<div class="grupo" style="margin-top:14px">Mais prováveis</div><div class="grade">${provaveis.map(chip).join("")}</div>` +
-    ordemTipo.map((tp) => `<div class="grupo" style="margin-top:14px">${nomes[tp]}</div><div class="grade">${cats.filter((c) => c.tipo === tp && !provaveis.includes(c.nome)).map((c) => chip(c.nome)).join("")}</div>`).join("");
+    grupos.map(([tp, l]) => `<div class="grupo" style="margin-top:14px">${nomes[tp]}</div><div class="grade">${l.map((c) => chip(c.nome)).join("")}</div>`).join("") +
+    `<div class="grade"><button class="chip nova" data-v="${volta}" onclick="abrirNova('cat',this.dataset.v)">＋ Nova categoria</button></div>`;
+}
+// Subcategorias da categoria escolhida, com o botão de criar uma nova.
+function gradeSubs(sel, redesenho, volta) {
+  if (!sel.cat) return "";
+  const subs = SUBS[sel.cat] || [];
+  return `<div class="grupo" style="margin-top:14px">Subcategoria</div><div class="grade">${subs.map((x) => `<button class="chip ${sel.sub === x ? "on" : ""}" data-s="${esc(x)}" onclick="${volta === "tx" ? "SEL" : "SELG"}.sub=${volta === "tx" ? "SEL" : "SELG"}.sub===this.dataset.s?null:this.dataset.s;${redesenho}">${esc(x)}</button>`).join("")}<button class="chip nova" data-v="${volta}" onclick="abrirNova('sub',this.dataset.v)">＋ Nova</button></div>`;
+}
+
+/* ---------- criar categoria ou subcategoria pelo app ---------- */
+const EMOJIS_CAT = ["🏷️", "🐶", "🐱", "👶", "🧸", "🎮", "🎵", "📱", "💻", "✈️", "🏖️", "⛽", "🅿️", "🚲", "🍕", "☕", "🍺", "🍰", "💊", "🦷", "🏥", "💇", "💅", "⚽", "🏋️", "🎨", "📷", "🎓", "🔧", "🌱", "💐", "🛍️", "💳", "💰", "🧾", "🏦"];
+let NOVA = null;
+function abrirNova(modo, volta) {
+  const sel = volta === "tx" ? SEL : SELG;
+  const tipo = rankCategorias(volta === "tx" ? [TX_ABERTA] : GRP.ts).ordemTipo[0];
+  NOVA = { modo, volta, nome: "", icone: "🏷️", tipo, categoria: sel.cat };
+  $("painel").scrollTop = 0;
+  desenharNova();
+  setTimeout(() => $("novaNome") && $("novaNome").focus(), 50);
+}
+function desenharNova() {
+  const n = NOVA;
+  const tit = n.modo === "cat" ? "Nova categoria" : "Nova subcategoria";
+  const tipos = [["despesa", "Despesa"], ["receita", "Receita"], ["neutro", "Não entra"]];
+  $("painelC").innerHTML = `<h3>${tit}</h3>
+    <div class="sub">${n.modo === "cat" ? "Fica salva e aparece nas próximas escolhas." : `Dentro de ${iconeCat(n.categoria)} ${esc(n.categoria)}.`}</div>
+    <label class="campo">Nome<input id="novaNome" maxlength="40" autocomplete="off" placeholder="${n.modo === "cat" ? "Ex.: Pets" : "Ex.: Ração"}" value="${esc(n.nome)}" oninput="NOVA.nome=this.value" onkeydown="if(event.key==='Enter')criarNova()"></label>
+    ${n.modo === "cat" ? `<div class="grupo" style="margin-top:14px">Tipo</div><div class="seg">${tipos.map(([v, r]) => `<button class="${n.tipo === v ? "on" : ""}" data-v="${v}" onclick="NOVA.tipo=this.dataset.v;desenharNova()">${r}</button>`).join("")}</div>
+    <div class="grupo" style="margin-top:14px">Ícone</div><div class="grade emojis">${EMOJIS_CAT.map((e) => `<button class="chip ${n.icone === e ? "on" : ""}" data-e="${e}" onclick="NOVA.icone=this.dataset.e;desenharNova()">${e}</button>`).join("")}</div>` : ""}
+    <div class="acoes"><button class="btn" onclick="criarNova()">Criar</button><button class="btn sec curto" onclick="voltarNova()">Voltar</button></div>`;
+}
+function voltarNova() { const v = NOVA && NOVA.volta; NOVA = null; v === "tx" ? desenharPainelTx() : desenharPainelGrupo(); }
+function criarNova() {
+  const n = NOVA; if (!n) return;
+  const nome = n.nome.trim().replace(/\s+/g, " ");
+  if (nome.length < 2) return avisar("Escreva um nome com pelo menos 2 letras");
+  const sel = n.volta === "tx" ? SEL : SELG;
+  if (n.modo === "cat") {
+    if (Object.keys(TIPO).some((c) => c.toLowerCase() === nome.toLowerCase())) return avisar("Essa categoria já existe");
+    const ordem = Math.max(0, ...(D.categorias || []).map((c) => Number(c.ordem) || 0)) + 10;
+    D.categorias.push({ nome, tipo: n.tipo, ordem, icone: n.icone });
+    TIPO[nome] = n.tipo; ICONE_CAT[nome] = n.icone;
+    enviar("nova_categoria", { nome, tipo: n.tipo, icone: n.icone });
+    registrarUso("nova_categoria", { tipo: n.tipo });
+    Object.assign(sel, { cat: nome, sub: null, ess: null });
+  } else {
+    const subs = SUBS[n.categoria] = SUBS[n.categoria] || [];
+    if (!subs.some((s) => s.toLowerCase() === nome.toLowerCase())) {
+      subs.push(nome); subs.sort((a, b) => a.localeCompare(b, "pt-BR"));
+      (D.subcategorias = D.subcategorias || []).push({ categoria: n.categoria, nome });
+      enviar("nova_categoria", { categoria: n.categoria, subcategoria: nome });
+      registrarUso("nova_categoria", { tipo: "sub" });
+    }
+    sel.sub = subs.find((s) => s.toLowerCase() === nome.toLowerCase());
+  }
+  avisar(`${n.modo === "cat" ? "Categoria" : "Subcategoria"} ${nome} criada`);
+  voltarNova();
 }
 // Subcategoria e essencial mais prováveis para uma categoria: primeiro o que já foi usado
 // no mesmo estabelecimento, depois o mais comum na categoria. Vem marcado, dá para trocar.
@@ -1302,7 +1365,7 @@ function desenharPainelTx() {
     <div class="sub">${donoFixo(t) ? marcaDono(t) : ""}${diaLongo(t.data)} · ${esc(nomeConta(t.conta_id))}${t.final_cartao && escolheDono(t) ? " final " + esc(t.final_cartao) : ""} · <b class="num">${t.direcao === "CREDIT" ? "+" : "−"} ${brl(t.valor)}</b></div>
     ${escolheDono(t) ? seletorDono(SEL, "SEL", sugestaoDono(t).nome, "desenharPainelTx()", t.final_cartao) : ""}
     ${gradeCategorias([t], SEL.cat, "escolherCat")}
-    ${subs.length ? `<div class="grupo" style="margin-top:14px">Subcategoria</div><div class="grade">${subs.map((x) => `<button class="chip ${SEL.sub === x ? "on" : ""}" data-s="${esc(x)}" onclick="SEL.sub=SEL.sub===this.dataset.s?null:this.dataset.s;desenharPainelTx()">${esc(x)}</button>`).join("")}</div>` : ""}
+    ${gradeSubs(SEL, "desenharPainelTx()", "tx")}
     ${desp ? `<div class="grupo" style="margin-top:14px">É essencial?</div><div class="seg"><button class="${SEL.ess === true ? "on" : ""}" onclick="SEL.ess=SEL.ess===true?null:true;desenharPainelTx()">Essencial</button><button class="${SEL.ess === false ? "on" : ""}" onclick="SEL.ess=SEL.ess===false?null:false;desenharPainelTx()">Não essencial</button></div>` : ""}
     <label class="lembrar"><input type="checkbox" ${APLICAR_PARECIDAS ? "checked" : ""} onchange="APLICAR_PARECIDAS=this.checked"> Aplicar nas idênticas e nas próximas, e me perguntar sobre as parecidas</label>
     <button class="btn" onclick="salvarTx(this)" ${SEL.cat ? "" : "disabled"}>Salvar</button>
@@ -1368,7 +1431,7 @@ function salvarTx() {
   if (r.mudouCat && APLICAR_PARECIDAS) perguntarParecidas(t, s0);
 }
 function abrirPainel() { $("fundo").classList.add("on"); $("painel").classList.add("on"); }
-function fecharPainel() { $("fundo").classList.remove("on"); $("painel").classList.remove("on"); }
+function fecharPainel() { NOVA = null; $("fundo").classList.remove("on"); $("painel").classList.remove("on"); }
 // Arrastar para baixo fecha a folha, como no iOS. Vale pela alça ou por qualquer ponto
 // quando a folha já está no topo da rolagem; puxar pouco faz ela voltar.
 (function () {
@@ -1531,7 +1594,7 @@ function desenharPainelGrupo() {
   const desp = SELG.cat && TIPO[SELG.cat] === "despesa", comDono = GRP.ts.some(escolheDono);
   $("painelC").innerHTML = `<h3>${esc(GRP.nome)}</h3><div class="sub">Vale para as ${plural(GRP.ts.length, "transação", "transações")} do grupo.</div>
     ${gradeCategorias(GRP.ts, SELG.cat, "escolherCatGrupo")}
-    ${subs.length ? `<div class="grupo" style="margin-top:14px">Subcategoria</div><div class="grade">${subs.map((x) => `<button class="chip ${SELG.sub === x ? "on" : ""}" data-s="${esc(x)}" onclick="SELG.sub=SELG.sub===this.dataset.s?null:this.dataset.s;desenharPainelGrupo()">${esc(x)}</button>`).join("")}</div>` : ""}
+    ${gradeSubs(SELG, "desenharPainelGrupo()", "grupo")}
     ${desp ? `<div class="grupo" style="margin-top:14px">É essencial?</div><div class="seg"><button class="${SELG.ess === true ? "on" : ""}" onclick="SELG.ess=SELG.ess===true?null:true;desenharPainelGrupo()">Essencial</button><button class="${SELG.ess === false ? "on" : ""}" onclick="SELG.ess=SELG.ess===false?null:false;desenharPainelGrupo()">Não essencial</button></div>` : ""}
     ${comDono ? `<div class="grupo" style="margin-top:14px">De quem são as compras do C6? (opcional)</div><div class="donos">${TITS.map((x) => `<button class="${SELG.dono === x.nome ? "on" : ""}" data-n="${esc(x.nome)}" onclick="SELG.dono=SELG.dono===this.dataset.n?null:this.dataset.n;desenharPainelGrupo()">${esc(x.nome)}</button>`).join("")}</div>` : ""}
     <div class="acoes"><button class="btn" onclick="aplicarGrupo()" ${SELG.cat || SELG.dono ? "" : "disabled"}>Aplicar em ${GRP.ts.length}</button><button class="btn sec curto" onclick="fecharPainel()">Fechar</button></div>`;
@@ -2136,7 +2199,7 @@ async function exemploApi(acao, c) {
   if (acao === "acertar") return { acertadas: c.ids.length, acertado_em: c.desfazer ? null : new Date().toISOString() };
   if (acao === "meta") return { ok: true };
   if (acao === "pessoa") { D.titulares.push({ nome: c.nome, tipo: c.tipo, ordem: 50 }); return { ok: true }; }
-  if (acao === "dia" || acao === "sincronizar" || acao === "uso") return {};
+  if (acao === "dia" || acao === "sincronizar" || acao === "uso" || acao === "nova_categoria") return {};
   if (acao === "sugestoes") return { resumo: "Exemplo: você passa a maior parte do tempo no Detalhamento e reclassifica muito Alimentação.", sugestoes: [{ titulo: "Atalho para A revisar", motivo: "Exemplo: você abriu A revisar em 9 de 10 dias." }, { titulo: "Regra para iFood", motivo: "Exemplo: corrigiu a IA 6 vezes no mesmo estabelecimento." }], uso: { dias: 10, eventos: 240 } };
   throw new Error("Ação indisponível no modo exemplo");
 }

@@ -14,11 +14,13 @@
 //   POST /functions/v1/api  { "acao": "importar", "nome": "extrato.ofx", "dica": "c6 cartão", "base64": "..." }
 //   POST /functions/v1/api  { "acao": "uso", "eventos": [{ "em": "...", "evento": "tela", "detalhe": {...} }] }
 //   POST /functions/v1/api  { "acao": "sugestoes" }
+//   POST /functions/v1/api  { "acao": "nova_categoria", "nome": "Pets", "tipo": "despesa", "icone": "🐶" }
+//   POST /functions/v1/api  { "acao": "nova_categoria", "categoria": "Pets", "subcategoria": "Ração" }
 //   POST /functions/v1/api  { "acao": "sincronizar" }
 //
 // Exige o cabeçalho X-Prumo-Chave igual a PRUMO_CHAVE_APP.
 
-import { CATEGORIAS } from "../_shared/categorias.ts";
+import { tiposDeCategoria, novaCategoria, novaSubcategoria } from "../_shared/servico.ts";
 import { hojeBrasilia, somarDias } from "../_shared/datas.ts";
 import { analisarComIA } from "../_shared/analise.ts";
 import { sugerirMelhorias } from "../_shared/sugestoes.ts";
@@ -78,7 +80,7 @@ async function executar(c: any) {
 
     case "categoria": {
       exigir(typeof c.id === "string" && c.id, "Transação não informada");
-      exigir(CATEGORIAS[c.categoria], "Categoria inválida");
+      exigir((await tiposDeCategoria(sb))[c.categoria], "Categoria inválida");
       const sub = typeof c.subcategoria === "string" && c.subcategoria ? c.subcategoria.slice(0, 60) : null;
       const grupo = ["Pessoal", "Compartilhado", "Casamento"].includes(c.grupo) ? c.grupo : null;
       const essencial = typeof c.essencial === "boolean" ? c.essencial : null;
@@ -112,7 +114,7 @@ async function executar(c: any) {
 
     case "aplicar": {
       exigir(Array.isArray(c.ids) && c.ids.length && c.ids.length <= 2000 && c.ids.every((x: unknown) => typeof x === "string"), "Nada para aplicar");
-      exigir(CATEGORIAS[c.categoria], "Categoria inválida");
+      exigir((await tiposDeCategoria(sb))[c.categoria], "Categoria inválida");
       const sub = typeof c.subcategoria === "string" && c.subcategoria ? c.subcategoria.slice(0, 60) : null;
       const essencial = typeof c.essencial === "boolean" ? c.essencial : null;
       return await aplicarCategoria(sb, c.ids, c.categoria, { subcategoria: sub, essencial });
@@ -132,7 +134,7 @@ async function executar(c: any) {
     }
 
     case "meta": {
-      exigir(CATEGORIAS[c.categoria], "Categoria inválida");
+      exigir((await tiposDeCategoria(sb))[c.categoria], "Categoria inválida");
       const teto = c.teto == null || c.teto === "" ? null : Number(c.teto);
       exigir(teto === null || (Number.isFinite(teto) && teto > 0 && teto < 10_000_000), "Valor da meta inválido");
       return await salvarMeta(sb, c.categoria, teto === null ? null : Math.round(teto * 100) / 100);
@@ -181,6 +183,23 @@ async function executar(c: any) {
       const r = await sugerirMelhorias(uso);
       exigir(r, "As sugestões com IA não estão disponíveis agora");
       return { ...r, uso: { dias: uso.diasComUso, eventos: uso.eventos } };
+    }
+
+    case "nova_categoria": {
+      const limpo = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, " ");
+      const tipos = await tiposDeCategoria(sb);
+      if (c.subcategoria != null) {
+        const sub = limpo(c.subcategoria);
+        exigir(tipos[c.categoria], "Categoria inválida");
+        exigir(sub.length >= 2 && sub.length <= 40, "Nome entre 2 e 40 letras");
+        return await novaSubcategoria(sb, c.categoria, sub);
+      }
+      const nome = limpo(c.nome);
+      exigir(nome.length >= 2 && nome.length <= 40, "Nome entre 2 e 40 letras");
+      exigir(c.tipo === "despesa" || c.tipo === "receita" || c.tipo === "neutro", "Tipo inválido");
+      exigir(!Object.keys(tipos).some((n) => n.toLowerCase() === nome.toLowerCase()), "Essa categoria já existe");
+      const icone = limpo(c.icone).slice(0, 8) || null;
+      return await novaCategoria(sb, nome, c.tipo, icone);
     }
 
     case "sincronizar":

@@ -2,7 +2,7 @@
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { categorizar, padraoDaDescricao, Regra } from "./categorizar.ts";
-import { tipoDaCategoria } from "./categorias.ts";
+import { mesclarCategorias } from "./categorias.ts";
 import { Extrato, idContaExtrato } from "./extrato.ts";
 import { categorizarComIA, type ItemParaIA, type SugestaoIA } from "./ia.ts";
 import { linhaConta, linhaTransacao, Pluggy, PluggyTransacao } from "./pluggy.ts";
@@ -266,7 +266,7 @@ export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras
 
   // No máximo 400 por vez para a IA, para caber no tempo da função; o resto vai na próxima rodada.
   const subs = await subcategoriasPorCategoria(sb);
-  const sugestoes = await categorizarComIA(paraIA.slice(0, 400).map((t) => paraItemIA(t)), subs);
+  const sugestoes = await categorizarComIA(paraIA.slice(0, 400).map((t) => paraItemIA(t)), subs, await tiposDeCategoria(sb));
   await gravarSugestoes(sb, sugestoes, true);
   return { regras: porRegra, ia: sugestoes.size, restantes: paraIA.length - sugestoes.size };
 }
@@ -322,6 +322,7 @@ async function gravarSugestoes(sb: SupabaseClient, sugestoes: Map<string, Sugest
 export async function completarEtiquetas(sb: SupabaseClient, limiteIA = 400): Promise<{ memoria: number; ia: number; restantes: number }> {
   const subs = await subcategoriasPorCategoria(sb);
   const comSubs = [...subs.keys()];
+  const tipos = await tiposDeCategoria(sb);
   // deno-lint-ignore no-explicit-any
   const faltando: any[] = [];
   for (let de = 0; de < 20000; de += 1000) {
@@ -333,7 +334,7 @@ export async function completarEtiquetas(sb: SupabaseClient, limiteIA = 400): Pr
     ) as any[];
     for (const t of pag) {
       const precisaSub = t.subcategoria == null && comSubs.includes(t.categoria);
-      const precisaEss = t.essencial == null && tipoDaCategoria(t.categoria) === "despesa";
+      const precisaEss = t.essencial == null && tipos[t.categoria] === "despesa";
       if (precisaSub || precisaEss) faltando.push(t);
     }
     if (pag.length < 1000) break;
@@ -367,13 +368,13 @@ export async function completarEtiquetas(sb: SupabaseClient, limiteIA = 400): Pr
       if (melhor && melhor[1] / total >= 0.6) {
         const [sub, ess] = JSON.parse(melhor[0]) as [string, boolean | null];
         pelaMemoria.set(t.id, { categoria: t.categoria, subcategoria: sub, essencial: ess });
-        achou = ess !== null || tipoDaCategoria(t.categoria) !== "despesa";
+        achou = ess !== null || tipos[t.categoria] !== "despesa";
       }
     }
     if (!achou) paraIA.push(paraItemIA(t, true));
   }
   await gravarSugestoes(sb, pelaMemoria, false);
-  const sugestoes = await categorizarComIA(paraIA.slice(0, limiteIA), subs);
+  const sugestoes = await categorizarComIA(paraIA.slice(0, limiteIA), subs, tipos);
   await gravarSugestoes(sb, sugestoes, false);
   // Marca as que já passaram, mesmo sem subcategoria que sirva, para não voltarem à IA.
   const vistos = [...pelaMemoria.keys(), ...sugestoes.keys()];
@@ -444,7 +445,7 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string) {
   const [contas, investimentos, categorias, itens, subcategorias, titulares, regrasTitular, metas, diario] = await Promise.all([
     sb.from("contas").select("id, tipo, subtipo, nome, instituicao, saldo, atualizado_em"),
     sb.from("investimentos").select("id, item_id, nome, tipo, saldo, atualizado_em"),
-    sb.from("categorias").select("nome, tipo, ordem").order("ordem"),
+    sb.from("categorias").select("nome, tipo, ordem, icone").order("ordem"),
     sb.from("itens").select("id, instituicao, status, atualizado_em"),
     sb.from("subcategorias").select("categoria, nome").order("categoria").order("nome"),
     sb.from("titulares").select("nome, tipo, ordem").order("ordem").order("nome"),
@@ -696,4 +697,23 @@ export async function resumoDoUso(sb: SupabaseClient, dias = 30) {
   }
   const top = Object.fromEntries(Object.entries(cont).map(([e, m]) => [e, Object.fromEntries(Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 15))]));
   return { dias, diasComUso: diasUso.size, eventos: linhas.length, porEvento: top };
+}
+
+// Tipos de todas as categorias: as fixas do código mais as criadas pelo Lucas no app.
+export async function tiposDeCategoria(sb: SupabaseClient) {
+  const linhas = verificar(await sb.from("categorias").select("nome, tipo"), "listar categorias") as Array<{ nome: string; tipo: string }>;
+  return mesclarCategorias(linhas);
+}
+
+// Nova categoria criada pelo app. Entra no fim da lista do seu tipo.
+export async function novaCategoria(sb: SupabaseClient, nome: string, tipo: "despesa" | "receita" | "neutro", icone: string | null) {
+  const ultima = verificar(await sb.from("categorias").select("ordem").order("ordem", { ascending: false }).limit(1), "ler ordem") as Array<{ ordem: number | null }>;
+  const ordem = (Number(ultima[0]?.ordem) || 0) + 10;
+  verificar(await sb.from("categorias").insert({ nome, tipo, ordem, icone }), "gravar categoria");
+  return { nome, tipo, ordem, icone };
+}
+
+export async function novaSubcategoria(sb: SupabaseClient, categoria: string, nome: string) {
+  verificar(await sb.from("subcategorias").upsert({ categoria, nome }, { onConflict: "categoria,nome" }), "gravar subcategoria");
+  return { categoria, nome };
 }
