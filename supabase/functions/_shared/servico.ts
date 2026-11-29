@@ -668,3 +668,32 @@ export async function registrarDia(sb: SupabaseClient, dia: string, zerou: boole
   else verificar(await sb.from("diario").upsert({ dia, zerou: false }, { onConflict: "dia", ignoreDuplicates: true }), "gravar diário");
   return { ok: true };
 }
+
+// ---------- Uso do app ----------
+export async function registrarUso(sb: SupabaseClient, eventos: Array<{ em?: string; evento: string; detalhe?: unknown }>) {
+  const linhas = eventos.map((e) => ({ em: e.em ?? new Date().toISOString(), evento: e.evento, detalhe: e.detalhe ?? null }));
+  if (linhas.length) verificar(await sb.from("uso").insert(linhas), "gravar uso");
+  // Guarda só os últimos 180 dias.
+  const limite = new Date(Date.now() - 180 * 864e5).toISOString();
+  verificar(await sb.from("uso").delete().lt("em", limite), "limpar uso antigo");
+  return { gravados: linhas.length };
+}
+
+// Resumo agregado do uso dos últimos dias: contagens por evento e por detalhe principal.
+export async function resumoDoUso(sb: SupabaseClient, dias = 30) {
+  const desde = new Date(Date.now() - dias * 864e5).toISOString();
+  const linhas = verificar(await sb.from("uso").select("em, evento, detalhe").gte("em", desde).order("em").limit(20000), "ler uso") as Array<
+    { em: string; evento: string; detalhe: Record<string, unknown> | null }
+  >;
+  const cont: Record<string, Record<string, number>> = {};
+  const diasUso = new Set<string>();
+  for (const l of linhas) {
+    diasUso.add(l.em.slice(0, 10));
+    const d = l.detalhe ?? {};
+    const chave = ["tela", "campo", "origem", "via"].map((k) => d[k]).filter(Boolean).join(" · ") || "-";
+    cont[l.evento] ??= {};
+    cont[l.evento][chave] = (cont[l.evento][chave] ?? 0) + (typeof d.n === "number" ? d.n : 1);
+  }
+  const top = Object.fromEntries(Object.entries(cont).map(([e, m]) => [e, Object.fromEntries(Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 15))]));
+  return { dias, diasComUso: diasUso.size, eventos: linhas.length, porEvento: top };
+}

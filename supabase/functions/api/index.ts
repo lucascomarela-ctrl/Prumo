@@ -12,6 +12,8 @@
 //   POST /functions/v1/api  { "acao": "pessoa", "nome": "...", "tipo": "pessoa" }
 //   POST /functions/v1/api  { "acao": "dia", "zerou": true }
 //   POST /functions/v1/api  { "acao": "importar", "nome": "extrato.ofx", "dica": "c6 cartão", "base64": "..." }
+//   POST /functions/v1/api  { "acao": "uso", "eventos": [{ "em": "...", "evento": "tela", "detalhe": {...} }] }
+//   POST /functions/v1/api  { "acao": "sugestoes" }
 //   POST /functions/v1/api  { "acao": "sincronizar" }
 //
 // Exige o cabeçalho X-Prumo-Chave igual a PRUMO_CHAVE_APP.
@@ -19,6 +21,7 @@
 import { CATEGORIAS } from "../_shared/categorias.ts";
 import { hojeBrasilia, somarDias } from "../_shared/datas.ts";
 import { analisarComIA } from "../_shared/analise.ts";
+import { sugerirMelhorias } from "../_shared/sugestoes.ts";
 import { lerExtrato } from "../_shared/extrato.ts";
 import {
   acertar,
@@ -34,6 +37,8 @@ import {
   novoTitular,
   regraCartao,
   registrarDia,
+  registrarUso,
+  resumoDoUso,
   salvarMeta,
   segredoValido,
   sincronizarTudo,
@@ -159,6 +164,23 @@ async function executar(c: any) {
       const cat = await categorizarPendentes(sb);
       await atribuirTitulares(sb);
       return { ...r, formato: extrato.formato, instituicao: extrato.instituicao, tipoConta: extrato.tipoConta, semCategoria: cat.restantes };
+    }
+
+    case "uso": {
+      exigir(Array.isArray(c.eventos) && c.eventos.length <= 500, "Eventos inválidos");
+      // deno-lint-ignore no-explicit-any
+      const ev = c.eventos.filter((e: any) => e && typeof e.evento === "string" && e.evento.length <= 40 && JSON.stringify(e.detalhe ?? null).length < 2000)
+        // deno-lint-ignore no-explicit-any
+        .map((e: any) => ({ em: typeof e.em === "string" && !isNaN(Date.parse(e.em)) ? e.em : undefined, evento: e.evento, detalhe: e.detalhe ?? null }));
+      return await registrarUso(sb, ev);
+    }
+
+    case "sugestoes": {
+      const uso = await resumoDoUso(sb, 30);
+      exigir(uso.eventos >= 20, "Ainda tenho pouco uso registrado. Use o app mais alguns dias");
+      const r = await sugerirMelhorias(uso);
+      exigir(r, "As sugestões com IA não estão disponíveis agora");
+      return { ...r, uso: { dias: uso.diasComUso, eventos: uso.eventos } };
     }
 
     case "sincronizar":
