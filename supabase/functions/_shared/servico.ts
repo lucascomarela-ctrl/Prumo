@@ -410,7 +410,7 @@ export async function corrigirCategoria(
     grupo: extras.grupo ?? null,
   };
   verificar(
-    await sb.from("transacoes").update({ categoria, origem_categoria: "manual", revisado_em: new Date().toISOString(), ...detalhes }).eq("id", t.id),
+    await sb.from("transacoes").update({ categoria, origem_categoria: "manual", revisado_em: new Date().toISOString(), ...detalhes, etiquetado_em: null }).eq("id", t.id),
     "corrigir",
   );
 
@@ -429,7 +429,7 @@ export async function corrigirCategoria(
     // Em lotes de 200 numa chamada só, em vez de uma por transação (era o que deixava lento).
     const ids = alvo.map((p) => p.id);
     for (let i = 0; i < ids.length; i += 200) {
-      verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "regra", ...detalhes }).in("id", ids.slice(i, i + 200)), "aplicar regra");
+      verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "regra", ...detalhes, etiquetado_em: null }).in("id", ids.slice(i, i + 200)), "aplicar regra");
     }
     afetadas = alvo.length;
   }
@@ -621,7 +621,7 @@ export async function aplicarCategoria(
   const agora = new Date().toISOString();
   for (let i = 0; i < ids.length; i += 200) {
     verificar(
-      await sb.from("transacoes").update({ categoria, origem_categoria: "manual", revisado_em: agora, ...extras }).in("id", ids.slice(i, i + 200)),
+      await sb.from("transacoes").update({ categoria, origem_categoria: "manual", revisado_em: agora, ...extras, etiquetado_em: null }).in("id", ids.slice(i, i + 200)),
       "aplicar categoria",
     );
   }
