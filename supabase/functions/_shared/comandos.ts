@@ -20,6 +20,8 @@ export const AJUDA = [
   "<code>/semana</code>: resumo da semana atual até agora",
   "<code>/semana passada</code>: resumo da semana anterior",
   "<code>/categorias</code>: lista as categorias",
+  "",
+  "Para importar um extrato, mande o arquivo OFX ou CSV aqui. Na legenda, diga o banco e se é cartão, por exemplo: <code>c6 cartão</code>",
 ].join("\n");
 
 // "1.234,56" | "1234,56" | "1234.56" | "32" -> número

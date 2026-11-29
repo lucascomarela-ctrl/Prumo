@@ -2,6 +2,7 @@
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { categorizar, padraoDaDescricao, Regra } from "./categorizar.ts";
+import { Extrato, idContaExtrato } from "./extrato.ts";
 import { categorizarComIA } from "./ia.ts";
 import { linhaConta, linhaTransacao, Pluggy, PluggyTransacao } from "./pluggy.ts";
 import { TransacaoResumo } from "./resumo.ts";
@@ -16,6 +17,10 @@ export function banco(): SupabaseClient {
   return createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
     auth: { persistSession: false },
   });
+}
+
+export function pluggyConfigurada(): boolean {
+  return Boolean(Deno.env.get("PLUGGY_CLIENT_ID") && Deno.env.get("PLUGGY_CLIENT_SECRET"));
 }
 
 export function pluggy(): Pluggy {
@@ -103,6 +108,53 @@ export async function sincronizarItem(sb: SupabaseClient, p: Pluggy, itemId: str
     total += await gravarTransacoes(sb, await p.transacoesDesde(c.id, de));
   }
   return { itemId, contas: contas.length, transacoes: total };
+}
+
+// ---------- Extratos importados (OFX/CSV) ----------
+
+export async function importarExtrato(sb: SupabaseClient, e: Extrato) {
+  const contaId = idContaExtrato(e);
+  if (contaId !== "manual-ticket") {
+    const nome = `${e.instituicao ?? "Banco"} ${e.tipoConta === "CREDIT" ? "cartão" : "conta"}`;
+    verificar(
+      await sb.from("contas").upsert({
+        id: contaId,
+        tipo: e.tipoConta,
+        nome,
+        numero: e.numeroConta,
+        instituicao: e.instituicao,
+        atualizado_em: new Date().toISOString(),
+      }),
+      "gravar conta do extrato",
+    );
+  }
+
+  const linhas = e.lancamentos.map((t) => ({
+    id: `${contaId}:${t.idExterno}`,
+    conta_id: contaId,
+    data: t.data,
+    descricao: t.descricao.slice(0, 300),
+    valor: t.valor,
+    direcao: t.direcao,
+    status: "POSTED",
+    atualizado_em: new Date().toISOString(),
+  }));
+
+  let novas = 0;
+  for (let i = 0; i < linhas.length; i += 500) {
+    const lote = linhas.slice(i, i + 500);
+    const existentes = verificar(
+      await sb.from("transacoes").select("id").in("id", lote.map((l) => l.id)),
+      "conferir duplicadas",
+    ) as Array<{ id: string }>;
+    const jaTem = new Set(existentes.map((x) => x.id));
+    const inserir = lote.filter((l) => !jaTem.has(l.id));
+    if (inserir.length) verificar(await sb.from("transacoes").insert(inserir), "gravar extrato");
+    novas += inserir.length;
+  }
+
+  const datas = e.lancamentos.map((t) => t.data).sort();
+  return { contaId, novas, repetidas: linhas.length - novas, de: datas[0] ?? null, ate: datas[datas.length - 1] ?? null };
 }
 
 // ---------- Categorização ----------

@@ -6,9 +6,12 @@ import { categorizar } from "../_shared/categorizar.ts";
 import { CATEGORIAS } from "../_shared/categorias.ts";
 import { AJUDA, interpretar } from "../_shared/comandos.ts";
 import { brl, hojeBrasilia, montarResumo, semanaDe, somarDias } from "../_shared/resumo.ts";
+import { lerExtrato } from "../_shared/extrato.ts";
 import {
   banco,
+  categorizarPendentes,
   corrigirCategoria,
+  importarExtrato,
   enviarTelegram,
   env,
   json,
@@ -85,6 +88,42 @@ async function responder(texto: string): Promise<string> {
   }
 }
 
+// Extrato enviado como arquivo (OFX ou CSV). A legenda ajuda a identificar o banco e se é cartão.
+async function importar(doc: { file_id: string; file_name?: string; file_size?: number }, legenda: string): Promise<string> {
+  const nome = doc.file_name ?? "extrato";
+  if (!/\.(ofx|csv|txt)$/i.test(nome)) {
+    return "Mande o extrato em OFX ou CSV. Se quiser, escreva na legenda o banco e se é cartão, por exemplo: <code>c6 cartão</code>";
+  }
+  if ((doc.file_size ?? 0) > 5 * 1024 * 1024) return "Arquivo grande demais (limite de 5 MB).";
+
+  const token = env("TELEGRAM_BOT_TOKEN");
+  const info = await (await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(doc.file_id)}`)).json();
+  if (!info?.ok) return "Não consegui baixar o arquivo do Telegram.";
+  const bytes = new Uint8Array(await (await fetch(`https://api.telegram.org/file/bot${token}/${info.result.file_path}`)).arrayBuffer());
+
+  let extrato;
+  try {
+    extrato = lerExtrato(bytes, nome, legenda);
+  } catch (e) {
+    return `Não consegui ler o arquivo: ${String((e as Error).message ?? e)}`;
+  }
+  if (!extrato.lancamentos.length) return "O arquivo não tem lançamentos que eu reconheça.";
+  if (!extrato.instituicao) {
+    return "Não identifiquei o banco. Mande o arquivo de novo com a legenda, por exemplo: <code>itau conta</code> ou <code>c6 cartão</code>";
+  }
+
+  const sb = banco();
+  const r = await importarExtrato(sb, extrato);
+  const cat = await categorizarPendentes(sb);
+  const periodo = r.de && r.ate ? ` de ${r.de.split("-").reverse().join("/")} a ${r.ate.split("-").reverse().join("/")}` : "";
+  const tipo = extrato.tipoConta === "CREDIT" ? "cartão" : "conta";
+  return [
+    `Extrato ${extrato.formato} de ${extrato.instituicao} (${tipo})${periodo}.`,
+    `Novas: <b>${r.novas}</b>. Já existiam: ${r.repetidas}.`,
+    cat.restantes ? `Ficaram ${cat.restantes} sem categoria; elas aparecem no resumo com o número para corrigir.` : "Todas categorizadas.",
+  ].join("\n");
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ erro: "método não permitido" }, 405);
   if (!segredoValido(req.headers.get("x-telegram-bot-api-secret-token"))) return json({ erro: "não autorizado" }, 401);
@@ -92,13 +131,14 @@ Deno.serve(async (req) => {
   const update = await req.json().catch(() => null);
   const msg = update?.message;
   const chatId = String(msg?.chat?.id ?? "");
-  if (!msg?.text || chatId !== env("TELEGRAM_CHAT_ID")) {
+  if ((!msg?.text && !msg?.document) || chatId !== env("TELEGRAM_CHAT_ID")) {
     // Ignora mensagens de outras pessoas sem dar pistas.
     return json({ ok: true });
   }
 
   try {
-    await enviarTelegram(await responder(msg.text), chatId);
+    const resposta = msg.document ? await importar(msg.document, msg.caption ?? "") : await responder(msg.text);
+    await enviarTelegram(resposta, chatId);
   } catch (e) {
     console.error(String(e));
     await enviarTelegram("Algo deu errado ao processar o comando. Tente de novo em instantes.", chatId);

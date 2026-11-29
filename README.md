@@ -39,6 +39,7 @@ Telegram: resumo semanal, lançamentos do Ticket, correções
 | `/semana` | Resumo da semana atual até agora |
 | `/semana passada` | Resumo da semana anterior |
 | `/categorias` | Lista as categorias |
+| Arquivo OFX ou CSV (com legenda, ex.: `c6 cartão`) | Importa o extrato, sem duplicar o que já existe |
 
 ## Configuração, passo a passo
 
@@ -83,9 +84,9 @@ No repositório: **Settings → Secrets and variables → Actions → New reposi
 | `SUPABASE_ACCESS_TOKEN` | Access token do passo 4 |
 | `SUPABASE_PROJECT_REF` | Project ref do passo 4 |
 | `SUPABASE_DB_PASSWORD` | Senha do banco do passo 4 |
-| `PLUGGY_CLIENT_ID` | Client ID do passo 2 |
-| `PLUGGY_CLIENT_SECRET` | Client Secret do passo 2 |
-| `PLUGGY_ITEM_IDS` | Os itemIds do passo 2, separados por vírgula |
+| `PLUGGY_CLIENT_ID` | (opcional) Client ID do passo 2 |
+| `PLUGGY_CLIENT_SECRET` | (opcional) Client Secret do passo 2 |
+| `PLUGGY_ITEM_IDS` | (opcional) Os itemIds do passo 2, separados por vírgula |
 | `TELEGRAM_BOT_TOKEN` | Token do passo 3 |
 | `TELEGRAM_CHAT_ID` | Chat id do passo 3 |
 | `PRUMO_SEGREDO` | Uma senha aleatória só com letras e números, com 32 caracteres ou mais |
@@ -101,6 +102,16 @@ Opcional: em **Variables**, `PRUMO_MODELO_IA` troca o modelo da IA (padrão `cla
 4. No Telegram, mande `/semana` para o bot.
 
 Depois disso tudo roda sozinho: sincronização a cada 6 horas como rede de segurança, avisos da Pluggy assim que chegam transações novas e resumo toda segunda às 8 h (horário de Brasília).
+
+## Sem MeuPluggy: importando extratos
+
+Se um banco não conectar pelo MeuPluggy, o Prumo funciona com extratos baixados do próprio banco. Os passos 1 e 2 e os segredos da Pluggy viram opcionais.
+
+1. Baixe o extrato no app ou internet banking em OFX (de preferência) ou CSV. O Nubank exporta OFX e CSV pelo app; o Itaú exporta OFX pelo internet banking.
+2. Mande o arquivo para o bot no Telegram. Na legenda, escreva o banco e, se for fatura, a palavra cartão. Exemplos: `itau conta`, `c6 cartão`, `btg`.
+3. O bot responde quantos lançamentos eram novos. Mandar o mesmo período de novo não duplica nada.
+
+Cuidado: se um mesmo banco vier pelo MeuPluggy e também por arquivo, as transações ficam em dobro. Use um caminho por banco.
 
 ## Manutenção
 

@@ -11,6 +11,7 @@ import {
   env,
   json,
   pluggy,
+  pluggyConfigurada,
   segredoValido,
   sincronizarItem,
   todosOsItens,
@@ -31,15 +32,17 @@ const EVENTOS_PLUGGY = [
 async function configurar() {
   const base = `${env("SUPABASE_URL")}/functions/v1`;
   const segredo = env("PRUMO_SEGREDO");
-  const p = pluggy();
-
-  const urlPluggy = `${base}/pluggy-webhook`;
-  const existentes = await p.webhooks();
   const criados: string[] = [];
-  for (const evento of EVENTOS_PLUGGY) {
-    if (!existentes.some((w) => w.url === urlPluggy && w.event === evento)) {
-      await p.criarWebhook(urlPluggy, evento, { "X-Prumo-Segredo": segredo });
-      criados.push(evento);
+  // Sem as chaves da Pluggy, o Prumo funciona só com extratos importados pelo Telegram.
+  if (pluggyConfigurada()) {
+    const p = pluggy();
+    const urlPluggy = `${base}/pluggy-webhook`;
+    const existentes = await p.webhooks();
+    for (const evento of EVENTOS_PLUGGY) {
+      if (!existentes.some((w) => w.url === urlPluggy && w.event === evento)) {
+        await p.criarWebhook(urlPluggy, evento, { "X-Prumo-Segredo": segredo });
+        criados.push(evento);
+      }
     }
   }
 
@@ -59,12 +62,12 @@ async function configurar() {
 
 async function sincronizar() {
   const sb = banco();
-  const p = pluggy();
-  const itens = await todosOsItens(sb);
   const resultados = [];
+  const p = pluggyConfigurada() ? pluggy() : null;
+  const itens = p ? await todosOsItens(sb) : [];
   for (const id of itens) {
     try {
-      resultados.push(await sincronizarItem(sb, p, id));
+      resultados.push(await sincronizarItem(sb, p!, id));
     } catch (e) {
       console.error("Falha no item", id, String(e));
       resultados.push({ itemId: id, erro: String(e) });
