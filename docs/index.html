@@ -104,7 +104,17 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mrow b{white-space:nowrap;text-align:right;font-family:var(--fd);font-weight:600;font-size:16px}
 .tx{display:flex;width:100%;text-align:left;justify-content:space-between;gap:10px;align-items:center;padding:11px 2px;background:none;border:0;border-bottom:1px solid var(--line)}
 .tx:last-child{border-bottom:none}
-.tx .d{min-width:0}
+.tx .d{min-width:0;flex:1}
+.tx .d small.meta{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;font-size:12px;color:var(--faint)}
+.meta .pt{width:8px;height:8px;border-radius:50%;flex:none}
+.meta .qm{flex:none;font-size:11.5px;font-weight:600}
+.meta .mc{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+.tx .meta .mc b{font-family:inherit;font-size:12px;font-weight:600;color:hsl(var(--h) 70% 74%)}
+.meta .mc u{text-decoration:none;font-size:10px;font-weight:700;color:var(--gold-tx)}
+.meta .mc.sem{color:var(--gold-tx)}
+.tx .vl{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.tx .vl .abc{margin:0 0 0 5px;font-size:10px;line-height:1.3;padding:0 4px;min-width:16px;vertical-align:0}
+.tx .vl small{font-size:11.5px;color:var(--faint);white-space:nowrap;display:flex;align-items:center}
 .tx .d div{font-size:14.5px;line-height:1.25;color:var(--tx);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;margin-bottom:3px}
 .tx .d small{display:flex;flex-wrap:wrap;align-items:center;row-gap:3px;font-size:12px;color:var(--faint);overflow:hidden}
 .tx .d small.sem{color:var(--gold-tx)}
@@ -382,7 +392,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-29-20";
+const VERSAO = "2026-11-29-21";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -733,6 +743,7 @@ function barraNivel(j) {
 let SPLASH = { pronto: false, fechado: false };
 function saudacao() { const h = new Date(Date.now() - 3 * 3600e3).getUTCHours(); return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; }
 function montarSplash() {
+  if (SPLASH.fechado || !$("sOla")) return;
   $("sOla").textContent = `${saudacao()}, ${D ? proprio() : "Lucas"}`;
   if (!D) { $("sPills").innerHTML = ""; $("sXp").innerHTML = ""; $("sPend").textContent = configurado() ? "Buscando suas contas…" : ""; return; }
   const j = jogo(), n = fila().length;
@@ -740,7 +751,7 @@ function montarSplash() {
   $("sXp").innerHTML = barraNivel(j);
   $("sPend").textContent = n ? `${plural(n, "transação esperando", "transações esperando")} você` : "Tudo conferido. Bom trabalho.";
 }
-function prontoSplash() { SPLASH.pronto = true; montarSplash(); const falta = 1600 - (Date.now() - INICIO_APP); setTimeout(fecharSplash, Math.max(0, falta) + 500); }
+function prontoSplash() { SPLASH.pronto = true; if (SPLASH.fechado) return; montarSplash(); const falta = 1600 - (Date.now() - INICIO_APP); setTimeout(fecharSplash, Math.max(0, falta) + 500); }
 function fecharSplash() { if (SPLASH.fechado) return; SPLASH.fechado = true; $("splash").classList.add("sai"); setTimeout(() => $("splash").remove(), 400); }
 
 /* ============================ estado de tela ============================ */
@@ -989,11 +1000,26 @@ function nomeLimpo(d) {
   s = s.replace(/\s+bra\s*$/i, "").replace(CIDADES_FIM, "").replace(CIDADES_FIM, "").trim();
   return s || String(d || "");
 }
+// Metadados da lista: à esquerda, numa linha só, dono (pontinho) e categoria › subcategoria
+// (corta com reticências); à direita, embaixo do valor, origem e data. Devolve [esquerda, direita].
+function metaLinha(t, comData) {
+  let dono = "";
+  if (temDono(t)) {
+    const d = donoDe(t), ok = t.origem_titular || donoFixo(t);
+    dono = `<i class="pt" style="background:${corDono(d)}" title="${esc(d)}" aria-label="${esc(d)}"></i>${ok ? "" : `<span class="qm" style="color:${corDono(d)}">?</span>`}`;
+  }
+  const cat = !t.categoria
+    ? `<span class="mc sem">❔ a revisar</span>`
+    : `<span class="mc" style="--h:${matizCat(t.categoria)}">${iconeCat(t.categoria)} <b>${esc(t.categoria)}</b>${t.subcategoria && t.subcategoria !== t.categoria ? ` › ${esc(t.subcategoria)}` : ""}${t.origem_categoria === "ia" ? ` <u>IA</u>` : ""}</span>`;
+  const resto = [nomeConta(t.conta_id), comData ? ddmm(t.data) : "", t.parcela || "", t.status === "PENDING" ? "pendente" : ""].filter(Boolean).map(esc).join(" · ");
+  return [`<small class="meta">${dono}${cat}</small>`, resto];
+}
 function linhaTx(t) {
   const { tp } = assinado(t);
   const cls = !t.categoria ? "" : tp === "neutro" ? "neu" : t.direcao === "CREDIT" ? "ent" : "";
   const sinal = t.direcao === "CREDIT" ? "+" : "−";
-  return `<button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(nomeLimpo(t.descricao))}</div><small class="${t.categoria ? "" : "sem"}">${marcaDono(t)}${etiquetaCat(t)}${esc(nomeConta(t.conta_id))}${t.parcela ? " · " + esc(t.parcela) : ""}${t.status === "PENDING" ? " · pendente" : ""}</small></div><b class="num ${cls}">${sinal} ${brl(t.valor)}</b></button>`;
+  const m = metaLinha(t, false);
+  return `<button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(nomeLimpo(t.descricao))}</div>${m[0]}</div><span class="vl"><b class="num ${cls}">${sinal} ${brl(t.valor)}</b><small>${m[1]}</small></span></button>`;
 }
 /* ============================ Detalhamento ============================ */
 // Lista com filtros por situação, período, origem, dono, tipo, categoria e subcategoria.
@@ -1209,8 +1235,9 @@ function linhaDet(t, curva) {
   const cls = !t.categoria ? "" : tp === "neutro" ? "neu" : t.direcao === "CREDIT" ? "ent" : "";
   const sinal = t.direcao === "CREDIT" ? "+" : "−";
   const on = SELECAO.has(t.id);
-  const abc = curva && (UI.dCurva || (UI.dOrd || "data") !== "data") ? `<i class="abc abc-${curva}">${curva}</i>` : "";
-  return `<div class="txs ${on ? "on" : ""}"><button class="caixa" data-id="${esc(t.id)}" onclick="alternarSel(this.dataset.id)" aria-label="Marcar" aria-pressed="${on}">${on ? "✓" : ""}</button><button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(nomeLimpo(t.descricao))}</div><small class="${t.categoria ? "" : "sem"}">${marcaDono(t)}${etiquetaCat(t)}${esc(nomeConta(t.conta_id))}${(UI.dOrd || "data") !== "data" ? " · " + ddmm(t.data) : ""}${t.parcela ? " · " + esc(t.parcela) : ""}</small></div><b class="num ${cls}">${abc}${sinal} ${brl(t.valor)}</b></button></div>`;
+  const abc = curva ? `<i class="abc abc-${curva}">${curva}</i>` : "";
+  const m = metaLinha(t, true);
+  return `<div class="txs ${on ? "on" : ""}"><button class="caixa" data-id="${esc(t.id)}" onclick="alternarSel(this.dataset.id)" aria-label="Marcar" aria-pressed="${on}">${on ? "✓" : ""}</button><button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(nomeLimpo(t.descricao))}</div>${m[0]}</div><span class="vl"><b class="num ${cls}">${sinal} ${brl(t.valor)}</b><small>${m[1]}${abc}</small></span></button></div>`;
 }
 function alternarSel(id) { SELECAO.has(id) ? SELECAO.delete(id) : SELECAO.add(id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
 function marcarTodas(on) { const ts = listaDetalhe(contextoDetalhe()).slice(0, 300); for (const t of ts) on ? SELECAO.add(t.id) : SELECAO.delete(t.id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
@@ -2205,6 +2232,11 @@ async function exemploApi(acao, c) {
 }
 
 /* ============================ início ============================ */
+// A abertura aparece só na primeira vez que o app abre no dia; nas outras vai direto.
+try {
+  if (localStorage.getItem("prumo_abertura_dia") === hojeISO()) { SPLASH.fechado = true; $("splash").remove(); }
+  else localStorage.setItem("prumo_abertura_dia", hojeISO());
+} catch (e) {}
 montarSplash();
 render();
 if (configurado() && !CFG.exemplo) atualizar(); else prontoSplash();
