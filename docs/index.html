@@ -35,15 +35,19 @@ html,body{background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,"SF 
 html,body{width:100%;height:100%;overflow:hidden}
 /* Ocupa exatamente a área visível (inset:0), que funciona em qualquer navegador, inclusive os que não
    conhecem dvh (o 100vh de reserva passava da tela no Android e cortava as abas).
-   Só o app instalado no iPhone usa a tela inteira (100lvh), porque lá "inset:0" deixava uma faixa vazia embaixo. */
+   No app instalado do iPhone o ajuste é na altura da página (abaixo), não no #shell. */
 #shell{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden}
-html.ios-app #shell{bottom:auto;height:100lvh}
+/* iOS 26, app instalado (WebKit 301108): o viewport fica mais curto que a tela pela altura da barra de status
+   enquanto a página for menor que a tela, e o que passa dessa borda some (faixa preta, abas cortadas).
+   A página passa a ter a altura da tela inteira; o #shell continua fixo em inset:0 e as abas em bottom:0. */
+html.ios-app,html.ios-app body{height:auto;min-height:min(100lvh, calc(100% + env(safe-area-inset-top,0px)))}
+@media (display-mode:standalone){html{min-height:min(100lvh, calc(100% + env(safe-area-inset-top,0px)))}}
 #topo{flex:0 0 auto;padding:calc(var(--safe-t) + 10px) 18px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 #topo h1{font-family:var(--fd);font-weight:700;font-size:26px;letter-spacing:.2px}
 #topo h1 span{color:var(--acc)}
 #app{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 14px 32px}
 #abas{flex:0 0 auto;display:flex;border-top:1px solid var(--line);background:var(--card);padding:4px 6px max(8px, var(--safe-b))}
-html.ios-app #abas{padding-bottom:max(6px, calc(var(--safe-b) - 10px))}
+html.ios-app #abas{padding-bottom:max(8px, var(--safe-b))}
 #abas button{flex:1;background:none;border:0;color:var(--faint);font:600 11.5px/1.2 var(--fd);letter-spacing:.3px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;min-height:48px}
 #abas button.on{color:var(--acc-tx)}
 #abas svg{width:23px;height:23px}
@@ -346,7 +350,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-29-10";
+const VERSAO = "2026-11-29-11";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -671,7 +675,7 @@ function fecharSplash() { if (SPLASH.fechado) return; SPLASH.fechado = true; $("
 /* ============================ estado de tela ============================ */
 let UI = { aba: "inicio", visao: "mes", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), conta: "", dono: "", busca: "", diaSel: null, acerto: "", histCat: "", histMes: null, dPer: "3m", dTipo: "", dCat: "", dSub: "", dSit: "", pConta: "" };
 try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), diaSel: null }); } catch (e) {}
-const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ aba: ["inicio", "extrato", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dSit: UI.dSit, pConta: UI.pConta })); } catch (e) {} };
+const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ aba: ["inicio", "extrato", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dSit: UI.dSit, pConta: UI.pConta })); } catch (e) {} };
 
 // Três abas (29/11/2026): Painel gerencial, Detalhamento (com a revisão) e Perfil.
 const ABAS = [["inicio", "Painel"], ["extrato", "Detalhamento"], ["perfil", "Perfil"]];
@@ -748,6 +752,17 @@ function cartaoEssencial(txs) {
     <div class="ess"><i class="e1" style="width:${(e / tot) * 100}%"></i><i class="e2" style="width:${(n / tot) * 100}%"></i></div>
     <div class="essleg"><div><i style="background:var(--acc)"></i>Essencial<b class="num">${brl(e)}</b></div><div style="text-align:right"><i style="background:var(--gold)"></i>Não essencial<b class="num">${brl(n)}</b></div></div></div>`;
 }
+// O que cada pessoa mandou no mês primeiro paga o cartão dela; o que sobra é ajuda nas despesas da casa.
+function cartaoContribuicao(ym) {
+  const linhas = TITS.filter((x) => x.tipo === "pessoa").map((x) => {
+    const mandou = D.transacoes.filter((t) => t.direcao === "CREDIT" && t.categoria === catRecebe(x.nome) && mesDe(t.data) === ym).reduce((s, t) => s + t.valor, 0);
+    const cartao = D.transacoes.filter((t) => conta3(t) && t.titular === x.nome && mesDe(t.data) === ym).reduce((s, t) => s + valorDevido(t), 0);
+    return { nome: x.nome, mandou, cartao, casa: mandou - cartao };
+  }).filter((l) => l.mandou > 0 || l.cartao > 0);
+  if (!linhas.length) return "";
+  return `<div class="card"><h2>Ajuda na casa <small>o que sobra depois do cartão</small></h2>${linhas.map((l) => `<div class="mrow"><span><i class="dot" style="background:${corDono(l.nome)}"></i>${esc(l.nome)}<small>mandou ${brl(l.mandou)} · cartão dela no mês ${brl(l.cartao)}</small></span><b class="num ${l.casa > 0 ? "up" : ""}">${l.casa > 0 ? "+ " + brl(l.casa) : l.casa < 0 ? "falta " + brl(-l.casa) : brl(0)}</b></div>`).join("")}
+    ${linhas.some((l) => l.casa > 0) ? `<div class="sub">Suas despesas da casa no mês, descontada essa ajuda: <b class="num">${brl(Math.max(0, totais(doMes(ym)).desp - linhas.reduce((s, l) => s + Math.max(0, l.casa), 0)))}</b></div>` : ""}</div>`;
+}
 function cartaoReceber() {
   const linhas = outros().map((o) => ({ nome: o.nome, tipo: o.tipo, v: devido(o.nome), n: pendentesDe(o.nome).length })).filter((x) => x.n);
   if (!linhas.length) return "";
@@ -809,6 +824,7 @@ function telaMes() {
     <div class="tile larga"><span>Saldo do mês</span><b class="num ${t.ent - t.desp >= 0 ? "up" : "down"}">${brl(t.ent - t.desp)}</b>${proj}</div>
   </div>
   ${cartaoReceber()}
+  ${cartaoContribuicao(ym)}
   ${cartaoRevisao()}
   ${cartaoMetas(t, ym)}
   <div class="card"><h2>Por categoria <small>vs média 3 meses</small></h2>${barrasCategorias(t.cat, media, "média 3 meses")}</div>
@@ -882,6 +898,11 @@ function filtrarDetalhe() {
     return true;
   });
 }
+// Ordem: data (padrão), maior valor ou menor valor.
+function listaDetalhe() {
+  const ts = filtrarDetalhe(), ord = UI.dOrd || "data";
+  return ord === "maior" ? ts.sort((a, b) => b.valor - a.valor) : ord === "menor" ? ts.sort((a, b) => a.valor - b.valor) : ts;
+}
 function filtroSel(rotulo, campo, opcoes) {
   return `<label class="filtro"><span>${rotulo}</span><select data-campo="${campo}" onchange="mudarFiltro(this)">${opcoes.map(([v, n]) => `<option value="${esc(v)}" ${String(UI[campo] || "") === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
 }
@@ -896,12 +917,14 @@ function telaExtrato() {
   const comDono = D.transacoes.some(temDono);
   const cats = (D.categorias || []).filter((c) => !UI.dTipo || c.tipo === UI.dTipo).map((c) => c.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
   const subs = UI.dCat && UI.dCat !== "_sem" ? SUBS[UI.dCat] || [] : [];
-  const txs = filtrarDetalhe(), mostrar = txs.slice(0, 300), nRev = fila().length;
-  const soma = txs.reduce((s, t) => s + (t.direcao === "CREDIT" ? t.valor : -t.valor), 0);
+  const ord = UI.dOrd || "data", txs = listaDetalhe();
+  const mostrar = txs.slice(0, 300), nRev = fila().length;
+  // Totais separados e sem os neutros (pagamento de fatura, transferência entre contas), que anulavam os gastos do cartão.
+  let saidas = 0, entradas = 0; for (const t of txs) { if (tipoCod(t) === "neutro") continue; if (t.direcao === "CREDIT") entradas += t.valor; else saidas += t.valor; }
   const ativos = ["dSit", "conta", "dono", "dTipo", "dCat", "dSub", "busca"].some((k) => UI[k]) || (UI.dPer || "3m") !== "3m";
   let html = "", dia = "";
   for (const t of mostrar) {
-    if (t.data !== dia) { dia = t.data; html += `<div class="grupo"><span>${diaLongo(dia)}</span></div>`; }
+    if (ord === "data" && t.data !== dia) { dia = t.data; html += `<div class="grupo"><span>${diaLongo(dia)}</span></div>`; }
     html += linhaDet(t);
   }
   const todasMarcadas = mostrar.length && mostrar.every((t) => SELECAO.has(t.id));
@@ -918,8 +941,9 @@ function telaExtrato() {
     ${filtroSel("Tipo", "dTipo", [["", "Todos"], ["despesa", "Custos"], ["receita", "Receitas"], ["neutro", "Não entram"]])}
     ${filtroSel("Categoria", "dCat", [["", "Todas"], ["_sem", "Sem categoria"], ...cats.map((c) => [c, c])])}
     ${subs.length ? filtroSel("Subcategoria", "dSub", [["", "Todas"], ...subs.map((s) => [s, s])]) : ""}
+    ${filtroSel("Ordem", "dOrd", [["data", "Mais recentes"], ["maior", "Maior valor"], ["menor", "Menor valor"]])}
   </div>
-  <div class="resumo-det"><span>${plural(txs.length, "transação", "transações")} · <b class="num">${soma < 0 ? "−" : "+"} ${brl(Math.abs(soma))}</b></span>
+  <div class="resumo-det"><span>${plural(txs.length, "transação", "transações")}${saidas ? ` · <b class="num">− ${brl(saidas)}</b>` : ""}${entradas ? ` · <b class="num up">+ ${brl(entradas)}</b>` : ""}</span>
     <span>${ativos ? `<button class="link" onclick="limparFiltros()">Limpar filtros</button>` : ""}${mostrar.length ? `<button class="link" onclick="marcarTodas(${todasMarcadas ? 0 : 1})">${todasMarcadas ? "Desmarcar" : "Marcar todas"}</button>` : ""}</span></div>
   <div class="card" style="padding-top:4px">${html || `<div class="vazio">${UI.dSit === "revisar" ? `${prumi("festa", 60)}<div>Nada para revisar. Tá no prumo.</div>` : "Nada com esses filtros."}</div>`}</div>
   ${txs.length > 300 ? `<div class="sub" style="text-align:center;margin-top:10px">Mostrando 300 de ${txs.length}. Use os filtros para achar o resto.</div>` : ""}
@@ -934,7 +958,7 @@ function linhaDet(t) {
   return `<div class="txs ${on ? "on" : ""}"><button class="caixa" data-id="${esc(t.id)}" onclick="alternarSel(this.dataset.id)" aria-label="Marcar" aria-pressed="${on}">${on ? "✓" : ""}</button><button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(t.descricao)}</div><small class="${t.categoria ? "" : "sem"}">${marcaDono(t)}${esc(nomeConta(t.conta_id))} · ${cat}${t.parcela ? " · " + esc(t.parcela) : ""}</small></div><b class="num ${cls}">${sinal} ${brl(t.valor)}</b></button></div>`;
 }
 function alternarSel(id) { SELECAO.has(id) ? SELECAO.delete(id) : SELECAO.add(id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
-function marcarTodas(on) { const ts = filtrarDetalhe().slice(0, 300); for (const t of ts) on ? SELECAO.add(t.id) : SELECAO.delete(t.id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
+function marcarTodas(on) { const ts = listaDetalhe().slice(0, 300); for (const t of ts) on ? SELECAO.add(t.id) : SELECAO.delete(t.id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
 const selecionadas = () => D.transacoes.filter((t) => SELECAO.has(t.id));
 function confirmarSelecao(b) {
   const ts = selecionadas().filter((t) => t.categoria);
@@ -1514,7 +1538,7 @@ function telaAcertos() {
   const empresa = TIT[nome].tipo === "empresa";
   return `
   <div class="chips">${lista.map((x) => `<button class="chip ${x.nome === nome ? "on" : ""}" data-n="${esc(x.nome)}" onclick="UI.acerto=this.dataset.n;guardarUI();render()"><i class="dot" style="background:${corDono(x.nome)}"></i>${esc(x.nome)}</button>`).join("")}</div>
-  <div class="card"><span class="sub">${sigilo("justica")}${empresa ? "A empresa deve reembolsar" : `${esc(nome)} te deve`}</span><div class="grande num" style="color:${corDono(nome)}">${brl(tot)}</div>
+  <div class="card"><span class="sub">${sigilo("justica")}${empresa ? "A empresa deve reembolsar" : tot < 0 ? `${esc(nome)} cobriu o cartão dela e ajudou na casa com` : `${esc(nome)} te deve`}</span><div class="grande num" style="color:${corDono(nome)}">${brl(Math.abs(tot))}</div>
     <div class="sub">${pend.length ? `${plural(pend.length, "compra", "compras")} em aberto no cartão do C6${recebido > 0 ? `: ${brl(bruto)}, menos ${brl(recebido)} já recebidos` : ""}` : "Nada em aberto. Tudo acertado."}</div>
     ${pend.length ? `<button class="btn" onclick="acertarTudo(this)">Marcar como acertado</button><button class="btn sec" onclick="copiarResumo()">Copiar resumo para mandar</button>` : ""}
   </div>
