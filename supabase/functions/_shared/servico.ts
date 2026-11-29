@@ -188,6 +188,29 @@ export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras
   const docs = verificar(await sb.from("contas").select("documento_titular"), "listar titulares") as Array<{ documento_titular: string | null }>;
   const docsProprios = new Set(docs.map((d) => d.documento_titular ?? "").filter(Boolean));
 
+  // Memória do histórico: o que já foi classificado (à mão, por regra ou pelo sistema) ensina as
+  // compras do mesmo estabelecimento. Vale quando ao menos 60% das anteriores foram para a mesma categoria.
+  const memoria = new Map<string, Map<string, { n: number; sub: string | null; ess: boolean | null }>>();
+  for (let de = 0; de < 50000; de += 1000) {
+    const pag = verificar(
+      await sb.from("transacoes").select("descricao, categoria, subcategoria, essencial")
+        .not("categoria", "is", null).in("origem_categoria", ["manual", "regra", "sistema"]).range(de, de + 999),
+      "ler histórico",
+    ) as Array<{ descricao: string; categoria: string; subcategoria: string | null; essencial: boolean | null }>;
+    for (const h of pag) {
+      const p = padraoDaDescricao(h.descricao); if (p.length < 3) continue;
+      if (!memoria.has(p)) memoria.set(p, new Map());
+      const m = memoria.get(p)!, c = m.get(h.categoria) ?? { n: 0, sub: h.subcategoria, ess: h.essencial };
+      c.n++; m.set(h.categoria, c);
+    }
+    if (pag.length < 1000) break;
+  }
+  const pelaMemoria = (descricao: string) => {
+    const m = memoria.get(padraoDaDescricao(descricao)); if (!m) return null;
+    let total = 0, melhor: [string, { n: number; sub: string | null; ess: boolean | null }] | null = null;
+    for (const e of m) { total += e[1].n; if (!melhor || e[1].n > melhor[1].n) melhor = e; }
+    return melhor && melhor[1].n / total >= 0.6 ? { categoria: melhor[0], subcategoria: melhor[1].sub, essencial: melhor[1].ess } : null;
+  };
   const paraIA: any[] = [];
   // Agrupa as que recebem a mesma categoria e grava em lotes: uma chamada por transação estourava
   // o tempo da função quando chegavam centenas de compras de uma vez.
@@ -222,6 +245,15 @@ export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras
       lotes.get(k)!.ids.push(t.id);
       porRegra++;
     } else {
+      const h = pelaMemoria(t.descricao);
+      if (h) {
+        const campos = { categoria: h.categoria, origem_categoria: "regra", subcategoria: h.subcategoria, essencial: h.essencial, grupo: null };
+        const k = JSON.stringify(campos);
+        if (!lotes.has(k)) lotes.set(k, { campos, ids: [] });
+        lotes.get(k)!.ids.push(t.id);
+        porRegra++;
+        continue;
+      }
       paraIA.push(t);
     }
   }
@@ -231,8 +263,9 @@ export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras
     }
   }
 
+  // No máximo 400 por vez para a IA, para caber no tempo da função; o resto vai na próxima rodada.
   const sugestoes = await categorizarComIA(
-    paraIA.map((t) => ({
+    paraIA.slice(0, 400).map((t) => ({
       id: t.id,
       descricao: t.descricao,
       valor: Number(t.valor),
