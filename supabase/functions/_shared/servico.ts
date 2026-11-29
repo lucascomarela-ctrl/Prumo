@@ -61,6 +61,13 @@ export async function atualizarItem(sb: SupabaseClient, p: Pluggy, itemId: strin
   const conector = item.connector?.name ?? null;
   const contas = await p.contas(itemId);
   const linhas = contas.map((c) => linhaConta(c, conector));
+  // Quando o nome da conta não revela o banco, mantém o que já estava gravado (ex.: ajuste manual).
+  const { data: antes } = await sb.from("contas").select("id, instituicao").eq("item_id", itemId);
+  const gravada = new Map((antes ?? []).map((c: { id: string; instituicao: string | null }) => [c.id, c.instituicao]));
+  for (const l of linhas) {
+    const velha = gravada.get(l.id);
+    if (/pluggy/i.test(l.instituicao ?? "") && velha && !/pluggy/i.test(velha)) l.instituicao = velha;
+  }
   // O conector do MeuPluggy se chama "MeuPluggy" para todos; o banco real vem das contas.
   const instituicao = linhas.find((l) => l.instituicao && !/pluggy/i.test(l.instituicao))?.instituicao ?? conector;
   verificar(
