@@ -1,0 +1,54 @@
+name: Agendamentos
+
+# Horários em UTC. Brasília = UTC-3.
+#  - Sincronização: a cada 6 horas (rede de segurança; o normal é chegar por webhook)
+#  - Resumo semanal: segunda-feira 11:00 UTC = 8:00 em Brasília, sobre a semana anterior
+#  - Também dá para rodar manualmente pela aba Actions.
+
+on:
+  schedule:
+    - cron: "15 */6 * * *"
+    - cron: "0 11 * * 1"
+  workflow_dispatch:
+    inputs:
+      tarefa:
+        description: "O que rodar"
+        type: choice
+        options: [sincronizar, resumo, configurar]
+        default: sincronizar
+
+jobs:
+  rodar:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      PRUMO_SEGREDO: ${{ secrets.PRUMO_SEGREDO }}
+    steps:
+      - name: Escolher a tarefa
+        id: tarefa
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "nome=${{ inputs.tarefa }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 11 * * 1" ]; then
+            echo "nome=resumo" >> "$GITHUB_OUTPUT"
+          else
+            echo "nome=sincronizar" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Chamar a função
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ -z "$PRUMO_SEGREDO" ]; then
+            echo "Segredos ainda não configurados. Nada a fazer."
+            exit 0
+          fi
+          base="https://${PROJECT_REF}.supabase.co/functions/v1"
+          case "${{ steps.tarefa.outputs.nome }}" in
+            resumo)      url="$base/weekly-summary"; corpo='{}' ;;
+            configurar)  url="$base/sync"; corpo='{"acao":"configurar"}' ;;
+            *)           url="$base/sync"; corpo='{}' ;;
+          esac
+          curl --fail-with-body -sS -X POST "$url" \
+            -H "Content-Type: application/json" \
+            -H "X-Prumo-Segredo: $PRUMO_SEGREDO" \
+            --max-time 140 \
+            -d "$corpo"

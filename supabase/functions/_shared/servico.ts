@@ -1,0 +1,241 @@
+// Operações compartilhadas pelas funções: banco de dados, Pluggy, Telegram.
+
+import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { categorizar, padraoDaDescricao, Regra } from "./categorizar.ts";
+import { categorizarComIA } from "./ia.ts";
+import { linhaConta, linhaTransacao, Pluggy, PluggyTransacao } from "./pluggy.ts";
+import { TransacaoResumo } from "./resumo.ts";
+
+export function env(nome: string, obrigatoria = true): string {
+  const v = Deno.env.get(nome) ?? "";
+  if (obrigatoria && !v) throw new Error(`Variável ${nome} não configurada`);
+  return v;
+}
+
+export function banco(): SupabaseClient {
+  return createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
+    auth: { persistSession: false },
+  });
+}
+
+export function pluggy(): Pluggy {
+  return new Pluggy(env("PLUGGY_CLIENT_ID"), env("PLUGGY_CLIENT_SECRET"));
+}
+
+// Comparação em tempo constante do segredo compartilhado.
+export function segredoValido(recebido: string | null): boolean {
+  const esperado = env("PRUMO_SEGREDO");
+  if (!recebido || recebido.length !== esperado.length) return false;
+  let dif = 0;
+  for (let i = 0; i < esperado.length; i++) dif |= recebido.charCodeAt(i) ^ esperado.charCodeAt(i);
+  return dif === 0;
+}
+
+export function json(corpo: unknown, status = 200): Response {
+  return new Response(JSON.stringify(corpo), { status, headers: { "Content-Type": "application/json" } });
+}
+
+function verificar<T>(r: { data: T; error: { message: string } | null }, oQue: string): T {
+  if (r.error) throw new Error(`${oQue}: ${r.error.message}`);
+  return r.data;
+}
+
+// ---------- Itens, contas e transações ----------
+
+export function itensConfigurados(): string[] {
+  return env("PLUGGY_ITEM_IDS", false).split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
+}
+
+export async function todosOsItens(sb: SupabaseClient): Promise<string[]> {
+  const doBanco = verificar(await sb.from("itens").select("id"), "listar itens") as Array<{ id: string }>;
+  return [...new Set([...itensConfigurados(), ...doBanco.map((i) => i.id)])];
+}
+
+// Atualiza item, contas e investimentos. Devolve as contas do item.
+export async function atualizarItem(sb: SupabaseClient, p: Pluggy, itemId: string) {
+  const item = await p.item(itemId);
+  const instituicao = item.connector?.name ?? null;
+  verificar(
+    await sb.from("itens").upsert({ id: itemId, instituicao, status: item.status ?? null, atualizado_em: item.updatedAt ?? null }),
+    "gravar item",
+  );
+  const contas = await p.contas(itemId);
+  if (contas.length) {
+    verificar(await sb.from("contas").upsert(contas.map((c) => linhaConta(c, instituicao))), "gravar contas");
+  }
+  const invest = await p.investimentos(itemId);
+  if (invest.length) {
+    verificar(
+      await sb.from("investimentos").upsert(
+        invest.map((i) => ({
+          id: i.id,
+          item_id: itemId,
+          nome: i.name,
+          tipo: i.type ?? null,
+          saldo: i.balance ?? null,
+          atualizado_em: new Date().toISOString(),
+        })),
+      ),
+      "gravar investimentos",
+    );
+  }
+  return contas;
+}
+
+export async function gravarTransacoes(sb: SupabaseClient, txs: PluggyTransacao[]): Promise<number> {
+  if (!txs.length) return 0;
+  const linhas = txs.map(linhaTransacao);
+  for (let i = 0; i < linhas.length; i += 500) {
+    verificar(await sb.from("transacoes").upsert(linhas.slice(i, i + 500)), "gravar transações");
+  }
+  return linhas.length;
+}
+
+// Sincroniza um item: contas e transações dos últimos `dias` dias.
+// Na primeira vez (conta sem transações) busca 365 dias.
+export async function sincronizarItem(sb: SupabaseClient, p: Pluggy, itemId: string, dias = 10) {
+  const contas = await atualizarItem(sb, p, itemId);
+  let total = 0;
+  for (const c of contas) {
+    const { count } = await sb.from("transacoes").select("id", { count: "exact", head: true }).eq("conta_id", c.id);
+    const janela = (count ?? 0) === 0 ? 365 : dias;
+    const de = new Date(Date.now() - janela * 86400000).toISOString().slice(0, 10);
+    total += await gravarTransacoes(sb, await p.transacoesDesde(c.id, de));
+  }
+  return { itemId, contas: contas.length, transacoes: total };
+}
+
+// ---------- Categorização ----------
+
+export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras: number; ia: number; restantes: number }> {
+  const pendentes = verificar(
+    await sb
+      .from("transacoes")
+      .select("id, descricao, valor, direcao, categoria_pluggy, tipo_operacao, mcc, doc_pagador, doc_recebedor, contas(tipo, nome, instituicao)")
+      .is("categoria", null)
+      .order("data", { ascending: false })
+      .limit(1000),
+    "listar pendentes",
+  ) as any[];
+  if (!pendentes.length) return { regras: 0, ia: 0, restantes: 0 };
+
+  const regras = verificar(await sb.from("regras").select("padrao, categoria, prioridade"), "listar regras") as Regra[];
+  const docs = verificar(await sb.from("contas").select("documento_titular"), "listar titulares") as Array<{ documento_titular: string | null }>;
+  const docsProprios = new Set(docs.map((d) => d.documento_titular ?? "").filter(Boolean));
+
+  const paraIA: any[] = [];
+  let porRegra = 0;
+  for (const t of pendentes) {
+    const conta = t.contas ?? {};
+    const r = categorizar(
+      {
+        descricao: t.descricao,
+        direcao: t.direcao,
+        tipoConta: conta.tipo ?? "BANK",
+        categoriaPluggy: t.categoria_pluggy,
+        tipoOperacao: t.tipo_operacao,
+        mcc: t.mcc,
+        docPagador: t.doc_pagador,
+        docRecebedor: t.doc_recebedor,
+      },
+      regras,
+      docsProprios,
+    );
+    if (r) {
+      verificar(await sb.from("transacoes").update({ categoria: r.categoria, origem_categoria: r.origem }).eq("id", t.id), "categorizar");
+      porRegra++;
+    } else {
+      paraIA.push(t);
+    }
+  }
+
+  const sugestoes = await categorizarComIA(
+    paraIA.map((t) => ({
+      id: t.id,
+      descricao: t.descricao,
+      valor: Number(t.valor),
+      direcao: t.direcao,
+      conta: `${t.contas?.instituicao ?? ""} ${t.contas?.tipo === "CREDIT" ? "cartão" : "conta"}`.trim(),
+    })),
+  );
+  for (const [id, categoria] of sugestoes) {
+    verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "ia" }).eq("id", id), "categorizar (IA)");
+  }
+  return { regras: porRegra, ia: sugestoes.size, restantes: paraIA.length - sugestoes.size };
+}
+
+// Correção manual: grava a categoria, cria uma regra e aplica a regra às
+// transações parecidas que ainda não foram corrigidas à mão.
+export async function corrigirCategoria(sb: SupabaseClient, codigo: number, categoria: string) {
+  const t = verificar(
+    await sb.from("transacoes").select("id, descricao").eq("codigo", codigo).maybeSingle(),
+    "buscar transação",
+  ) as { id: string; descricao: string } | null;
+  if (!t) return null;
+  verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "manual" }).eq("id", t.id), "corrigir");
+
+  const padrao = padraoDaDescricao(t.descricao);
+  let afetadas = 0;
+  if (padrao.length >= 3) {
+    verificar(await sb.from("regras").upsert({ padrao, categoria, prioridade: 100 }, { onConflict: "padrao" }), "gravar regra");
+    const parecidas = verificar(
+      await sb.from("transacoes").select("id, descricao").or("origem_categoria.is.null,origem_categoria.neq.manual").ilike("descricao", `%${padrao.split(" ")[0]}%`),
+      "buscar parecidas",
+    ) as Array<{ id: string; descricao: string }>;
+    const alvo = parecidas.filter((p) => padraoDaDescricao(p.descricao).includes(padrao) && p.id !== t.id);
+    for (const p of alvo) {
+      verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "regra" }).eq("id", p.id), "aplicar regra");
+    }
+    afetadas = alvo.length;
+  }
+  return { descricao: t.descricao, padrao, afetadas };
+}
+
+// ---------- Resumo ----------
+
+export async function transacoesParaResumo(sb: SupabaseClient, desde: string, ate: string): Promise<TransacaoResumo[]> {
+  const linhas = verificar(
+    await sb
+      .from("transacoes")
+      .select("codigo, data, descricao, valor, direcao, categoria, contas(nome, instituicao, tipo)")
+      .gte("data", desde)
+      .lte("data", ate)
+      .limit(10000),
+    "listar transações do resumo",
+  ) as any[];
+  return linhas.map((t) => ({
+    codigo: t.codigo,
+    data: t.data,
+    descricao: t.descricao,
+    valor: Number(t.valor),
+    direcao: t.direcao,
+    categoria: t.categoria,
+    conta: t.contas?.tipo === "MANUAL" ? "Ticket" : `${t.contas?.instituicao ?? t.contas?.nome ?? ""}${t.contas?.tipo === "CREDIT" ? " cartão" : ""}`,
+  }));
+}
+
+// ---------- Telegram ----------
+
+export async function enviarTelegram(texto: string, chatId = env("TELEGRAM_CHAT_ID")) {
+  const token = env("TELEGRAM_BOT_TOKEN");
+  // O Telegram limita mensagens a 4096 caracteres.
+  const partes: string[] = [];
+  let atual = "";
+  for (const linha of texto.split("\n")) {
+    if ((atual + "\n" + linha).length > 3900) {
+      partes.push(atual);
+      atual = linha;
+    } else {
+      atual = atual ? atual + "\n" + linha : linha;
+    }
+  }
+  if (atual) partes.push(atual);
+  for (const parte of partes) {
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text: parte, parse_mode: "HTML", disable_web_page_preview: true }),
+    });
+    if (!r.ok) console.error("Telegram falhou:", r.status, await r.text());
+  }
+}
