@@ -1,8 +1,10 @@
-// Última camada da categorização: pede ao Claude a categoria das transações
-// que nenhuma regra resolveu. Só roda se ANTHROPIC_API_KEY estiver configurada.
+// Última camada da categorização: pede ao Claude a categoria, a subcategoria e se o gasto é
+// essencial nas transações que nenhuma regra resolveu. Também completa a subcategoria e o
+// essencial das que já têm categoria (nesse caso a categoria vem fixa e não muda).
+// Só roda se ANTHROPIC_API_KEY estiver configurada.
 
 import Anthropic from "npm:@anthropic-ai/sdk@1";
-import { NOMES_CATEGORIAS } from "./categorias.ts";
+import { CATEGORIAS, NOMES_CATEGORIAS } from "./categorias.ts";
 
 export interface ItemParaIA {
   id: string;
@@ -10,36 +12,55 @@ export interface ItemParaIA {
   valor: number;
   direcao: "DEBIT" | "CREDIT";
   conta: string;
+  categoria?: string | null; // quando vem preenchida, a IA só escolhe subcategoria e essencial
 }
 
-const SISTEMA = `Você classifica transações financeiras pessoais de um brasileiro em categorias fixas.
-Responda apenas com a categoria mais provável para cada transação, usando exatamente um dos nomes da lista.
+export interface SugestaoIA {
+  categoria: string;
+  subcategoria: string | null;
+  essencial: boolean | null;
+}
+
+function sistema(subs: Map<string, string[]>): string {
+  const lista = NOMES_CATEGORIAS.map((c) => {
+    const s = subs.get(c) ?? [];
+    return `- ${c}${s.length ? `: ${s.join(" | ")}` : ""}`;
+  }).join("\n");
+  return `Você classifica transações financeiras pessoais de um brasileiro em categorias e subcategorias fixas.
+Para cada transação, responda a categoria, a subcategoria e se a despesa é essencial.
 Regras:
 - DEBIT é saída de dinheiro; CREDIT é entrada (em cartão de crédito, CREDIT costuma ser estorno e fica na mesma categoria da compra).
-- PIX ou TED para pessoa física sem pista clara: "Outras despesas" (saída) ou "Outras receitas" (entrada).
-- Use "Outras despesas" ou "Outras receitas" quando não houver pista suficiente; não invente.
-Categorias: ${NOMES_CATEGORIAS.join(" | ")}`;
+- Quando a linha trouxer "categoria: X", mantenha exatamente essa categoria e escolha só a subcategoria e o essencial.
+- A subcategoria tem que ser um dos nomes listados para a categoria escolhida. Se a categoria não tiver subcategorias ou nenhuma servir, responda null.
+- essencial: true para gastos necessários (mercado, moradia, contas de casa, saúde, transporte do dia a dia, educação, impostos, seguros); false para supérfluos (lazer, delivery, presentes, compras por impulso). Para receitas e movimentações neutras, null.
+- PIX ou TED para pessoa física sem pista clara: "Outros" (saída) ou "Outras receitas" (entrada).
+- Use "Outros" ou "Outras receitas" quando não houver pista suficiente; não invente.
+Categorias e subcategorias:
+${lista}`;
+}
 
-export async function categorizarComIA(itens: ItemParaIA[]): Promise<Map<string, string>> {
-  const resultado = new Map<string, string>();
+export async function categorizarComIA(itens: ItemParaIA[], subs: Map<string, string[]>): Promise<Map<string, SugestaoIA>> {
+  const resultado = new Map<string, SugestaoIA>();
   const chave = Deno.env.get("ANTHROPIC_API_KEY");
   if (!chave || itens.length === 0) return resultado;
 
   const client = new Anthropic({ apiKey: chave });
   const modelo = Deno.env.get("PRUMO_MODELO_IA") || "claude-opus-5-5";
+  const SISTEMA = sistema(subs);
+  const todasSubs = [...new Set([...subs.values()].flat())];
 
   // Lotes de 50, até 5 ao mesmo tempo: em sequência, mil transações passavam do tempo da função.
   let parar = false;
   const umLote = async (lote: ItemParaIA[]) => {
     if (parar) return;
     const entrada = lote
-      .map((t, n) => `${n}. [${t.direcao}] ${t.conta} | ${t.descricao} | R$ ${t.valor.toFixed(2)}`)
+      .map((t, n) => `${n}. [${t.direcao}] ${t.conta} | ${t.descricao} | R$ ${t.valor.toFixed(2)}${t.categoria ? ` | categoria: ${t.categoria}` : ""}`)
       .join("\n");
 
     try {
       const resp = await client.beta.messages.create({
         model: modelo,
-        max_tokens: 4096,
+        max_tokens: 8192,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
         output_config: {
@@ -56,8 +77,10 @@ export async function categorizarComIA(itens: ItemParaIA[]): Promise<Map<string,
                     properties: {
                       indice: { type: "integer" },
                       categoria: { type: "string", enum: NOMES_CATEGORIAS },
+                      subcategoria: { anyOf: [{ type: "string", enum: todasSubs.length ? todasSubs : ["-"] }, { type: "null" }] },
+                      essencial: { anyOf: [{ type: "boolean" }, { type: "null" }] },
                     },
-                    required: ["indice", "categoria"],
+                    required: ["indice", "categoria", "subcategoria", "essencial"],
                     additionalProperties: false,
                   },
                 },
@@ -75,11 +98,17 @@ export async function categorizarComIA(itens: ItemParaIA[]): Promise<Map<string,
         console.warn("IA não classificou o lote:", resp.stop_reason);
         return;
       }
+      // deno-lint-ignore no-explicit-any
       const texto = resp.content.filter((b: any) => b.type === "text").map((b: any) => b.text).join("");
-      const dados = JSON.parse(texto) as { itens: Array<{ indice: number; categoria: string }> };
+      const dados = JSON.parse(texto) as { itens: Array<{ indice: number; categoria: string; subcategoria: string | null; essencial: boolean | null }> };
       for (const r of dados.itens) {
         const t = lote[r.indice];
-        if (t && NOMES_CATEGORIAS.includes(r.categoria)) resultado.set(t.id, r.categoria);
+        if (!t) continue;
+        const categoria = t.categoria || r.categoria;
+        if (!NOMES_CATEGORIAS.includes(categoria)) continue;
+        const sub = r.subcategoria && (subs.get(categoria) ?? []).includes(r.subcategoria) ? r.subcategoria : null;
+        const essencial = CATEGORIAS[categoria] === "despesa" && typeof r.essencial === "boolean" ? r.essencial : null;
+        resultado.set(t.id, { categoria, subcategoria: sub, essencial });
       }
     } catch (e) {
       if (e instanceof Anthropic.RateLimitError) {

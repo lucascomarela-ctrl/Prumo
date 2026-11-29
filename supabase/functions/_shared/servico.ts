@@ -2,8 +2,9 @@
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { categorizar, padraoDaDescricao, Regra } from "./categorizar.ts";
+import { tipoDaCategoria } from "./categorias.ts";
 import { Extrato, idContaExtrato } from "./extrato.ts";
-import { categorizarComIA } from "./ia.ts";
+import { categorizarComIA, type ItemParaIA, type SugestaoIA } from "./ia.ts";
 import { linhaConta, linhaTransacao, Pluggy, PluggyTransacao } from "./pluggy.ts";
 import { contaComTitular, RegraTitular, sugerirTitular } from "./titular.ts";
 
@@ -264,23 +265,123 @@ export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras
   }
 
   // No máximo 400 por vez para a IA, para caber no tempo da função; o resto vai na próxima rodada.
-  const sugestoes = await categorizarComIA(
-    paraIA.slice(0, 400).map((t) => ({
-      id: t.id,
-      descricao: t.descricao,
-      valor: Number(t.valor),
-      direcao: t.direcao,
-      conta: `${t.contas?.instituicao ?? ""} ${t.contas?.tipo === "CREDIT" ? "cartão" : "conta"}`.trim(),
-    })),
-  );
-  const porCat = new Map<string, string[]>();
-  for (const [id, categoria] of sugestoes) { if (!porCat.has(categoria)) porCat.set(categoria, []); porCat.get(categoria)!.push(id); }
-  for (const [categoria, ids] of porCat) {
-    for (let i = 0; i < ids.length; i += 200) {
-      verificar(await sb.from("transacoes").update({ categoria, origem_categoria: "ia" }).in("id", ids.slice(i, i + 200)), "categorizar (IA)");
+  const subs = await subcategoriasPorCategoria(sb);
+  const sugestoes = await categorizarComIA(paraIA.slice(0, 400).map((t) => paraItemIA(t)), subs);
+  await gravarSugestoes(sb, sugestoes, true);
+  return { regras: porRegra, ia: sugestoes.size, restantes: paraIA.length - sugestoes.size };
+}
+
+// deno-lint-ignore no-explicit-any
+function paraItemIA(t: any, comCategoria = false): ItemParaIA {
+  return {
+    id: t.id,
+    descricao: t.descricao,
+    valor: Number(t.valor),
+    direcao: t.direcao,
+    conta: `${t.contas?.instituicao ?? ""} ${t.contas?.tipo === "CREDIT" ? "cartão" : "conta"}`.trim(),
+    categoria: comCategoria ? t.categoria : null,
+  };
+}
+
+async function subcategoriasPorCategoria(sb: SupabaseClient): Promise<Map<string, string[]>> {
+  const linhas = verificar(await sb.from("subcategorias").select("categoria, nome").order("nome"), "listar subcategorias") as Array<{ categoria: string; nome: string }>;
+  const m = new Map<string, string[]>();
+  for (const l of linhas) { if (!m.has(l.categoria)) m.set(l.categoria, []); m.get(l.categoria)!.push(l.nome); }
+  return m;
+}
+
+// Agrupa sugestões iguais e grava em lotes de 200. Com novaCategoria, grava também a categoria e a
+// origem "ia"; sem ela, só completa subcategoria e essencial que ainda estão vazios.
+async function gravarSugestoes(sb: SupabaseClient, sugestoes: Map<string, SugestaoIA>, novaCategoria: boolean) {
+  const grupos = new Map<string, { campos: Record<string, unknown>; ids: string[] }>();
+  for (const [id, s] of sugestoes) {
+    const partes: Array<[string, Record<string, unknown>]> = [];
+    if (novaCategoria) {
+      partes.push([`c|${s.categoria}|${s.subcategoria}|${s.essencial}`, { categoria: s.categoria, origem_categoria: "ia", subcategoria: s.subcategoria, essencial: s.essencial }]);
+    } else {
+      if (s.subcategoria) partes.push([`s|${s.subcategoria}`, { subcategoria: s.subcategoria }]);
+      if (s.essencial !== null) partes.push([`e|${s.essencial}`, { essencial: s.essencial }]);
+    }
+    for (const [k, campos] of partes) {
+      if (!grupos.has(k)) grupos.set(k, { campos, ids: [] });
+      grupos.get(k)!.ids.push(id);
     }
   }
-  return { regras: porRegra, ia: sugestoes.size, restantes: paraIA.length - sugestoes.size };
+  for (const g of grupos.values()) {
+    for (let i = 0; i < g.ids.length; i += 200) {
+      let q = sb.from("transacoes").update(g.campos).in("id", g.ids.slice(i, i + 200));
+      if (!novaCategoria) q = "subcategoria" in g.campos ? q.is("subcategoria", null) : q.is("essencial", null);
+      verificar(await q, "gravar sugestões da IA");
+    }
+  }
+}
+
+// Completa subcategoria e essencial das transações que já têm categoria mas ficaram sem eles.
+// Primeiro pela memória (mesmo estabelecimento já com subcategoria, 60% ou mais iguais), depois pela IA.
+// Nunca muda a categoria nem sobrescreve o que já está preenchido.
+export async function completarEtiquetas(sb: SupabaseClient, limiteIA = 400): Promise<{ memoria: number; ia: number; restantes: number }> {
+  const subs = await subcategoriasPorCategoria(sb);
+  const comSubs = [...subs.keys()];
+  // deno-lint-ignore no-explicit-any
+  const faltando: any[] = [];
+  for (let de = 0; de < 20000; de += 1000) {
+    const pag = verificar(
+      await sb.from("transacoes").select("id, descricao, valor, direcao, categoria, subcategoria, essencial, contas(tipo, instituicao)")
+        .not("categoria", "is", null).or("subcategoria.is.null,essencial.is.null").is("etiquetado_em", null)
+        .order("data", { ascending: false }).range(de, de + 999),
+      "listar sem subcategoria",
+    ) as any[];
+    for (const t of pag) {
+      const precisaSub = t.subcategoria == null && comSubs.includes(t.categoria);
+      const precisaEss = t.essencial == null && tipoDaCategoria(t.categoria) === "despesa";
+      if (precisaSub || precisaEss) faltando.push(t);
+    }
+    if (pag.length < 1000) break;
+  }
+  if (!faltando.length) return { memoria: 0, ia: 0, restantes: 0 };
+
+  // Memória: categoria + estabelecimento -> subcategoria e essencial mais comuns.
+  const memoria = new Map<string, Map<string, number>>();
+  for (let de = 0; de < 50000; de += 1000) {
+    const pag = verificar(
+      await sb.from("transacoes").select("descricao, categoria, subcategoria, essencial")
+        .not("subcategoria", "is", null).range(de, de + 999),
+      "ler histórico de subcategorias",
+    ) as Array<{ descricao: string; categoria: string; subcategoria: string; essencial: boolean | null }>;
+    for (const h of pag) {
+      const k = `${h.categoria}|${padraoDaDescricao(h.descricao)}`;
+      if (!memoria.has(k)) memoria.set(k, new Map());
+      const v = JSON.stringify([h.subcategoria, h.essencial]);
+      memoria.get(k)!.set(v, (memoria.get(k)!.get(v) ?? 0) + 1);
+    }
+    if (pag.length < 1000) break;
+  }
+  const pelaMemoria = new Map<string, SugestaoIA>();
+  const paraIA: ItemParaIA[] = [];
+  for (const t of faltando) {
+    const m = memoria.get(`${t.categoria}|${padraoDaDescricao(t.descricao)}`);
+    let achou = false;
+    if (m) {
+      let total = 0, melhor: [string, number] | null = null;
+      for (const e of m) { total += e[1]; if (!melhor || e[1] > melhor[1]) melhor = e; }
+      if (melhor && melhor[1] / total >= 0.6) {
+        const [sub, ess] = JSON.parse(melhor[0]) as [string, boolean | null];
+        pelaMemoria.set(t.id, { categoria: t.categoria, subcategoria: sub, essencial: ess });
+        achou = ess !== null || tipoDaCategoria(t.categoria) !== "despesa";
+      }
+    }
+    if (!achou) paraIA.push(paraItemIA(t, true));
+  }
+  await gravarSugestoes(sb, pelaMemoria, false);
+  const sugestoes = await categorizarComIA(paraIA.slice(0, limiteIA), subs);
+  await gravarSugestoes(sb, sugestoes, false);
+  // Marca as que já passaram, mesmo sem subcategoria que sirva, para não voltarem à IA.
+  const vistos = [...pelaMemoria.keys(), ...sugestoes.keys()];
+  const agora = new Date().toISOString();
+  for (let i = 0; i < vistos.length; i += 200) {
+    verificar(await sb.from("transacoes").update({ etiquetado_em: agora }).in("id", vistos.slice(i, i + 200)), "marcar etiquetadas");
+  }
+  return { memoria: pelaMemoria.size, ia: sugestoes.size, restantes: paraIA.length - sugestoes.size };
 }
 
 // Correção manual: grava a categoria e, se pedido, cria uma regra e aplica às
@@ -401,7 +502,9 @@ export async function sincronizarTudo(sb: SupabaseClient) {
   // O dono vem antes da categorização, que pode demorar (IA) e não deve impedir esta etapa.
   const titulares = await atribuirTitulares(sb);
   const categorizacao = await categorizarPendentes(sb);
-  return { itens: resultados, categorizacao, titulares };
+  // Etiquetas só quando a IA da categorização usou pouco do tempo da função.
+  const etiquetas = categorizacao.ia < 100 ? await completarEtiquetas(sb, 200) : null;
+  return { itens: resultados, categorizacao, etiquetas, titulares };
 }
 
 // ---------- Titular das compras do cartão, acertos, metas e diário ----------
