@@ -116,6 +116,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:0 0 auto;min-height:36px;border-radius:999px;padding:7px 14px;font-size:13.5px;color:var(--dim);background:var(--card);border:1px solid var(--line)}
 .chip.on{background:var(--tx);border-color:var(--tx);color:var(--bg);font-weight:700}
+.abc{display:inline-block;font-style:normal;font-size:11px;font-weight:700;min-width:18px;padding:1px 5px;border-radius:6px;margin-right:6px;vertical-align:2px;text-align:center;border:1px solid var(--line2);color:var(--dim)}
+.abc-A{color:var(--acc);border-color:var(--acc)}
+.abc-B{color:var(--gold-tx);border-color:rgba(242,193,78,.5)}
 .grade{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
 .grade .chip{flex:0 0 auto}
 label.campo{display:block;margin-top:12px;font-size:12.5px;color:var(--dim)}
@@ -350,7 +353,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-29-11";
+const VERSAO = "2026-11-29-13";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -474,21 +477,58 @@ function bancoDe(c) {
   if (/\bc6\b/.test(n)) return "C6 Bank";
   return c.nome || "Conta";
 }
-function tipoDe(c) {
+// Nome curto e padronizado: banco + tipo (Itaú conta, C6 cartão, Nubank cartão). Vale para o app todo.
+function bancoCurto(c) {
+  const b = bancoDe(c), n = b.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  if (/\bc6\b/.test(n)) return "C6";
+  if (/itau/.test(n)) return "Itaú";
+  if (/nubank|\bnu\b/.test(n)) return "Nubank";
+  if (/btg/.test(n)) return "BTG";
+  return b;
+}
+function tipoConta(c) {
   if (c.tipo === "CREDIT") return "cartão";
-  const st = String(c.subtipo || "").toUpperCase();
-  if (st.includes("SAVINGS")) return "poupança";
-  if (st.includes("CHECKING")) return "conta corrente";
+  if (c.tipo === "INVESTMENT") return "investimentos";
   return "conta";
 }
+const COR_BANCO = { Nubank: "🟣", "Itaú": "🟠", C6: "⚫", BTG: "🔵" };
+let BANCO = {};
 function montarRotulos() {
-  const base = {}, cont = {};
+  const base = {}, cont = {}, seq = {};
+  BANCO = {};
   for (const c of D.contas || []) {
-    base[c.id] = c.tipo === "MANUAL" ? c.nome : `${bancoDe(c)} ${tipoDe(c)}`;
+    BANCO[c.id] = c.tipo === "MANUAL" ? c.nome : bancoCurto(c);
+    base[c.id] = c.tipo === "MANUAL" ? c.nome : `${BANCO[c.id]} ${tipoConta(c)}`;
     cont[base[c.id]] = (cont[base[c.id]] || 0) + 1;
   }
   ROTULO = {};
-  for (const c of D.contas || []) ROTULO[c.id] = cont[base[c.id]] > 1 && c.tipo !== "MANUAL" ? `${base[c.id]} · ${c.nome}` : base[c.id];
+  // Se o mesmo banco tiver duas contas do mesmo tipo, numera (C6 cartão 2) em vez de mostrar o nome técnico.
+  for (const c of D.contas || []) {
+    const k = base[c.id]; seq[k] = (seq[k] || 0) + 1;
+    ROTULO[c.id] = cont[k] > 1 && seq[k] > 1 ? `${k} ${seq[k]}` : k;
+  }
+}
+// Origem marcada: uma conta (id) ou o banco inteiro ("b:C6").
+const daOrigem = (t, v) => !v || (v.startsWith("b:") ? BANCO[t.conta_id] === v.slice(2) : t.conta_id === v);
+// Lista de origens agrupada por banco. Com contagem, só mostra o que existe nos filtros atuais.
+function filtroOrigem(campo, n, comNumero = true) {
+  const atual = UI[campo] || "", porBanco = new Map();
+  for (const c of D.contas || []) {
+    const k = n ? n.get(c.id) || 0 : null;
+    if (n && !k && atual !== c.id) continue;
+    if (!porBanco.has(BANCO[c.id])) porBanco.set(BANCO[c.id], []);
+    porBanco.get(BANCO[c.id]).push([c.id, k]);
+  }
+  const rot = (txt, k) => esc(k == null || !comNumero ? txt : `${txt} · ${k}`);
+  const op = (v, txt) => `<option value="${esc(v)}" ${atual === v ? "selected" : ""}>${txt}</option>`;
+  const grupos = [...porBanco.entries()].sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).map(([b, cs]) => {
+    cs.sort((x, y) => nomeConta(x[0]).localeCompare(nomeConta(y[0]), "pt-BR"));
+    const ponto = COR_BANCO[b] ? COR_BANCO[b] + " " : "";
+    if (cs.length === 1 && atual !== "b:" + b) return op(cs[0][0], ponto + rot(nomeConta(cs[0][0]), cs[0][1]));
+    const tot = n ? cs.reduce((s, x) => s + x[1], 0) : null;
+    return `<optgroup label="${esc(b)}">${op("b:" + b, ponto + rot(`Todo o ${b}`, tot))}${cs.map(([id, k]) => op(id, "&nbsp;&nbsp;" + rot(nomeConta(id), k))).join("")}</optgroup>`;
+  }).join("");
+  return `<label class="filtro"><span>Origem</span><select data-campo="${campo}" onchange="mudarFiltro(this)">${op("", "Todas as contas")}${grupos}</select></label>`;
 }
 const nomeConta = (id) => ROTULO[id] || (CONTA[id] ? CONTA[id].nome : "Conta");
 
@@ -529,7 +569,7 @@ function totais(txs) {
   return { ent, desp, cat, sem };
 }
 // Filtro de origem do Painel (todas as contas ou uma só).
-const noPainel = (t) => !UI.pConta || t.conta_id === UI.pConta;
+const noPainel = (t) => daOrigem(t, UI.pConta);
 const entre = (de, ate) => D.transacoes.filter((t) => t.data >= de && t.data <= ate && noPainel(t));
 const doMes = (ym) => D.transacoes.filter((t) => mesDe(t.data) === ym && noPainel(t));
 
@@ -675,7 +715,7 @@ function fecharSplash() { if (SPLASH.fechado) return; SPLASH.fechado = true; $("
 /* ============================ estado de tela ============================ */
 let UI = { aba: "inicio", visao: "mes", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), conta: "", dono: "", busca: "", diaSel: null, acerto: "", histCat: "", histMes: null, dPer: "3m", dTipo: "", dCat: "", dSub: "", dSit: "", pConta: "" };
 try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), diaSel: null }); } catch (e) {}
-const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ aba: ["inicio", "extrato", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dSit: UI.dSit, pConta: UI.pConta })); } catch (e) {} };
+const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ aba: ["inicio", "extrato", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dCurva: UI.dCurva, dSit: UI.dSit, pConta: UI.pConta })); } catch (e) {} };
 
 // Três abas (29/11/2026): Painel gerencial, Detalhamento (com a revisão) e Perfil.
 const ABAS = [["inicio", "Painel"], ["extrato", "Detalhamento"], ["perfil", "Perfil"]];
@@ -739,9 +779,9 @@ function marcaDono(t) {
 /* ============================ Início ============================ */
 function alternar() {
   const vis = [["mes", "Mês"], ["semana", "Semana"], ["hist", "Histórico"], ["analise", "Análise"]];
-  const contas = [...new Set(D.transacoes.map((t) => t.conta_id))].sort((a, b) => nomeConta(a).localeCompare(nomeConta(b), "pt-BR"));
+  const qtd = new Map(); for (const t of D.transacoes) qtd.set(t.conta_id, (qtd.get(t.conta_id) || 0) + 1);
   return `<div class="seg topo">${vis.map(([v, n]) => `<button class="${UI.visao === v ? "on" : ""}" onclick="UI.visao='${v}';guardarUI();render()">${n}</button>`).join("")}</div>
-  <div class="filtros um">${filtroSel("Origem", "pConta", [["", "Todas as contas"], ...contas.map((c) => [c, nomeConta(c)])])}</div>`;
+  <div class="filtros um">${filtroOrigem("pConta", qtd, false)}</div>`;
 }
 function falaPrumi(humor, texto) { return `<div class="fala">${prumi(humor, 36)}<p>${texto}</p></div>`; }
 function cartaoEssencial(txs) {
@@ -787,6 +827,28 @@ function cartaoMetas(t, ym) {
     return `<div style="margin-top:10px"><div class="lin" style="display:flex;justify-content:space-between;font-size:14px"><span style="color:var(--tx2)">${esc(x.c)}</span><b class="num fd" style="font-size:15.5px">${brl(x.v)} <span class="faint" style="font-weight:500">de ${brl(x.teto)}</span></b></div><div class="xp ${cls}"><i style="width:${Math.min(100, p * 100)}%"></i></div></div>`;
   }).join("")}</div>`;
 }
+// Curva ABC do mês: poucas compras grandes (A) costumam somar 80% do gasto. Toque numa faixa para ver no Detalhamento.
+function cartaoCurva(ym) {
+  const ts = doMes(ym).filter((t) => ehMeu(t) && t.direcao === "DEBIT" && TIPO[t.categoria] === "despesa");
+  if (ts.length < 5) return "";
+  const m = curvaABC(ts), tot = ts.reduce((s, t) => s + t.valor, 0);
+  const f = { A: { n: 0, v: 0 }, B: { n: 0, v: 0 }, C: { n: 0, v: 0 } };
+  const lojas = new Map();
+  for (const t of ts) {
+    const k = m.get(t.id); f[k].n++; f[k].v += t.valor;
+    if (k === "A") { const p = padraoDesc(t.descricao) || t.descricao; const l = lojas.get(p) || { nome: t.descricao, v: 0 }; l.v += t.valor; lojas.set(p, l); }
+  }
+  const top = [...lojas.values()].sort((a, b) => b.v - a.v).slice(0, 3);
+  const atual = mesDe(hojeISO()), per = ym === atual ? "mes" : ym === somarMeses(atual, -1) ? "mesant" : null;
+  const linha = (k, txt) => {
+    const corpo = `<div class="d"><div><i class="abc abc-${k}">${k}</i>${txt}</div><small>${plural(f[k].n, "compra", "compras")} · ${Math.round((f[k].v / tot) * 100)}% do gasto</small></div><b class="num">${brl(f[k].v)}</b>`;
+    return per ? `<button class="tx" data-k="${k}" data-p="${per}" onclick="verCurva(this.dataset.k,this.dataset.p)">${corpo}</button>` : `<div class="tx">${corpo}</div>`;
+  };
+  return `<div class="card"><h2>Curva ABC <small>${per ? "toque para ver as compras" : "suas despesas no mês"}</small></h2>
+    ${linha("A", "As maiores")}${linha("B", "As do meio")}${linha("C", "As pequenas")}
+    ${top.length ? `<div class="sub">Na curva A pesam mais: ${top.map((l) => `${esc(l.nome)} (${brl(l.v)})`).join(", ")}.</div>` : ""}</div>`;
+}
+function verCurva(k, per) { Object.assign(UI, { dCurva: k, dPer: per, dSit: "", dCat: "", dSub: "", dTipo: "despesa", busca: "", dOrd: "maior", conta: UI.pConta || "" }); SELECAO.clear(); guardarUI(); irPara("extrato"); }
 function telaInicio() { return alternar() + (UI.visao === "semana" ? telaSemana() : UI.visao === "hist" ? telaHistorico() : UI.visao === "analise" ? telaRelatorio() : telaMes()); }
 function telaMes() {
   const ym = UI.mes, atual = mesDe(hojeISO());
@@ -828,6 +890,7 @@ function telaMes() {
   ${cartaoRevisao()}
   ${cartaoMetas(t, ym)}
   <div class="card"><h2>Por categoria <small>vs média 3 meses</small></h2>${barrasCategorias(t.cat, media, "média 3 meses")}</div>
+  ${cartaoCurva(ym)}
   ${cartaoEssencial(doMes(ym))}`;
 }
 function mudarMes(n) { const ym = somarMeses(UI.mes, n); if (ym <= mesDe(hojeISO())) { UI.mes = ym; render(); } }
@@ -880,52 +943,91 @@ function linhaTx(t) {
 const SELECAO = new Set();
 const tipoCod = (t) => (t.categoria && TIPO[t.categoria]) || (t.direcao === "CREDIT" ? "receita" : "despesa");
 const PERIODOS = [["mes", "Este mês"], ["mesant", "Mês passado"], ["3m", "Últimos 3 meses"], ["12m", "Últimos 12 meses"], ["tudo", "Tudo"]];
-function filtrarDetalhe() {
-  const hoje = hojeISO(), ym = mesDe(hoje), ant = somarMeses(ym, -1);
-  const per = UI.dPer || "3m", q = (UI.busca || "").trim().toLowerCase();
-  return D.transacoes.filter((t) => {
-    if (UI.dSit === "revisar" && !(precisaCategoria(t) || precisaDono(t))) return false;
-    if (per === "mes" && mesDe(t.data) !== ym) return false;
-    if (per === "mesant" && mesDe(t.data) !== ant) return false;
-    if (per === "3m" && t.data < somarDias(hoje, -92)) return false;
-    if (per === "12m" && t.data < somarDias(hoje, -365)) return false;
-    if (UI.conta && t.conta_id !== UI.conta) return false;
-    if (UI.dono && !(temDono(t) && donoDe(t) === UI.dono)) return false;
-    if (UI.dTipo && tipoCod(t) !== UI.dTipo) return false;
-    if (UI.dCat === "_sem" ? t.categoria : UI.dCat && t.categoria !== UI.dCat) return false;
-    if (UI.dSub && t.subcategoria !== UI.dSub) return false;
-    if (q && !(t.descricao.toLowerCase().includes(q) || String(t.valor).includes(q.replace(",", ".")))) return false;
-    return true;
-  });
+// Curva ABC das saídas: em ordem de valor, A são as maiores até somar 80% do total, B as seguintes até 95% e C o resto.
+function curvaABC(ts) {
+  const s = ts.filter((t) => t.direcao === "DEBIT" && tipoCod(t) === "despesa").sort((a, b) => b.valor - a.valor);
+  const tot = s.reduce((x, t) => x + t.valor, 0), m = new Map();
+  let acc = 0;
+  for (const t of s) { const antes = tot ? acc / tot : 0; acc += t.valor; m.set(t.id, antes < 0.8 ? "A" : antes < 0.95 ? "B" : "C"); }
+  return m;
 }
+function periodoOk(t, per, c) {
+  if (per === "mes") return mesDe(t.data) === c.ym;
+  if (per === "mesant") return mesDe(t.data) === c.ant;
+  if (per === "3m") return t.data >= somarDias(c.hoje, -92);
+  if (per === "12m") return t.data >= somarDias(c.hoje, -365);
+  return true;
+}
+// Cada filtro pode ser ignorado (sem), para montar as opções em cascata: a lista de um filtro
+// mostra só o que existe com os outros filtros já marcados.
+function passa(t, sem, c) {
+  if (sem !== "dSit" && sem !== "_curva" && UI.dSit === "revisar" && !(precisaCategoria(t) || precisaDono(t))) return false;
+  if (sem !== "dPer" && !periodoOk(t, UI.dPer || "3m", c)) return false;
+  if (sem !== "conta" && !daOrigem(t, UI.conta)) return false;
+  if (sem !== "dono" && UI.dono && !(temDono(t) && donoDe(t) === UI.dono)) return false;
+  if (sem !== "dTipo" && UI.dTipo && tipoCod(t) !== UI.dTipo) return false;
+  if (sem !== "dCat" && (UI.dCat === "_sem" ? t.categoria : UI.dCat && t.categoria !== UI.dCat)) return false;
+  if (sem !== "dSub" && (UI.dSub === "_sem" ? t.subcategoria : UI.dSub && t.subcategoria !== UI.dSub)) return false;
+  if (c.q && !(t.descricao.toLowerCase().includes(c.q) || String(t.valor).includes(c.q.replace(",", ".")))) return false;
+  if (sem !== "dCurva" && sem !== "_curva" && UI.dCurva && c.curva.get(t.id) !== UI.dCurva) return false;
+  return true;
+}
+function contextoDetalhe() {
+  const hoje = hojeISO(), ym = mesDe(hoje);
+  const c = { hoje, ym, ant: somarMeses(ym, -1), q: (UI.busca || "").trim().toLowerCase(), curva: new Map() };
+  // A curva é calculada sobre o período e os filtros marcados, sem contar a situação "A revisar":
+  // assim, em "A revisar" + curva A, aparecem as pendentes que pesam no total.
+  const base = D.transacoes.filter((t) => passa(t, "_curva", c));
+  c.curva = curvaABC(base);
+  c.totSaidas = base.reduce((s, t) => s + (c.curva.has(t.id) ? t.valor : 0), 0);
+  return c;
+}
+function filtrarDetalhe(sem, c = contextoDetalhe()) { return D.transacoes.filter((t) => passa(t, sem, c)); }
 // Ordem: data (padrão), maior valor ou menor valor.
-function listaDetalhe() {
-  const ts = filtrarDetalhe(), ord = UI.dOrd || "data";
+function listaDetalhe(c) {
+  const ts = filtrarDetalhe(null, c), ord = UI.dOrd || "data";
   return ord === "maior" ? ts.sort((a, b) => b.valor - a.valor) : ord === "menor" ? ts.sort((a, b) => a.valor - b.valor) : ts;
 }
 function filtroSel(rotulo, campo, opcoes) {
   return `<label class="filtro"><span>${rotulo}</span><select data-campo="${campo}" onchange="mudarFiltro(this)">${opcoes.map(([v, n]) => `<option value="${esc(v)}" ${String(UI[campo] || "") === v ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`;
+}
+// Opções de um filtro com a contagem ao lado, só as que existem (a marcada fica mesmo zerada).
+function opcoesContadas(campo, c, chave, ordem) {
+  const n = new Map();
+  for (const t of filtrarDetalhe(campo, c)) { const k = chave(t); if (k != null) n.set(k, (n.get(k) || 0) + 1); }
+  const atual = UI[campo] || "";
+  if (atual && !n.has(atual)) n.set(atual, 0);
+  return [...n.keys()].sort(ordem).map((k) => [k, n.get(k)]);
 }
 function mudarFiltro(el) {
   UI[el.dataset.campo] = el.value;
   if (el.dataset.campo === "dCat") UI.dSub = "";
   SELECAO.clear(); guardarUI(); render();
 }
-function limparFiltros() { Object.assign(UI, { dSit: "", dPer: "3m", conta: "", dono: "", dTipo: "", dCat: "", dSub: "", busca: "" }); SELECAO.clear(); guardarUI(); render(); }
+function limparFiltros() { Object.assign(UI, { dSit: "", dPer: "3m", conta: "", dono: "", dTipo: "", dCat: "", dSub: "", dCurva: "", busca: "" }); SELECAO.clear(); guardarUI(); render(); }
+const NOME_TIPO = { despesa: "Custos", receita: "Receitas", neutro: "Não entram" };
+const NOME_CURVA = { A: "A (80% do valor)", B: "B (15% do valor)", C: "C (5% do valor)" };
 function telaExtrato() {
-  const contas = [...new Set(D.transacoes.map((t) => t.conta_id))].sort((a, b) => nomeConta(a).localeCompare(nomeConta(b), "pt-BR"));
+  const c = contextoDetalhe(), pt = (a, b) => String(a).localeCompare(String(b), "pt-BR");
+  const rot = (nome, n) => `${nome} · ${n}`;
+  const baseCat = opcoesContadas("dCat", c, (t) => t.categoria || "_sem", (a, b) => (a === "_sem" ? -1 : b === "_sem" ? 1 : pt(a, b)));
+  const baseSub = UI.dCat && UI.dCat !== "_sem" ? opcoesContadas("dSub", c, (t) => t.subcategoria || "_sem", (a, b) => (a === "_sem" ? 1 : b === "_sem" ? -1 : pt(a, b))) : [];
+  const baseConta = opcoesContadas("conta", c, (t) => t.conta_id, (a, b) => pt(nomeConta(a), nomeConta(b)));
+  const baseDono = opcoesContadas("dono", c, (t) => (temDono(t) ? donoDe(t) : null), pt);
+  const baseTipo = opcoesContadas("dTipo", c, tipoCod, (a, b) => ["despesa", "receita", "neutro"].indexOf(a) - ["despesa", "receita", "neutro"].indexOf(b));
+  const baseCurva = opcoesContadas("dCurva", c, (t) => c.curva.get(t.id) ?? null, pt);
+  const semPer = filtrarDetalhe("dPer", c);
+  const nPer = PERIODOS.map(([v, n]) => [v, rot(n, semPer.filter((t) => periodoOk(t, v, c)).length)]);
   const comDono = D.transacoes.some(temDono);
-  const cats = (D.categorias || []).filter((c) => !UI.dTipo || c.tipo === UI.dTipo).map((c) => c.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
-  const subs = UI.dCat && UI.dCat !== "_sem" ? SUBS[UI.dCat] || [] : [];
-  const ord = UI.dOrd || "data", txs = listaDetalhe();
+  const ord = UI.dOrd || "data", txs = listaDetalhe(c);
   const mostrar = txs.slice(0, 300), nRev = fila().length;
   // Totais separados e sem os neutros (pagamento de fatura, transferência entre contas), que anulavam os gastos do cartão.
   let saidas = 0, entradas = 0; for (const t of txs) { if (tipoCod(t) === "neutro") continue; if (t.direcao === "CREDIT") entradas += t.valor; else saidas += t.valor; }
-  const ativos = ["dSit", "conta", "dono", "dTipo", "dCat", "dSub", "busca"].some((k) => UI[k]) || (UI.dPer || "3m") !== "3m";
+  const ativos = ["dSit", "conta", "dono", "dTipo", "dCat", "dSub", "dCurva", "busca"].some((k) => UI[k]) || (UI.dPer || "3m") !== "3m";
   let html = "", dia = "";
   for (const t of mostrar) {
     if (ord === "data" && t.data !== dia) { dia = t.data; html += `<div class="grupo"><span>${diaLongo(dia)}</span></div>`; }
-    html += linhaDet(t);
+    html += linhaDet(t, c.curva.get(t.id));
   }
   const todasMarcadas = mostrar.length && mostrar.every((t) => SELECAO.has(t.id));
   return `
@@ -935,30 +1037,32 @@ function telaExtrato() {
     <button class="chip ${UI.dSit === "revisar" ? "on" : ""}" onclick="UI.dSit='revisar';UI.dPer='tudo';SELECAO.clear();guardarUI();render()">A revisar${nRev ? ` · ${nRev}` : ""}</button>
   </div>
   <div class="filtros">
-    ${filtroSel("Período", "dPer", PERIODOS)}
-    ${filtroSel("Origem", "conta", [["", "Todas as contas"], ...contas.map((c) => [c, nomeConta(c)])])}
-    ${comDono ? filtroSel("Dono", "dono", [["", "Todos"], ...TITS.map((x) => [x.nome, x.nome])]) : ""}
-    ${filtroSel("Tipo", "dTipo", [["", "Todos"], ["despesa", "Custos"], ["receita", "Receitas"], ["neutro", "Não entram"]])}
-    ${filtroSel("Categoria", "dCat", [["", "Todas"], ["_sem", "Sem categoria"], ...cats.map((c) => [c, c])])}
-    ${subs.length ? filtroSel("Subcategoria", "dSub", [["", "Todas"], ...subs.map((s) => [s, s])]) : ""}
+    ${filtroSel("Período", "dPer", nPer)}
+    ${filtroOrigem("conta", new Map(baseConta))}
+    ${comDono ? filtroSel("Dono", "dono", [["", "Todos"], ...baseDono.map(([k, n]) => [k, rot(k, n)])]) : ""}
+    ${filtroSel("Tipo", "dTipo", [["", "Todos"], ...baseTipo.map(([k, n]) => [k, rot(NOME_TIPO[k], n)])])}
+    ${filtroSel("Categoria", "dCat", [["", "Todas"], ...baseCat.map(([k, n]) => [k, rot(k === "_sem" ? "Sem categoria" : k, n)])])}
+    ${baseSub.length ? filtroSel("Subcategoria", "dSub", [["", "Todas"], ...baseSub.map(([k, n]) => [k, rot(k === "_sem" ? "Sem subcategoria" : k, n)])]) : ""}
+    ${filtroSel("Curva ABC", "dCurva", [["", "Todas"], ...baseCurva.map(([k, n]) => [k, rot(NOME_CURVA[k], n)])])}
     ${filtroSel("Ordem", "dOrd", [["data", "Mais recentes"], ["maior", "Maior valor"], ["menor", "Menor valor"]])}
   </div>
-  <div class="resumo-det"><span>${plural(txs.length, "transação", "transações")}${saidas ? ` · <b class="num">− ${brl(saidas)}</b>` : ""}${entradas ? ` · <b class="num up">+ ${brl(entradas)}</b>` : ""}</span>
+  <div class="resumo-det"><span>${plural(txs.length, "transação", "transações")}${saidas ? ` · <b class="num">− ${brl(saidas)}</b>` : ""}${entradas ? ` · <b class="num up">+ ${brl(entradas)}</b>` : ""}${UI.dCurva && c.totSaidas && UI.dSit !== "revisar" ? ` · ${Math.round((saidas / c.totSaidas) * 100)}% das saídas` : ""}</span>
     <span>${ativos ? `<button class="link" onclick="limparFiltros()">Limpar filtros</button>` : ""}${mostrar.length ? `<button class="link" onclick="marcarTodas(${todasMarcadas ? 0 : 1})">${todasMarcadas ? "Desmarcar" : "Marcar todas"}</button>` : ""}</span></div>
   <div class="card" style="padding-top:4px">${html || `<div class="vazio">${UI.dSit === "revisar" ? `${prumi("festa", 60)}<div>Nada para revisar. Tá no prumo.</div>` : "Nada com esses filtros."}</div>`}</div>
   ${txs.length > 300 ? `<div class="sub" style="text-align:center;margin-top:10px">Mostrando 300 de ${txs.length}. Use os filtros para achar o resto.</div>` : ""}
   ${SELECAO.size ? `<div class="barra-sel"><span><b>${SELECAO.size}</b> ${SELECAO.size === 1 ? "marcada" : "marcadas"}</span><button class="btn" onclick="confirmarSelecao(this)">Confirmar</button><button class="btn sec" onclick="reclassificarSelecao()">Reclassificar</button><button class="x" aria-label="Desmarcar" onclick="SELECAO.clear();render()">✕</button></div>` : ""}`;
 }
-function linhaDet(t) {
+function linhaDet(t, curva) {
   const { tp } = assinado(t);
   const cls = !t.categoria ? "" : tp === "neutro" ? "neu" : t.direcao === "CREDIT" ? "ent" : "";
   const sinal = t.direcao === "CREDIT" ? "+" : "−";
   const cat = t.categoria ? esc(t.categoria) + (t.subcategoria ? " › " + esc(t.subcategoria) : "") + (t.origem_categoria === "ia" ? `<span class="orig ia">IA</span>` : "") : `<span>a revisar</span>`;
   const on = SELECAO.has(t.id);
-  return `<div class="txs ${on ? "on" : ""}"><button class="caixa" data-id="${esc(t.id)}" onclick="alternarSel(this.dataset.id)" aria-label="Marcar" aria-pressed="${on}">${on ? "✓" : ""}</button><button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(t.descricao)}</div><small class="${t.categoria ? "" : "sem"}">${marcaDono(t)}${esc(nomeConta(t.conta_id))} · ${cat}${t.parcela ? " · " + esc(t.parcela) : ""}</small></div><b class="num ${cls}">${sinal} ${brl(t.valor)}</b></button></div>`;
+  const abc = curva && (UI.dCurva || (UI.dOrd || "data") !== "data") ? `<i class="abc abc-${curva}">${curva}</i>` : "";
+  return `<div class="txs ${on ? "on" : ""}"><button class="caixa" data-id="${esc(t.id)}" onclick="alternarSel(this.dataset.id)" aria-label="Marcar" aria-pressed="${on}">${on ? "✓" : ""}</button><button class="tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="d"><div>${esc(t.descricao)}</div><small class="${t.categoria ? "" : "sem"}">${marcaDono(t)}${esc(nomeConta(t.conta_id))} · ${cat}${t.parcela ? " · " + esc(t.parcela) : ""}</small></div><b class="num ${cls}">${abc}${sinal} ${brl(t.valor)}</b></button></div>`;
 }
 function alternarSel(id) { SELECAO.has(id) ? SELECAO.delete(id) : SELECAO.add(id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
-function marcarTodas(on) { const ts = listaDetalhe().slice(0, 300); for (const t of ts) on ? SELECAO.add(t.id) : SELECAO.delete(t.id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
+function marcarTodas(on) { const ts = listaDetalhe(contextoDetalhe()).slice(0, 300); for (const t of ts) on ? SELECAO.add(t.id) : SELECAO.delete(t.id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
 const selecionadas = () => D.transacoes.filter((t) => SELECAO.has(t.id));
 function confirmarSelecao(b) {
   const ts = selecionadas().filter((t) => t.categoria);
@@ -1695,7 +1799,7 @@ function cartaoContas() {
   const totalInv = inv.reduce((s, i) => s + Number(i.saldo || 0), 0);
   const atualizado = D.geradoEm ? new Date(D.geradoEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
   return `<div class="card"><h2>Contas <small>${atualizado ? "atualizado " + atualizado : ""}</small></h2>
-    ${Object.entries(porBanco).sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).map(([banco, cs]) => cs.map((c) => `<button class="tx" data-c="${esc(c.id)}" onclick="UI.conta=this.dataset.c;UI.dSit='';UI.dCat='';UI.dSub='';UI.dTipo='';UI.dono='';UI.dPer='3m';SELECAO.clear();irPara('extrato')"><div class="d"><div>${esc(banco)} ${esc(tipoDe(c))}</div><small>${esc(c.nome)}${c.tipo === "CREDIT" ? " · fatura atual" : ""}</small></div><b class="num">${c.saldo == null ? "" : brl(Number(c.saldo))}</b></button>`).join("")).join("") || `<div class="vazio">Nenhuma conta conectada ainda.</div>`}
+    ${Object.entries(porBanco).sort((a, b) => a[0].localeCompare(b[0], "pt-BR")).map(([banco, cs]) => cs.map((c) => `<button class="tx" data-c="${esc(c.id)}" onclick="UI.conta=this.dataset.c;UI.dSit='';UI.dCat='';UI.dSub='';UI.dTipo='';UI.dono='';UI.dPer='3m';SELECAO.clear();irPara('extrato')"><div class="d"><div>${esc(nomeConta(c.id))}</div><small>${esc(c.nome)}${c.tipo === "CREDIT" ? " · fatura atual" : ""}</small></div><b class="num">${c.saldo == null ? "" : brl(Number(c.saldo))}</b></button>`).join("")).join("") || `<div class="vazio">Nenhuma conta conectada ainda.</div>`}
     ${inv.length ? `<div class="grupo">Investimentos <span class="num">${brl(totalInv)}</span></div>${inv.map((i) => `<div class="mrow"><span>${esc(i.nome)}</span><b class="num">${brl(Number(i.saldo || 0))}</b></div>`).join("")}` : ""}</div>`;
 }
 
