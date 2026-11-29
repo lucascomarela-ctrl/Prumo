@@ -38,7 +38,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         if: steps.conferir.outputs.pronto == 'true'
         with:
-          version: latest
+          # Versão fixa: "latest" consulta a API do GitHub e falhou com "rate limit exceeded".
+          version: 2.122.1
 
       - name: Ligar ao projeto
         if: steps.conferir.outputs.pronto == 'true'
