@@ -11,7 +11,7 @@ on:
       tarefa:
         description: "O que rodar"
         type: choice
-        options: [sincronizar, configurar]
+        options: [sincronizar, categorizar, configurar]
         default: sincronizar
 
 jobs:
@@ -30,6 +30,7 @@ jobs:
           fi
           corpo='{}'
           if [ "$TAREFA" = "configurar" ]; then corpo='{"acao":"configurar"}'; fi
+          if [ "$TAREFA" = "categorizar" ]; then corpo='{"acao":"categorizar"}'; fi
           curl --fail-with-body -sS -X POST "https://${PROJECT_REF}.supabase.co/functions/v1/sync" \
             -H "Content-Type: application/json" \
             -H "X-Prumo-Segredo: $PRUMO_SEGREDO" \

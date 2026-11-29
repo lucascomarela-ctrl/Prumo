@@ -2,10 +2,11 @@
 //
 // POST /functions/v1/sync                       -> sincroniza todos os itens e categoriza
 // POST /functions/v1/sync {"acao":"configurar"} -> registra os webhooks na Pluggy
+// POST /functions/v1/sync {"acao":"categorizar"} -> só dono e categoria das pendentes
 //
 // Exige o cabeçalho X-Prumo-Segredo. Chamado pelo GitHub Actions.
 
-import { banco, env, json, pluggy, pluggyConfigurada, segredoValido, sincronizarTudo } from "../_shared/servico.ts";
+import { atribuirTitulares, banco, categorizarPendentes, env, json, pluggy, pluggyConfigurada, segredoValido, sincronizarTudo } from "../_shared/servico.ts";
 
 const EVENTOS_PLUGGY = [
   "item/created",
@@ -42,6 +43,8 @@ Deno.serve(async (req) => {
   const corpo = await req.json().catch(() => ({}));
   try {
     if (corpo?.acao === "configurar") return json(await configurar());
+    // Só dono e categoria, sem buscar nada na Pluggy: para zerar pendentes na hora.
+    if (corpo?.acao === "categorizar") { const sb = banco(); return json({ titulares: await atribuirTitulares(sb), categorizacao: await categorizarPendentes(sb) }); }
     return json(await sincronizarTudo(banco()));
   } catch (e) {
     console.error(String(e));
