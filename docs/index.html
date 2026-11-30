@@ -425,7 +425,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-30-04";
+const VERSAO = "2026-11-30-05";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -650,8 +650,14 @@ function totais(txs) {
   }
   return { ent, desp, cat, sub, sem };
 }
-// Filtro de origem do Painel (todas as contas ou uma só).
-const noPainel = (t) => daOrigem(t, UI.pConta);
+// Custos extraordinários (ex.: casamento): ficam fora do Painel e do Relatório por padrão
+// (UI.pExtra liga de volta) e fora do Comparável no Detalhamento.
+const EXTRAORDINARIAS = new Set(["Casamento"]);
+const ehExtra = (t) => EXTRAORDINARIAS.has(t.categoria);
+const temExtra = () => D && D.transacoes.some(ehExtra);
+const contaExtra = (t) => UI.pExtra || !ehExtra(t);
+// Filtro de origem do Painel (todas as contas ou uma só) e os extraordinários.
+const noPainel = (t) => daOrigem(t, UI.pConta) && contaExtra(t);
 const entre = (de, ate) => D.transacoes.filter((t) => t.data >= de && t.data <= ate && noPainel(t));
 const doMes = (ym) => D.transacoes.filter((t) => mesDe(t.data) === ym && noPainel(t));
 
@@ -798,7 +804,7 @@ function fecharSplash() { if (SPLASH.fechado) return; SPLASH.fechado = true; $("
 /* ============================ estado de tela ============================ */
 let UI = { aba: "inicio", visao: "mes", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), conta: "", dono: "", busca: "", diaSel: null, acerto: "", histCat: "", histMes: null, dPer: "3m", dTipo: "", dCat: "", dSub: "", dSit: "", pConta: "" };
 try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), diaSel: null }); } catch (e) {}
-const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ ...Object.fromEntries(Object.entries(UI).filter(([k]) => k.startsWith("rol_"))), histCat: UI.histCat, aba: ["inicio", "extrato", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dCurva: UI.dCurva, dSit: UI.dSit, dComp: UI.dComp, pConta: UI.pConta })); } catch (e) {} };
+const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ ...Object.fromEntries(Object.entries(UI).filter(([k]) => k.startsWith("rol_"))), histCat: UI.histCat, aba: ["inicio", "extrato", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dCurva: UI.dCurva, dSit: UI.dSit, dComp: UI.dComp, pExtra: UI.pExtra, pConta: UI.pConta })); } catch (e) {} };
 function lembrarRolagem(b) { UI["rol_" + b.dataset.rolagem] = Math.round(b.scrollLeft); clearTimeout(window._tr); window._tr = setTimeout(guardarUI, 300); }
 
 // Três abas (29/11/2026): Painel gerencial, Detalhamento (com a revisão) e Perfil.
@@ -894,7 +900,12 @@ function marcaDono(t) {
 function alternar() {
   const vis = [["mes", "Mês"], ["semana", "Semana"], ["hist", "Histórico"], ["analise", "Análise"]];
   return `<div class="seg topo">${vis.map(([v, n]) => `<button class="${UI.visao === v ? "on" : ""}" onclick="UI.visao='${v}';registrarUso('tela',{tela:'painel '+'${v}'});guardarUI();render()">${n}</button>`).join("")}</div>
-  <div class="pilulas" data-rolagem="painel" onscroll="lembrarRolagem(this)">${pilula("pConta")}</div>`;
+  <div class="pilulas" data-rolagem="painel" onscroll="lembrarRolagem(this)">${pilula("pConta")}${pilulaExtra()}</div>`;
+}
+// Liga e desliga os custos extraordinários no Painel e no Relatório (padrão: fora).
+function pilulaExtra() {
+  if (!temExtra()) return "";
+  return `<button class="pil ${UI.pExtra ? "" : "on"}" onclick="UI.pExtra=!UI.pExtra;registrarUso('filtro',{campo:'pExtra',valor:String(UI.pExtra)});guardarUI();render()" title="${esc([...EXTRAORDINARIAS].join(", "))}"><small>Extraordinários</small><b>${UI.pExtra ? "Incluídos" : "Fora das contas"}</b></button>`;
 }
 function falaPrumi(humor, texto) { return `<div class="fala">${prumi(humor, 36)}<p>${texto}</p></div>`; }
 function cartaoEssencial(txs) {
@@ -1129,7 +1140,7 @@ function periodoOk(t, per, c) {
 // (o que não entra no resumo), as compras de outras pessoas e da empresa (reembolsáveis) e as entradas
 // que pagam esses acertos (Reembolso, Transferência da pessoa).
 function comparavel(t) {
-  if (tipoCod(t) === "neutro" || RECEBE.has(t.categoria)) return false;
+  if (tipoCod(t) === "neutro" || RECEBE.has(t.categoria) || ehExtra(t)) return false;
   if (!temDono(t)) return true;
   const d = TIT[donoDe(t)];
   return !d || d.tipo === "proprio";
@@ -1338,7 +1349,7 @@ function telaExtrato() {
     <button class="chip ${UI.dSit === "revisar" ? "on" : ""}" onclick="UI.dSit='revisar';UI.dPer='tudo';SELECAO.clear();guardarUI();render()">A revisar${nRev ? ` · ${nRev}` : ""}</button>
     <button class="chip comp ${UI.dComp ? "on" : ""}" onclick="UI.dComp=!UI.dComp;registrarUso('filtro',{campo:'dComp',valor:String(UI.dComp)});SELECAO.clear();guardarUI();render()" title="Sem transferências entre contas e sem o que é reembolsável">${UI.dComp ? "✓ " : ""}Comparável</button>
   </div>
-  ${UI.dComp ? `<div class="dica-comp">Comparável: sem transferências entre contas, faturas e investimentos, e sem o que é de ${esc(TITS.filter((x) => x.tipo !== "proprio").map((x) => x.nome).join(", ") || "outros")} (reembolsável).</div>` : ""}
+  ${UI.dComp ? `<div class="dica-comp">Comparável: sem transferências entre contas, faturas e investimentos, e sem o que é de ${esc(TITS.filter((x) => x.tipo !== "proprio").map((x) => x.nome).join(", ") || "outros")} (reembolsável)${temExtra() ? `, nem os extraordinários (${esc([...EXTRAORDINARIAS].join(", "))})` : ""}.</div>` : ""}
   <div class="pilulas" data-rolagem="det" onscroll="lembrarRolagem(this)">
     ${pilula("dPer")}${pilula("conta")}${comDono ? pilula("dono") : ""}${pilula("dTipo")}${pilula("dCat")}${UI.dCat && UI.dCat !== "_sem" && (SUBS[UI.dCat] || []).length ? pilula("dSub") : ""}${pilula("dCurva")}${pilula("dOrd")}
   </div>
@@ -1988,7 +1999,7 @@ function analisarFinancas() {
   });
   // gastos do período por estabelecimento (só despesas suas)
   const desde90 = somarDias(hojeISO(), -90), desde120 = somarMeses(atual, -4) + "-01";
-  const minhas = D.transacoes.filter((t) => ehMeu(t) && t.direcao === "DEBIT" && TIPO[t.categoria] === "despesa");
+  const minhas = D.transacoes.filter((t) => ehMeu(t) && contaExtra(t) && t.direcao === "DEBIT" && TIPO[t.categoria] === "despesa");
   const porLocal = new Map();
   for (const t of minhas) if (t.data >= desde90) { const k = padraoDesc(t.descricao) || t.descricao; const o = porLocal.get(k) || { k, v: 0, n: 0, cat: t.categoria }; o.v += t.valor; o.n++; porLocal.set(k, o); }
   const locais = [...porLocal.values()].sort((a, b) => b.v - a.v).slice(0, 8);
