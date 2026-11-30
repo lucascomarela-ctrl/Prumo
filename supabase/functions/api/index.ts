@@ -18,6 +18,7 @@
 //   POST /functions/v1/api  { "acao": "nova_categoria", "nome": "Pets", "tipo": "despesa", "icone": "🐶" }
 //   POST /functions/v1/api  { "acao": "nova_categoria", "categoria": "Pets", "subcategoria": "Ração" }
 //   POST /functions/v1/api  { "acao": "sincronizar" }
+//   POST /functions/v1/api  { "acao": "historico_remover", "ids": ["planilha:..."] }  (só ids da planilha)
 //   POST /functions/v1/api  { "acao": "historico", "linhas": [{ "id": "planilha:...", "conta": "...", "data": "2025-01-31", ... }] }
 //
 // Exige o cabeçalho X-Prumo-Chave igual a PRUMO_CHAVE_APP.
@@ -37,6 +38,7 @@ import {
   corrigirCategoria,
   dadosDoApp,
   importarHistorico,
+  removerHistorico,
   expurgar,
   definirTitular,
   importarExtrato,
@@ -233,6 +235,13 @@ async function executar(c: any) {
         };
       });
       return await importarHistorico(sb, linhas);
+    }
+
+    case "historico_remover": {
+      // Só apaga o que veio da planilha (ids "planilha:..."), nunca dado dos bancos.
+      exigir(Array.isArray(c.ids) && c.ids.length && c.ids.length <= 100, "Mande de 1 a 100 ids");
+      exigir(c.ids.every((id: unknown) => typeof id === "string" && id.startsWith("planilha:") && id.length <= 80), "Id inválido");
+      return await removerHistorico(sb, c.ids);
     }
 
     case "sincronizar":

@@ -219,6 +219,16 @@ export async function importarHistorico(sb: SupabaseClient, linhas: LinhaHistori
   return { recebidas: linhas.length, novas, repetidas: tudo.length - novas, contaInvalida: linhas.length - tudo.length };
 }
 
+export async function removerHistorico(sb: SupabaseClient, ids: string[]) {
+  const daPlanilha = ids.filter((id) => id.startsWith("planilha:"));
+  if (!daPlanilha.length) return { apagadas: 0 };
+  const apagadas = verificar(
+    await sb.from("transacoes").delete().in("id", daPlanilha).like("id", "planilha:%").select("id"),
+    "apagar histórico",
+  ) as Array<{ id: string }>;
+  return { apagadas: apagadas.length };
+}
+
 // ---------- Categorização ----------
 
 export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras: number; ia: number; restantes: number }> {
