@@ -168,6 +168,57 @@ export async function importarExtrato(sb: SupabaseClient, e: Extrato) {
   return { contaId, novas, repetidas: linhas.length - novas, de: datas[0] ?? null, ate: datas[datas.length - 1] ?? null };
 }
 
+// ---------- Histórico de planilha ----------
+// Lançamentos antigos (antes do Open Finance) vindos da planilha mensal do Lucas, já categorizados por ele.
+// Entram como revisados, com categoria manual, e nunca duplicam: o id vem pronto do app.
+export type LinhaHistorico = {
+  id: string; conta: string; data: string; descricao: string; valor: number; direcao: "DEBIT" | "CREDIT";
+  categoria: string | null; subcategoria: string | null; essencial: boolean | null; grupo: string | null;
+};
+export const CONTA_PLANILHA = "planilha-historico";
+
+export async function importarHistorico(sb: SupabaseClient, linhas: LinhaHistorico[]) {
+  const contas = verificar(await sb.from("contas").select("id, tipo, instituicao"), "listar contas") as Array<{ id: string; tipo: string; instituicao: string | null }>;
+  const ids = new Set(contas.map((c) => c.id));
+  if (linhas.some((l) => l.conta === CONTA_PLANILHA) && !ids.has(CONTA_PLANILHA)) {
+    verificar(await sb.from("contas").upsert({ id: CONTA_PLANILHA, tipo: "MANUAL", nome: "Planilha (histórico)", instituicao: "Planilha", atualizado_em: new Date().toISOString() }), "gravar conta da planilha");
+    ids.add(CONTA_PLANILHA);
+  }
+  const proprio = verificar(await sb.from("titulares").select("nome").eq("tipo", "proprio").limit(1), "titular próprio") as Array<{ nome: string }>;
+  const dono = proprio[0]?.nome ?? null;
+  const credito = new Set(contas.filter((c) => c.tipo === "CREDIT").map((c) => c.id));
+  const agora = new Date().toISOString();
+  const tudo = linhas.filter((l) => ids.has(l.conta)).map((l) => ({
+    id: l.id,
+    conta_id: l.conta,
+    data: l.data,
+    descricao: l.descricao.slice(0, 300),
+    valor: l.valor,
+    direcao: l.direcao,
+    status: "POSTED",
+    categoria: l.categoria,
+    subcategoria: l.categoria ? l.subcategoria : null,
+    essencial: l.categoria ? l.essencial : null,
+    grupo: l.grupo,
+    origem_categoria: l.categoria ? "manual" : null,
+    revisado_em: l.categoria ? agora : null,
+    etiquetado_em: l.categoria ? agora : null,
+    titular: credito.has(l.conta) && dono ? dono : null,
+    origem_titular: credito.has(l.conta) && dono ? "manual" : null,
+    atualizado_em: agora,
+  }));
+  let novas = 0;
+  for (let i = 0; i < tudo.length; i += 500) {
+    const lote = tudo.slice(i, i + 500);
+    const existentes = verificar(await sb.from("transacoes").select("id").in("id", lote.map((l) => l.id)), "conferir duplicadas") as Array<{ id: string }>;
+    const jaTem = new Set(existentes.map((x) => x.id));
+    const inserir = lote.filter((l) => !jaTem.has(l.id));
+    if (inserir.length) verificar(await sb.from("transacoes").insert(inserir), "gravar histórico");
+    novas += inserir.length;
+  }
+  return { recebidas: linhas.length, novas, repetidas: tudo.length - novas, contaInvalida: linhas.length - tudo.length };
+}
+
 // ---------- Categorização ----------
 
 export async function categorizarPendentes(sb: SupabaseClient): Promise<{ regras: number; ia: number; restantes: number }> {
