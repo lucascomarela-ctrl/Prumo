@@ -141,6 +141,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .opf .n{color:var(--dim);font-size:14px;text-align:right;min-width:44px}
 .opf .ok{width:18px;text-align:right;color:var(--acc);font-weight:700}
 .opf.on .t{font-weight:700}
+.chips .chip.comp{margin-left:auto}
+.chip.comp.on{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.dica-comp{font-size:12.5px;color:var(--acc-tx);margin:6px 2px 0}
+.dica-multi{font:500 12.5px var(--fd);color:var(--faint);margin-left:6px;letter-spacing:0;text-transform:none}
 .opf.nv1{padding-left:26px;font-size:15px}
 .opf.nv2{padding-left:46px;font-size:14.5px;color:var(--dim)}
 .opf.nv2 .t{color:var(--tx)}
@@ -409,7 +413,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-30-01";
+const VERSAO = "2026-11-30-03";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -579,7 +583,11 @@ function montarRotulos() {
   }
 }
 // Origem marcada: uma conta (id) ou o banco inteiro ("b:C6").
+// Filtros com vários valores marcados guardam os valores juntos, separados por SEP.
+const SEP = "¦";
+const valoresDe = (v) => String(v || "").split(SEP).filter(Boolean);
 const daOrigem = (t, v) => {
+  if (v && v.includes(SEP)) return valoresDe(v).some((x) => daOrigem(t, x));
   if (!v) return true;
   if (v.startsWith("b:")) return BANCO[t.conta_id] === v.slice(2);
   if (v.startsWith("d:")) { const [id, d] = v.slice(2).split("|"); return t.conta_id === id && temDono(t) && donoDe(t) === d; }
@@ -774,7 +782,7 @@ function fecharSplash() { if (SPLASH.fechado) return; SPLASH.fechado = true; $("
 /* ============================ estado de tela ============================ */
 let UI = { aba: "inicio", visao: "mes", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), conta: "", dono: "", busca: "", diaSel: null, acerto: "", histCat: "", histMes: null, dPer: "3m", dTipo: "", dCat: "", dSub: "", dSit: "", pConta: "" };
 try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), diaSel: null }); } catch (e) {}
-const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ rol_det: UI.rol_det, aba: ["inicio", "extrato", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dCurva: UI.dCurva, dSit: UI.dSit, pConta: UI.pConta })); } catch (e) {} };
+const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ rol_det: UI.rol_det, aba: ["inicio", "extrato", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dCurva: UI.dCurva, dSit: UI.dSit, dComp: UI.dComp, pConta: UI.pConta })); } catch (e) {} };
 function lembrarRolagem(b) { UI["rol_" + b.dataset.rolagem] = Math.round(b.scrollLeft); clearTimeout(window._tr); window._tr = setTimeout(guardarUI, 300); }
 
 // Três abas (29/11/2026): Painel gerencial, Detalhamento (com a revisão) e Perfil.
@@ -1091,16 +1099,26 @@ function periodoOk(t, per, c) {
 }
 // Cada filtro pode ser ignorado (sem), para montar as opções em cascata: a lista de um filtro
 // mostra só o que existe com os outros filtros já marcados.
+// Comparável: só o gasto e a receita do Lucas. Tira transferências entre contas, faturas e investimentos
+// (o que não entra no resumo), as compras de outras pessoas e da empresa (reembolsáveis) e as entradas
+// que pagam esses acertos (Reembolso, Transferência da pessoa).
+function comparavel(t) {
+  if (tipoCod(t) === "neutro" || RECEBE.has(t.categoria)) return false;
+  if (!temDono(t)) return true;
+  const d = TIT[donoDe(t)];
+  return !d || d.tipo === "proprio";
+}
 function passa(t, sem, c) {
   if (sem !== "dSit" && sem !== "_curva" && UI.dSit === "revisar" && !(precisaCategoria(t) || precisaDono(t))) return false;
   if (sem !== "dPer" && !periodoOk(t, UI.dPer || "3m", c)) return false;
+  if (sem !== "dComp" && UI.dComp && !comparavel(t)) return false;
   if (sem !== "conta" && !daOrigem(t, UI.conta)) return false;
-  if (sem !== "dono" && UI.dono && !(temDono(t) && donoDe(t) === UI.dono)) return false;
-  if (sem !== "dTipo" && UI.dTipo && tipoCod(t) !== UI.dTipo) return false;
-  if (sem !== "dCat" && (UI.dCat === "_sem" ? t.categoria : UI.dCat && t.categoria !== UI.dCat)) return false;
-  if (sem !== "dSub" && (UI.dSub === "_sem" ? t.subcategoria : UI.dSub && t.subcategoria !== UI.dSub)) return false;
+  if (sem !== "dono" && UI.dono && !(temDono(t) && valoresDe(UI.dono).includes(donoDe(t)))) return false;
+  if (sem !== "dTipo" && UI.dTipo && !valoresDe(UI.dTipo).includes(tipoCod(t))) return false;
+  if (sem !== "dCat" && UI.dCat && !valoresDe(UI.dCat).includes(t.categoria || "_sem")) return false;
+  if (sem !== "dSub" && UI.dSub && !valoresDe(UI.dSub).includes(t.subcategoria || "_sem")) return false;
   if (c.q && !(t.descricao.toLowerCase().includes(c.q) || String(t.valor).includes(c.q.replace(",", ".")))) return false;
-  if (sem !== "dCurva" && sem !== "_curva" && UI.dCurva && c.curva.get(t.id) !== UI.dCurva) return false;
+  if (sem !== "dCurva" && sem !== "_curva" && UI.dCurva && !valoresDe(UI.dCurva).includes(c.curva.get(t.id))) return false;
   return true;
 }
 function contextoDetalhe() {
@@ -1124,7 +1142,7 @@ function opcoesContadas(campo, c, chave, ordem) {
   const n = new Map();
   for (const t of filtrarDetalhe(campo, c)) { const k = chave(t); if (k != null) n.set(k, (n.get(k) || 0) + 1); }
   const atual = UI[campo] || "";
-  if (atual && !n.has(atual)) n.set(atual, 0);
+  for (const a of valoresDe(atual)) if (!n.has(a)) n.set(a, 0);
   return [...n.keys()].sort(ordem).map((k) => [k, n.get(k)]);
 }
 /* ---------- folha de filtros ---------- */
@@ -1138,7 +1156,8 @@ function itensOrigem(ts, atual) {
   }
   for (const c of D.contas || []) {
     const k = n.get(c.id) || 0;
-    if (!k && atual !== c.id && !atual.startsWith("d:" + c.id + "|")) continue;
+    const sel = valoresDe(atual);
+    if (!k && !sel.includes(c.id) && !sel.some((x) => x.startsWith("d:" + c.id + "|"))) continue;
     if (!porBanco.has(BANCO[c.id])) porBanco.set(BANCO[c.id], []);
     porBanco.get(BANCO[c.id]).push([c.id, k]);
   }
@@ -1181,6 +1200,11 @@ function itensFiltro(campo) {
 function rotuloValor(campo) {
   const v = UI[campo] || PADRAO_FILTRO[campo] || "";
   if (!v) return campo === "dCat" || campo === "dSub" || campo === "dCurva" || campo === "conta" || campo === "pConta" ? "Todas" : "Todos";
+  const vs = valoresDe(v);
+  if (vs.length > 1) return `${rotuloUm(campo, vs[0])} +${vs.length - 1}`;
+  return rotuloUm(campo, v);
+}
+function rotuloUm(campo, v) {
   switch (campo) {
     case "dPer": return (PERIODOS.find((p) => p[0] === v) || [, v])[1];
     case "conta": case "pConta":
@@ -1199,22 +1223,32 @@ function pilula(campo) {
   const ativo = (UI[campo] || PADRAO_FILTRO[campo] || "") !== (PADRAO_FILTRO[campo] || "");
   return `<button class="pil ${ativo ? "on" : ""}" data-campo="${campo}" onclick="abrirFiltro(this.dataset.campo)"><small>${ROTULO_FILTRO[campo]}</small><b>${esc(rotuloValor(campo))}</b><i>▾</i></button>`;
 }
+// Filtros que aceitam vários valores: tocar marca ou desmarca e a folha fica aberta; "Todas" limpa.
+const MULTI = new Set(["conta", "pConta", "dono", "dTipo", "dCat", "dSub", "dCurva"]);
 let FILTRO_ABERTO = null;
-function abrirFiltro(campo) {
+function abrirFiltro(campo, manterRolagem = false) {
   FILTRO_ABERTO = campo;
-  const itens = itensFiltro(campo), atual = UI[campo] || PADRAO_FILTRO[campo] || "";
-  $("painelC").innerHTML = `<h3 class="tit-filtro">${ROTULO_FILTRO[campo]}</h3><div class="opfs">${itens.map((x) =>
-    `<button class="opf nv${x.nivel || 0} ${x.v === atual ? "on" : ""}" data-v="${esc(x.v)}" onclick="escolherFiltro(this.dataset.v)"><span class="ico">${x.cor ? `<i class="dot" style="background:${x.cor}"></i>` : x.ico || ""}</span><span class="t">${esc(x.txt)}</span>${x.n != null ? `<span class="n num">${x.n}</span>` : ""}<span class="ok">${x.v === atual ? "✓" : ""}</span></button>`).join("")}</div>`;
-  abrirPainel();
-  registrarUso("filtro_aberto", { campo });
+  const multi = MULTI.has(campo), y = $("painel").scrollTop;
+  const itens = itensFiltro(campo), atual = UI[campo] || PADRAO_FILTRO[campo] || "", sel = multi ? valoresDe(atual) : [atual];
+  const marcado = (v) => (multi ? (v === "" ? !sel.length : sel.includes(v)) : v === atual);
+  $("painelC").innerHTML = `<h3 class="tit-filtro">${ROTULO_FILTRO[campo]}${multi ? ` <small class="dica-multi">pode marcar vários</small>` : ""}</h3><div class="opfs">${itens.map((x) =>
+    `<button class="opf nv${x.nivel || 0} ${marcado(x.v) ? "on" : ""}" data-v="${esc(x.v)}" onclick="escolherFiltro(this.dataset.v)"><span class="ico">${x.cor ? `<i class="dot" style="background:${x.cor}"></i>` : x.ico || ""}</span><span class="t">${esc(x.txt)}</span>${x.n != null ? `<span class="n num">${x.n}</span>` : ""}<span class="ok">${marcado(x.v) ? "✓" : ""}</span></button>`).join("")}</div>
+    ${multi ? `<div class="acoes rodape"><button class="btn" onclick="fecharPainel()">Pronto${sel.length ? ` (${sel.length})` : ""}</button>${sel.length ? `<button class="btn sec curto" onclick="escolherFiltro('')">Limpar</button>` : ""}</div>` : ""}`;
+  if (manterRolagem) $("painel").scrollTop = y; else { $("painel").scrollTop = 0; abrirPainel(); registrarUso("filtro_aberto", { campo }); }
 }
 function escolherFiltro(v) {
   const campo = FILTRO_ABERTO; if (!campo) return;
-  UI[campo] = v;
+  const multi = MULTI.has(campo);
+  if (multi && v) {
+    const sel = valoresDe(UI[campo]);
+    UI[campo] = (sel.includes(v) ? sel.filter((x) => x !== v) : [...sel, v]).join(SEP);
+  } else UI[campo] = v;
   if (campo === "dCat") UI.dSub = "";
-  registrarUso("filtro", { campo, valor: campo === "busca" ? "" : String(v).slice(0, 40) });
-  SELECAO.clear(); guardarUI(); fecharPainel(); render();
+  registrarUso("filtro", { campo, valor: String(v).slice(0, 40), multi: multi && valoresDe(UI[campo]).length > 1 });
+  SELECAO.clear(); guardarUI(); render();
+  if (multi) abrirFiltro(campo, true); else fecharPainel();
 }
+function filtrarComposicao(v) { UI.dCat = v; UI.dSub = ""; registrarUso("filtro", { campo: "dCat", valor: String(v).slice(0, 40), via: "composicao" }); SELECAO.clear(); guardarUI(); fecharPainel(); render(); }
 // Composição das saídas da lista atual por categoria: ajuda a achar o que está inflando o total.
 function abrirComposicao() {
   const ts = listaDetalhe(contextoDetalhe()).filter((t) => t.direcao === "DEBIT" && tipoCod(t) !== "neutro");
@@ -1222,7 +1256,7 @@ function abrirComposicao() {
   for (const t of ts) { const k = t.categoria || "Sem categoria"; m.set(k, (m.get(k) || 0) + t.valor); tot += t.valor; }
   const linhas = [...m].sort((a, b) => b[1] - a[1]);
   $("painelC").innerHTML = `<h3 class="tit-filtro">Do que são as saídas</h3><div class="sub">Sem transferências entre contas, faturas e investimentos. Toque para filtrar.</div><div class="opfs">${linhas.map(([k, v]) =>
-    `<button class="opf" data-v="${esc(k === "Sem categoria" ? "_sem" : k)}" onclick="FILTRO_ABERTO='dCat';escolherFiltro(this.dataset.v)"><span class="ico">${k === "Sem categoria" ? "❔" : iconeCat(k)}</span><span class="t">${esc(k)}</span><span class="n num">${brl(v)}</span><span class="ok num">${Math.round((v / tot) * 100)}%</span></button>`).join("")}</div>`;
+    `<button class="opf" data-v="${esc(k === "Sem categoria" ? "_sem" : k)}" onclick="filtrarComposicao(this.dataset.v)"><span class="ico">${k === "Sem categoria" ? "❔" : iconeCat(k)}</span><span class="t">${esc(k)}</span><span class="n num">${brl(v)}</span><span class="ok num">${Math.round((v / tot) * 100)}%</span></button>`).join("")}</div>`;
   abrirPainel();
 }
 /* ---------- uso do app ---------- */
@@ -1267,7 +1301,9 @@ function telaExtrato() {
   <div class="chips">
     <button class="chip ${UI.dSit !== "revisar" ? "on" : ""}" onclick="UI.dSit='';SELECAO.clear();guardarUI();render()">Todas</button>
     <button class="chip ${UI.dSit === "revisar" ? "on" : ""}" onclick="UI.dSit='revisar';UI.dPer='tudo';SELECAO.clear();guardarUI();render()">A revisar${nRev ? ` · ${nRev}` : ""}</button>
+    <button class="chip comp ${UI.dComp ? "on" : ""}" onclick="UI.dComp=!UI.dComp;registrarUso('filtro',{campo:'dComp',valor:String(UI.dComp)});SELECAO.clear();guardarUI();render()" title="Sem transferências entre contas e sem o que é reembolsável">${UI.dComp ? "✓ " : ""}Comparável</button>
   </div>
+  ${UI.dComp ? `<div class="dica-comp">Comparável: sem transferências entre contas, faturas e investimentos, e sem o que é de ${esc(TITS.filter((x) => x.tipo !== "proprio").map((x) => x.nome).join(", ") || "outros")} (reembolsável).</div>` : ""}
   <div class="pilulas" data-rolagem="det" onscroll="lembrarRolagem(this)">
     ${pilula("dPer")}${pilula("conta")}${comDono ? pilula("dono") : ""}${pilula("dTipo")}${pilula("dCat")}${UI.dCat && UI.dCat !== "_sem" && (SUBS[UI.dCat] || []).length ? pilula("dSub") : ""}${pilula("dCurva")}${pilula("dOrd")}
   </div>
