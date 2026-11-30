@@ -79,6 +79,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .barra{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 0}
 .barra .lin{display:flex;justify-content:space-between;gap:8px;font-size:14px}
 .barra .lin span{color:var(--tx2)}
+.barra .lin .pct{font-size:12px;color:var(--acc-tx);font-weight:600;margin-left:4px;white-space:nowrap}
+.barras-sal{font-size:12.5px;color:var(--faint);margin:-2px 0 8px}
 .barra .lin b{font-family:var(--fd);font-weight:600;font-size:16px;white-space:nowrap}
 .barra .trilho{position:relative;height:8px;margin-top:5px;border-radius:4px;background:var(--card2)}
 .barra .valor{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0;background:var(--acc)}
@@ -407,7 +409,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-29-23";
+const VERSAO = "2026-11-30-01";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -779,14 +781,18 @@ function lembrarRolagem(b) { UI["rol_" + b.dataset.rolagem] = Math.round(b.scrol
 const ABAS = [["inicio", "Painel"], ["extrato", "Detalhamento"], ["perfil", "Perfil"]];
 function renderAbas() {
   const n = D ? fila().length : 0;
-  $("abas").innerHTML = ABAS.map(([id, nome]) => `<button class="${UI.aba === id ? "on" : ""}" onclick="irPara('${id}')">${ic(id, 23)}${nome}${id === "extrato" && n ? ` <span class="dot" style="background:var(--gold);width:8px;height:8px;margin:0"></span>` : ""}</button>`).join("");
+  $("abas").innerHTML = ABAS.map(([id, nome]) => `<button class="${UI.aba === id ? "on" : ""}" onclick="irPara('${id}', true)">${ic(id, 23)}${nome}${id === "extrato" && n ? ` <span class="dot" style="background:var(--gold);width:8px;height:8px;margin:0"></span>` : ""}</button>`).join("");
 }
-function irPara(aba) {
+// Posição da rolagem de cada aba (e de cada visão do Painel): ao voltar pela barra de baixo, fica onde estava.
+const ROL_ABA = {};
+const chaveRol = () => UI.aba + (UI.aba === "inicio" ? ":" + UI.visao : "");
+function irPara(aba, lembrar = false) {
+  ROL_ABA[chaveRol()] = $("app").scrollTop;
   // Atalhos antigos: Revisar vira o filtro "A revisar" do Detalhamento; Relatório, a visão Análise do Painel.
   registrarUso("tela", { tela: aba === "revisar" ? "a revisar" : aba });
   if (aba === "revisar") { aba = "extrato"; UI.dSit = "revisar"; UI.dPer = "tudo"; SELECAO.clear(); }
   if (aba === "relatorio") { aba = "inicio"; UI.visao = "analise"; }
-  UI.aba = aba; guardarUI(); render(); $("app").scrollTop = 0;
+  UI.aba = aba; guardarUI(); render(); $("app").scrollTop = lembrar ? ROL_ABA[chaveRol()] || 0 : 0;
 }
 
 function render() {
@@ -805,7 +811,20 @@ function seletor(texto, ant, prox, podeProx) {
   return `<div class="periodo"><button onclick="${ant}" aria-label="Anterior">${ic("esq")}</button><b>${texto}</b><button onclick="${prox}" aria-label="Próximo" ${podeProx ? "" : "disabled"}>${ic("dir")}</button></div>`;
 }
 // Barras horizontais de uma cor só. O traço cinza marca a média do período de comparação.
-function barrasCategorias(cat, media, rotuloMedia) {
+// Salário líquido de referência do mês: o que entrou como "Salário" (todas as contas); se ainda não
+// entrou, a média dos 3 meses anteriores que tiveram salário.
+function salarioRef(ym) {
+  const doMesS = (m) => D.transacoes.reduce((s, t) => s + (t.direcao === "CREDIT" && t.categoria === "Salário" && mesDe(t.data) === m ? t.valor : 0), 0);
+  const v = doMesS(ym); if (v > 0) return { v, media: false };
+  const ant = [1, 2, 3].map((n) => doMesS(somarMeses(ym, -n))).filter((x) => x > 0);
+  return { v: ant.length ? ant.reduce((s, x) => s + x, 0) / ant.length : 0, media: true };
+}
+function notaSalario(ym) {
+  const s = salarioRef(ym);
+  return s.v > 0 ? `<div class="barras-sal">Percentual sobre o salário líquido do mês: <b class="num">${brl(s.v)}</b>${s.media ? " (média, ainda não entrou)" : ""}</div>` : "";
+}
+const pctSal = (v, base) => { const p = (v / base) * 100; return `${p < 10 ? p.toFixed(1).replace(".", ",") : Math.round(p)}%`; };
+function barrasCategorias(cat, media, rotuloMedia, salario = 0) {
   const linhas = [...cat.entries()].filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]);
   if (!linhas.length) return `<div class="vazio">Nenhuma despesa no período.</div>`;
   const max = Math.max(...linhas.map(([c, v]) => Math.max(v, media.get(c) || 0)));
@@ -816,7 +835,7 @@ function barrasCategorias(cat, media, rotuloMedia) {
       ? `${rotuloMedia}: ${brl(m)}${dif > 0.3 && v - m > 50 ? ` · <span class="down">${Math.round(dif * 100)}% acima</span>` : dif < -0.2 ? ` · <span class="up">${Math.round(-dif * 100)}% abaixo</span>` : ""}`
       : "sem histórico para comparar";
     return `<button class="barra" data-c="${esc(c)}" onclick="verCategoria(this.dataset.c)">
-      <div class="lin"><span>${esc(c)}</span><b class="num">${brl(v)}</b></div>
+      <div class="lin"><span>${esc(c)}${salario > 0 ? ` <small class="pct">${pctSal(v, salario)} do salário</small>` : ""}</span><b class="num">${brl(v)}</b></div>
       <div class="trilho"><div class="valor" style="width:${(v / max) * 100}%"></div>${m > 0 ? `<div class="media" style="left:calc(${(m / max) * 100}% - 1px)"></div>` : ""}</div>
       <div class="nota">${nota}</div></button>`;
   }).join("");
@@ -949,7 +968,7 @@ function telaMes() {
   ${cartaoContribuicao(ym)}
   ${cartaoRevisao()}
   ${cartaoMetas(t, ym)}
-  <div class="card"><h2>Por categoria <small>vs média 3 meses</small></h2>${barrasCategorias(t.cat, media, "média 3 meses")}</div>
+  <div class="card"><h2>Por categoria <small>vs média 3 meses</small></h2>${notaSalario(ym)}${barrasCategorias(t.cat, media, "média 3 meses", salarioRef(ym).v)}</div>
   ${cartaoCurva(ym)}
   ${cartaoEssencial(doMes(ym))}`;
 }
@@ -983,7 +1002,7 @@ function telaSemana() {
     <div class="dias">${porDia.map((q, i) => `<button class="dia ${UI.diaSel === q.d ? "sel" : ""}" data-d="${q.d}" onclick="UI.diaSel=UI.diaSel===this.dataset.d?null:this.dataset.d;render()" aria-label="${DIAS[i]} ${brl(q.v)}"><div class="col" style="height:${(q.v / maxDia) * 118}px"></div><small>${DIAS[i]}</small></button>`).join("")}</div>
     <div class="dica">${sel ? `${diaLongo(sel.d)}: <b class="num">${brl(sel.v)}</b>` : `média diária: ${brl(t.desp / 7)}`}</div>
   </div>
-  <div class="card"><h2>Por categoria <small>vs média 4 semanas</small></h2>${barrasCategorias(t.cat, media, "média 4 semanas")}</div>
+  <div class="card"><h2>Por categoria <small>vs média 4 semanas</small></h2>${notaSalario(mesDe(ini))}${barrasCategorias(t.cat, media, "média 4 semanas", salarioRef(mesDe(ini)).v)}</div>
   ${cartaoEssencial(txs)}
   ${maiores.length ? `<div class="card"><h2>Maiores gastos</h2>${maiores.map(linhaTx).join("")}</div>` : ""}`;
 }
