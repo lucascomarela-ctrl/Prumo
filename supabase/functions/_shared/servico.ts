@@ -208,8 +208,8 @@ export async function importarHistorico(sb: SupabaseClient, linhas: LinhaHistori
     atualizado_em: agora,
   }));
   let novas = 0;
-  for (let i = 0; i < tudo.length; i += 500) {
-    const lote = tudo.slice(i, i + 500);
+  for (let i = 0; i < tudo.length; i += 100) {
+    const lote = tudo.slice(i, i + 100); // lotes pequenos: a lista de ids vai na URL da consulta
     const existentes = verificar(await sb.from("transacoes").select("id").in("id", lote.map((l) => l.id)), "conferir duplicadas") as Array<{ id: string }>;
     const jaTem = new Set(existentes.map((x) => x.id));
     const inserir = lote.filter((l) => !jaTem.has(l.id));
