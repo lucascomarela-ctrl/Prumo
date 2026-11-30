@@ -260,7 +260,9 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 .barra-sel{position:sticky;bottom:0;margin:12px -4px 0;display:flex;align-items:center;gap:8px;background:var(--card3);border:1px solid var(--line2);border-radius:18px;padding:8px 8px 8px 14px;box-shadow:0 -6px 20px rgba(0,0,0,.25);z-index:5}
 .barra-sel span{font-size:13.5px;color:var(--dim);white-space:nowrap}
 .barra-sel b{color:var(--tx);font-family:var(--fd);font-size:17px}
-.barra-sel .btn{margin-top:0;min-height:44px;font-size:15.5px;flex:1;padding:0 8px}
+.barra-sel .btn{margin-top:0;min-height:44px;font-size:14.5px;letter-spacing:0;flex:1 1 0;min-width:0;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barra-sel .pal{font-style:normal}
+@media (max-width:430px){.barra-sel .pal{display:none}.barra-sel{gap:6px;padding-left:12px}}
 .barra-sel .x{background:none;border:0;color:var(--faint);font-size:18px;width:32px;height:44px}
 .voltar{display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:var(--acc-tx);font:600 15px var(--fd);padding:8px 2px 0}
 .prog{height:5px;border-radius:3px;background:var(--card2);margin-top:10px;overflow:hidden}
@@ -317,6 +319,9 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 .niveis span{font:600 13px var(--fd);padding:5px 9px;border-radius:10px;background:var(--card2);border:1px solid var(--line2);color:var(--faint)}
 .niveis span.feito{color:var(--tx2)} .niveis span.atual{color:var(--bg);background:var(--gold);border-color:var(--gold)}
 .lembrar{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px;color:var(--tx2)}
+.lembrar.expurgo{align-items:flex-start}
+.lembrar.expurgo span{display:flex;flex-direction:column;gap:2px}
+.lembrar.expurgo small{font-size:12px;color:var(--faint)}
 .lembrar input{width:22px;min-height:22px;margin:0;appearance:auto;-webkit-appearance:auto}
 .inline{display:flex;gap:8px;align-items:flex-end}
 .inline input{flex:1}
@@ -425,7 +430,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-30-05";
+const VERSAO = "2026-11-30-06";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -650,10 +655,11 @@ function totais(txs) {
   }
   return { ent, desp, cat, sub, sem };
 }
-// Custos extraordinários (ex.: casamento): ficam fora do Painel e do Relatório por padrão
-// (UI.pExtra liga de volta) e fora do Comparável no Detalhamento.
+// Custos extraordinários: as categorias abaixo (ex.: casamento) e os gastos marcados um a um como
+// expurgados (reembolso pela empresa ou outra situação fora do comum). Ficam fora do Painel e do
+// Relatório por padrão (UI.pExtra liga de volta) e fora do Comparável no Detalhamento.
 const EXTRAORDINARIAS = new Set(["Casamento"]);
-const ehExtra = (t) => EXTRAORDINARIAS.has(t.categoria);
+const ehExtra = (t) => EXTRAORDINARIAS.has(t.categoria) || t.expurgado === true;
 const temExtra = () => D && D.transacoes.some(ehExtra);
 const contaExtra = (t) => UI.pExtra || !ehExtra(t);
 // Filtro de origem do Painel (todas as contas ou uma só) e os extraordinários.
@@ -905,7 +911,7 @@ function alternar() {
 // Liga e desliga os custos extraordinários no Painel e no Relatório (padrão: fora).
 function pilulaExtra() {
   if (!temExtra()) return "";
-  return `<button class="pil ${UI.pExtra ? "" : "on"}" onclick="UI.pExtra=!UI.pExtra;registrarUso('filtro',{campo:'pExtra',valor:String(UI.pExtra)});guardarUI();render()" title="${esc([...EXTRAORDINARIAS].join(", "))}"><small>Extraordinários</small><b>${UI.pExtra ? "Incluídos" : "Fora das contas"}</b></button>`;
+  return `<button class="pil ${UI.pExtra ? "" : "on"}" onclick="UI.pExtra=!UI.pExtra;registrarUso('filtro',{campo:'pExtra',valor:String(UI.pExtra)});guardarUI();render()" title="${esc([...EXTRAORDINARIAS].join(", "))} e gastos expurgados"><small>Extraordinários</small><b>${UI.pExtra ? "Incluídos" : "Fora das contas"}</b></button>`;
 }
 function falaPrumi(humor, texto) { return `<div class="fala">${prumi(humor, 36)}<p>${texto}</p></div>`; }
 function cartaoEssencial(txs) {
@@ -1103,7 +1109,7 @@ function metaLinha(t, comData, abc = "") {
   const cat = !t.categoria
     ? `<span class="mc sem">❔ a revisar</span>`
     : `<span class="mc" style="--h:${matizCat(t.categoria)}">${iconeCat(t.categoria)} <b>${esc(t.categoria)}</b>${t.subcategoria && t.subcategoria !== t.categoria ? ` › ${esc(t.subcategoria)}` : ""}${t.origem_categoria === "ia" ? ` <u>IA</u>` : ""}</span>`;
-  const resto = [nomeConta(t.conta_id), comData ? ddmm(t.data) : "", t.parcela || "", t.status === "PENDING" ? "pendente" : ""].filter(Boolean).map(esc).join(" · ");
+  const resto = [nomeConta(t.conta_id), comData ? ddmm(t.data) : "", t.parcela || "", t.status === "PENDING" ? "pendente" : "", t.expurgado ? "expurgado" : ""].filter(Boolean).map(esc).join(" · ");
   return `<small class="meta">${dono}${cat}<span class="mo">${resto}${abc ? " " + abc : ""}</span></small>`;
 }
 function corpoLinha(t, comData, abc) {
@@ -1349,7 +1355,7 @@ function telaExtrato() {
     <button class="chip ${UI.dSit === "revisar" ? "on" : ""}" onclick="UI.dSit='revisar';UI.dPer='tudo';SELECAO.clear();guardarUI();render()">A revisar${nRev ? ` · ${nRev}` : ""}</button>
     <button class="chip comp ${UI.dComp ? "on" : ""}" onclick="UI.dComp=!UI.dComp;registrarUso('filtro',{campo:'dComp',valor:String(UI.dComp)});SELECAO.clear();guardarUI();render()" title="Sem transferências entre contas e sem o que é reembolsável">${UI.dComp ? "✓ " : ""}Comparável</button>
   </div>
-  ${UI.dComp ? `<div class="dica-comp">Comparável: sem transferências entre contas, faturas e investimentos, e sem o que é de ${esc(TITS.filter((x) => x.tipo !== "proprio").map((x) => x.nome).join(", ") || "outros")} (reembolsável)${temExtra() ? `, nem os extraordinários (${esc([...EXTRAORDINARIAS].join(", "))})` : ""}.</div>` : ""}
+  ${UI.dComp ? `<div class="dica-comp">Comparável: sem transferências entre contas, faturas e investimentos, e sem o que é de ${esc(TITS.filter((x) => x.tipo !== "proprio").map((x) => x.nome).join(", ") || "outros")} (reembolsável)${temExtra() ? `, nem os extraordinários (${esc([...EXTRAORDINARIAS].join(", "))} e gastos expurgados)` : ""}.</div>` : ""}
   <div class="pilulas" data-rolagem="det" onscroll="lembrarRolagem(this)">
     ${pilula("dPer")}${pilula("conta")}${comDono ? pilula("dono") : ""}${pilula("dTipo")}${pilula("dCat")}${UI.dCat && UI.dCat !== "_sem" && (SUBS[UI.dCat] || []).length ? pilula("dSub") : ""}${pilula("dCurva")}${pilula("dOrd")}
   </div>
@@ -1357,7 +1363,7 @@ function telaExtrato() {
     <span>${ativos ? `<button class="link" onclick="limparFiltros()">Limpar filtros</button>` : ""}${mostrar.length ? `<button class="link" onclick="marcarTodas(${todasMarcadas ? 0 : 1})">${todasMarcadas ? "Desmarcar" : "Marcar todas"}</button>` : ""}</span></div>
   <div class="card" style="padding-top:4px">${html || `<div class="vazio">${UI.dSit === "revisar" ? `${prumi("festa", 60)}<div>Nada para revisar. Tá no prumo.</div>` : "Nada com esses filtros."}</div>`}</div>
   ${txs.length > 300 ? `<div class="sub" style="text-align:center;margin-top:10px">Mostrando 300 de ${txs.length}. Use os filtros para achar o resto.</div>` : ""}
-  ${SELECAO.size ? `<div class="barra-sel"><span><b>${SELECAO.size}</b> ${SELECAO.size === 1 ? "marcada" : "marcadas"}</span><button class="btn" onclick="confirmarSelecao(this)">Confirmar</button><button class="btn sec" onclick="reclassificarSelecao()">Reclassificar</button><button class="x" aria-label="Desmarcar" onclick="SELECAO.clear();render()">✕</button></div>` : ""}`;
+  ${SELECAO.size ? `<div class="barra-sel"><span><b>${SELECAO.size}</b><i class="pal"> ${SELECAO.size === 1 ? "marcada" : "marcadas"}</i></span><button class="btn" onclick="confirmarSelecao(this)">Confirmar</button><button class="btn sec" onclick="reclassificarSelecao()">Reclassificar</button><button class="btn sec" onclick="expurgarSelecao()">${selecionadas().every((t) => t.expurgado) ? "Devolver" : "Expurgar"}</button><button class="x" aria-label="Desmarcar" onclick="SELECAO.clear();render()">✕</button></div>` : ""}`;
 }
 function linhaDet(t, curva) {
   const on = SELECAO.has(t.id);
@@ -1372,6 +1378,18 @@ function confirmarSelecao(b) {
   if (!ts.length) { avisar("As marcadas não têm categoria. Use Reclassificar."); return; }
   if (ts.length > 1 && !doisToques(b, `Toque de novo: ${ts.length}`)) return;
   confirmarLista(ts); SELECAO.clear(); render();
+}
+// Expurgar: marca (ou devolve) as transações e grava em segundo plano.
+function expurgarLista(ts, valor) {
+  if (!ts.length) return;
+  for (const t of ts) t.expurgado = valor;
+  registrarUso("expurgar", { n: ts.length, valor });
+  enviar("expurgar", { ids: ts.map((t) => t.id), expurgar: valor });
+  avisar(valor ? `${plural(ts.length, "gasto expurgado", "gastos expurgados")} das análises` : `${plural(ts.length, "gasto voltou", "gastos voltaram")} para as análises`);
+}
+function expurgarSelecao() {
+  const ts = selecionadas(); if (!ts.length) return;
+  expurgarLista(ts, !ts.every((t) => t.expurgado)); SELECAO.clear(); render();
 }
 function reclassificarSelecao() {
   const ts = selecionadas(); if (!ts.length) return;
@@ -1554,6 +1572,7 @@ function desenharPainelTx() {
     ${escolheDono(t) ? seletorDono(SEL, "SEL", sugestaoDono(t).nome, "desenharPainelTx()", t.final_cartao) : ""}
     ${gradeCategorias([t], SEL.cat, "escolherCat", blocoEtiquetas(SEL, "SEL", "desenharPainelTx()", "tx"))}
     <label class="lembrar"><input type="checkbox" ${APLICAR_PARECIDAS ? "checked" : ""} onchange="APLICAR_PARECIDAS=this.checked"> Aplicar nas idênticas e nas próximas, e me perguntar sobre as parecidas</label>
+    ${t.direcao === "DEBIT" ? `<label class="lembrar expurgo"><input type="checkbox" ${t.expurgado ? "checked" : ""} onchange="expurgarLista([TX_ABERTA],this.checked);desenharPainelTx()"> <span>Expurgar das análises<small>Reembolso pela empresa ou gasto fora do comum. Grava na hora e sai dos totais do Painel.</small></span></label>` : ""}
     <div class="acoes rodape"><button class="btn" onclick="salvarTx(this)" ${SEL.cat ? "" : "disabled"}>Salvar</button><button class="btn sec curto" onclick="fecharPainel()">Fechar</button></div>`;
   filtrarCats(); $("painel").scrollTop = y;
 }
@@ -2408,6 +2427,7 @@ async function exemploApi(acao, c) {
   if (acao === "analise") return { diagnostico: "Exemplo: suas despesas estão estáveis, mas delivery e compras pequenas cresceram no último trimestre.", acoes: [{ titulo: "Limitar delivery a 2 vezes por semana", detalhe: "Exemplo de ação com base nos pedidos dos últimos 90 dias.", economia_mensal: 180 }, { titulo: "Revisar assinaturas", detalhe: "Exemplo: cancele as que não usou no último mês.", economia_mensal: 60 }], alerta: "Exemplo de alerta." };
   if (acao === "confirmar") return { confirmadas: c.ids.length, revisado_em: new Date().toISOString() };
   if (acao === "cartao") { let n = 0; for (const t of D.transacoes) if (t.final_cartao === c.final && t.origem_titular !== "manual") { t.titular = c.titular; t.origem_titular = "cartao"; n++; } return { afetadas: n }; }
+  if (acao === "expurgar") return { expurgadas: c.ids.length, expurgado: c.expurgar !== false };
   if (acao === "acertar") return { acertadas: c.ids.length, acertado_em: c.desfazer ? null : new Date().toISOString() };
   if (acao === "meta") return { ok: true };
   if (acao === "pessoa") { D.titulares.push({ nome: c.nome, tipo: c.tipo, ordem: 50 }); return { ok: true }; }

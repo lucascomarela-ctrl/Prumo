@@ -8,6 +8,7 @@
 //   POST /functions/v1/api  { "acao": "aplicar", "ids": ["..."], "categoria": "Supermercado", "subcategoria": null, "essencial": true }
 //   POST /functions/v1/api  { "acao": "analise", "resumo": { ... } }
 //   POST /functions/v1/api  { "acao": "acertar", "ids": ["..."], "desfazer": false }
+//   POST /functions/v1/api  { "acao": "expurgar", "ids": ["..."], "expurgar": true }
 //   POST /functions/v1/api  { "acao": "meta", "categoria": "Alimentação", "teto": 1500 }
 //   POST /functions/v1/api  { "acao": "pessoa", "nome": "...", "tipo": "pessoa" }
 //   POST /functions/v1/api  { "acao": "dia", "zerou": true }
@@ -34,6 +35,7 @@ import {
   confirmarLote,
   corrigirCategoria,
   dadosDoApp,
+  expurgar,
   definirTitular,
   importarExtrato,
   novoTitular,
@@ -131,6 +133,11 @@ async function executar(c: any) {
     case "acertar": {
       exigir(Array.isArray(c.ids) && c.ids.length && c.ids.length <= 2000 && c.ids.every((x: unknown) => typeof x === "string"), "Nada para acertar");
       return await acertar(sb, c.ids, c.desfazer === true);
+    }
+
+    case "expurgar": {
+      exigir(Array.isArray(c.ids) && c.ids.length && c.ids.length <= 2000 && c.ids.every((x: unknown) => typeof x === "string"), "Nada para expurgar");
+      return await expurgar(sb, c.ids, c.expurgar !== false);
     }
 
     case "meta": {

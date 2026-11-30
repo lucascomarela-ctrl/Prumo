@@ -460,7 +460,7 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string) {
     const pagina = verificar(
       await sb
         .from("transacoes")
-        .select("id, codigo, conta_id, data, descricao, valor, direcao, status, categoria, subcategoria, essencial, grupo, origem_categoria, parcela, final_cartao, titular, origem_titular, acertado_em, revisado_em")
+        .select("id, codigo, conta_id, data, descricao, valor, direcao, status, categoria, subcategoria, essencial, grupo, origem_categoria, parcela, final_cartao, titular, origem_titular, acertado_em, revisado_em, expurgado")
         .gte("data", desde)
         .order("data", { ascending: false })
         .order("codigo", { ascending: false })
@@ -650,6 +650,14 @@ export async function acertar(sb: SupabaseClient, ids: string[], desfazer = fals
     verificar(await sb.from("transacoes").update({ acertado_em: quando }).in("id", ids.slice(i, i + 200)), "acertar");
   }
   return { acertadas: ids.length, acertado_em: quando };
+}
+
+// Tira (ou devolve) gastos das análises: reembolso pela empresa ou outra situação fora do comum.
+export async function expurgar(sb: SupabaseClient, ids: string[], valor: boolean) {
+  for (let i = 0; i < ids.length; i += 200) {
+    verificar(await sb.from("transacoes").update({ expurgado: valor }).in("id", ids.slice(i, i + 200)), "expurgar");
+  }
+  return { expurgadas: ids.length, expurgado: valor };
 }
 
 export async function salvarMeta(sb: SupabaseClient, categoria: string, teto: number | null) {
