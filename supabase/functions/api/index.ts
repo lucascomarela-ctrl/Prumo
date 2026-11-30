@@ -18,6 +18,7 @@
 //   POST /functions/v1/api  { "acao": "nova_categoria", "nome": "Pets", "tipo": "despesa", "icone": "🐶" }
 //   POST /functions/v1/api  { "acao": "nova_categoria", "categoria": "Pets", "subcategoria": "Ração" }
 //   POST /functions/v1/api  { "acao": "sincronizar" }
+//   POST /functions/v1/api  { "acao": "historico", "linhas": [{ "id": "planilha:...", "conta": "...", "data": "2025-01-31", ... }] }
 //
 // Exige o cabeçalho X-Prumo-Chave igual a PRUMO_CHAVE_APP.
 
@@ -35,6 +36,7 @@ import {
   confirmarLote,
   corrigirCategoria,
   dadosDoApp,
+  importarHistorico,
   expurgar,
   definirTitular,
   importarExtrato,
@@ -207,6 +209,30 @@ async function executar(c: any) {
       exigir(!Object.keys(tipos).some((n) => n.toLowerCase() === nome.toLowerCase()), "Essa categoria já existe");
       const icone = limpo(c.icone).slice(0, 8) || null;
       return await novaCategoria(sb, nome, c.tipo, icone);
+    }
+
+    case "historico": {
+      exigir(Array.isArray(c.linhas) && c.linhas.length && c.linhas.length <= 1000, "Mande de 1 a 1000 linhas");
+      const tipos = await tiposDeCategoria(sb);
+      const grupos = ["Pessoal", "Compartilhado", "Casamento"];
+      // deno-lint-ignore no-explicit-any
+      const linhas = c.linhas.map((l: any) => {
+        const valor = Math.round(Math.abs(Number(l?.valor)) * 100) / 100;
+        exigir(typeof l?.id === "string" && l.id.startsWith("planilha:") && l.id.length <= 80, "Id inválido");
+        exigir(typeof l.conta === "string" && l.conta, "Conta não informada");
+        exigir(/^\d{4}-\d{2}-\d{2}$/.test(String(l.data)), "Data inválida");
+        exigir(typeof l.descricao === "string" && l.descricao.trim(), "Descrição vazia");
+        exigir(Number.isFinite(valor) && valor > 0, "Valor inválido");
+        exigir(l.direcao === "DEBIT" || l.direcao === "CREDIT", "Sentido inválido");
+        const categoria = typeof l.categoria === "string" && tipos[l.categoria] ? l.categoria : null;
+        return {
+          id: l.id, conta: l.conta, data: l.data, descricao: l.descricao.trim(), valor, direcao: l.direcao, categoria,
+          subcategoria: typeof l.subcategoria === "string" && l.subcategoria ? l.subcategoria.slice(0, 60) : null,
+          essencial: typeof l.essencial === "boolean" ? l.essencial : null,
+          grupo: grupos.includes(l.grupo) ? l.grupo : null,
+        };
+      });
+      return await importarHistorico(sb, linhas);
     }
 
     case "sincronizar":

@@ -430,7 +430,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-30-06";
+const VERSAO = "2026-11-30-07";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -691,7 +691,7 @@ async function atualizar(sincronizar = false) {
   try {
     await ENVIO.p; // espera o que ainda está sendo gravado, para não trazer dados velhos
     if (sincronizar) { await api("sincronizar"); }
-    const d = await api("dados", { meses: 25 });
+    const d = await api("dados", { meses: 36 });
     prepararDados(d);
     if (!CFG.exemplo) try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
     if (sincronizar) avisar("Atualizado");
@@ -2360,7 +2360,7 @@ async function salvarCfg(btn) {
   btn.disabled = true;
   const antes = CFG; CFG = { ref, chave };
   try {
-    const d = await api("dados", { meses: 25 });
+    const d = await api("dados", { meses: 36 });
     localStorage.setItem(CFG_KEY, JSON.stringify(CFG));
     prepararDados(d); try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
     avisar("Conectado"); irPara("inicio"); registrarDia();
