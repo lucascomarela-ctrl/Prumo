@@ -1,19 +1,21 @@
 name: Agendamentos
 
 # Sincronização a cada 6 horas (rede de segurança; o normal é chegar por webhook da Pluggy).
-# Fechamento do dia às 22h30 UTC (19h30 em Brasília): sincroniza, categoriza e manda o alerta no celular.
+# O agendador principal agora é o do próprio banco (pg_cron, ver migração 20261202000000); este fica de reserva,
+# porque o GitHub atrasa ou pula horários. Fechamento de reserva às 23h00 UTC (20h em Brasília): se o do banco
+# já saiu, a função não manda de novo.
 # Horários em UTC. Também dá para rodar manualmente pela aba Actions.
 
 on:
   schedule:
     - cron: "15 */6 * * *"
-    - cron: "30 22 * * *"
+    - cron: "0 23 * * *"
   workflow_dispatch:
     inputs:
       tarefa:
         description: "O que rodar"
         type: choice
-        options: [sincronizar, categorizar, fechamento, configurar]
+        options: [sincronizar, atualizar_bancos, categorizar, fechamento, configurar]
         default: sincronizar
 
 jobs:
@@ -22,7 +24,7 @@ jobs:
     env:
       PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
       PRUMO_SEGREDO: ${{ secrets.PRUMO_SEGREDO }}
-      TAREFA: ${{ inputs.tarefa || (github.event.schedule == '30 22 * * *' && 'fechamento') || 'sincronizar' }}
+      TAREFA: ${{ inputs.tarefa || (github.event.schedule == '0 23 * * *' && 'fechamento') || 'sincronizar' }}
     steps:
       - name: Chamar a função
         run: |
@@ -50,9 +52,11 @@ jobs:
           }
           case "$TAREFA" in
             configurar) chamar '{"acao":"configurar"}' ;;
+            atualizar_bancos) chamar '{"acao":"atualizar_bancos"}' ;;
             categorizar) categorizar ;;
             fechamento)
               # Busca o que entrou, pré-classifica tudo e só então manda o alerta.
+              chamar '{"acao":"atualizar_bancos"}' || true
               chamar '{}' || echo "Sincronização falhou; o fechamento segue com o que já chegou."
               categorizar || true
               chamar '{"acao":"fechamento"}' ;;

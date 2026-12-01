@@ -11,6 +11,7 @@ test("nome curto da conta usa banco e tipo", () => {
   assert.equal(nomeCurtoConta(contas[0]), "C6 cartão");
   assert.equal(nomeCurtoConta(contas[1]), "Itaú conta");
   assert.equal(nomeCurtoConta(undefined), "Outra conta");
+  assert.equal(nomeCurtoConta({ id: "n", tipo: "BANK", nome: "Conta", instituicao: "Nu Pagamentos S.A." }), "Nubank conta");
 });
 
 test("fechamento agrupa por conta e conta pendentes", () => {
