@@ -1,17 +1,19 @@
 name: Agendamentos
 
 # Sincronização a cada 6 horas (rede de segurança; o normal é chegar por webhook da Pluggy).
+# Fechamento do dia às 22h30 UTC (19h30 em Brasília): sincroniza, categoriza e manda o alerta no celular.
 # Horários em UTC. Também dá para rodar manualmente pela aba Actions.
 
 on:
   schedule:
     - cron: "15 */6 * * *"
+    - cron: "30 22 * * *"
   workflow_dispatch:
     inputs:
       tarefa:
         description: "O que rodar"
         type: choice
-        options: [sincronizar, categorizar, configurar]
+        options: [sincronizar, categorizar, fechamento, configurar]
         default: sincronizar
 
 jobs:
@@ -20,7 +22,7 @@ jobs:
     env:
       PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
       PRUMO_SEGREDO: ${{ secrets.PRUMO_SEGREDO }}
-      TAREFA: ${{ inputs.tarefa || 'sincronizar' }}
+      TAREFA: ${{ inputs.tarefa || (github.event.schedule == '30 22 * * *' && 'fechamento') || 'sincronizar' }}
     steps:
       - name: Chamar a função
         run: |
@@ -28,22 +30,31 @@ jobs:
             echo "Segredos ainda não configurados. Nada a fazer."
             exit 0
           fi
-          corpo='{}'
-          if [ "$TAREFA" = "configurar" ]; then corpo='{"acao":"configurar"}'; fi
-          if [ "$TAREFA" = "categorizar" ]; then corpo='{"acao":"categorizar"}'; fi
-          # categorizar roda em rodadas (cada uma cabe no tempo da função) até não sobrar nada, no máximo 8.
-          rodadas=1
-          if [ "$TAREFA" = "categorizar" ]; then rodadas=8; fi
-          for i in $(seq 1 $rodadas); do
-            resp=$(curl --fail-with-body -sS -X POST "https://${PROJECT_REF}.supabase.co/functions/v1/sync" \
+          chamar() {
+            curl --fail-with-body -sS -X POST "https://${PROJECT_REF}.supabase.co/functions/v1/sync" \
               -H "Content-Type: application/json" \
               -H "X-Prumo-Segredo: $PRUMO_SEGREDO" \
               --max-time 140 \
-              -d "$corpo")
-            echo "$resp"
-            [ "$TAREFA" = "categorizar" ] || break
-            falta=$(echo "$resp" | jq '(.categorizacao.restantes // 0) + (.etiquetas.restantes // 0)')
-            feito=$(echo "$resp" | jq '(.categorizacao.regras // 0) + (.categorizacao.ia // 0) + (.etiquetas.memoria // 0) + (.etiquetas.ia // 0)')
-            echo "Rodada $i: feitas $feito, faltam $falta"
-            if [ "$falta" = "0" ] || [ "$feito" = "0" ]; then break; fi
-          done
+              -d "$1"
+          }
+          # categorizar roda em rodadas (cada uma cabe no tempo da função) até não sobrar nada, no máximo 8.
+          categorizar() {
+            for i in $(seq 1 8); do
+              resp=$(chamar '{"acao":"categorizar"}')
+              echo "$resp"
+              falta=$(echo "$resp" | jq '(.categorizacao.restantes // 0) + (.etiquetas.restantes // 0)')
+              feito=$(echo "$resp" | jq '(.categorizacao.regras // 0) + (.categorizacao.ia // 0) + (.etiquetas.memoria // 0) + (.etiquetas.ia // 0)')
+              echo "Rodada $i: feitas $feito, faltam $falta"
+              if [ "$falta" = "0" ] || [ "$feito" = "0" ]; then break; fi
+            done
+          }
+          case "$TAREFA" in
+            configurar) chamar '{"acao":"configurar"}' ;;
+            categorizar) categorizar ;;
+            fechamento)
+              # Busca o que entrou, pré-classifica tudo e só então manda o alerta.
+              chamar '{}' || echo "Sincronização falhou; o fechamento segue com o que já chegou."
+              categorizar || true
+              chamar '{"acao":"fechamento"}' ;;
+            *) chamar '{}' ;;
+          esac

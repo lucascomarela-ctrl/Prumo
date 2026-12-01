@@ -346,6 +346,47 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 .sigilos div{display:flex;gap:12px;align-items:center;background:var(--card2);border:1px solid var(--line2);border-radius:14px;padding:10px 12px;font-size:13px;color:var(--dim)}
 .sigilos svg{flex:0 0 auto;width:44px;height:44px;color:var(--gold)}
 .sigilos b{display:block;font:700 15.5px/1.2 var(--fd);color:var(--gold-tx)}
+/* 01/12/2026: escolha de período, visão Ano, fechamento, essencial e investimentos */
+.periodo button.rot{flex:1;width:auto;height:auto;min-height:40px;border:0;background:none;color:var(--tx);font:700 19px/1.2 var(--fd);display:flex;align-items:center;justify-content:center;gap:6px}
+.periodo button.rot i{font-style:normal;font-size:13px;color:var(--acc-tx)}
+.ano-meses{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:8px}
+.ano-meses button{min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--tx2);font:600 15px/1 var(--fd)}
+.ano-meses button.on{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
+.ano-meses button:disabled{opacity:.3}
+.meses12{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:150px;margin-top:14px}
+.meses12 .dia .col{max-width:22px}
+.meses12 .dia small{font-size:10.5px}
+.meses12 .dia .col.ant{background:var(--card3)}
+.fech-dia{font:700 13px/1 var(--fd);letter-spacing:.5px;text-transform:uppercase;color:var(--faint);margin:18px 2px 0}
+.fech-conta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+.fech-conta b{font-family:var(--fd);font-size:16px}
+.fech-conta .link{padding:6px 0}
+.ok-tx{font-size:11px;font-weight:700;color:var(--up)}
+.ess-cat{padding:12px 0;border-bottom:1px solid var(--line)}
+.ess-cat:last-child{border-bottom:0}
+.ess-cat .lin{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px}
+.ess-cat .lin small{color:var(--faint);font-size:12.5px;white-space:nowrap}
+.ess-cat .seg{margin-top:8px}
+.ess-cat .seg button{min-height:36px;font-size:14px}
+.ess-cat .seg button.on.e{background:var(--acc);color:var(--on-acc)}
+.ess-cat .seg button.on.n{background:var(--gold);color:var(--on-acc)}
+.ess-cat .sug{font-size:12px;color:var(--faint);margin-top:4px}
+.ess-sub{margin:8px 0 0 14px;padding-left:10px;border-left:2px solid var(--line2)}
+.ess-sub .lin{font-size:14px;margin-top:8px}
+.inv-tot{font:700 34px/1.1 var(--fd);margin-top:6px}
+.inv-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--card2);margin-top:12px}
+.inv-bar i{display:block;height:100%}
+.inv-leg{display:grid;grid-template-columns:1fr auto auto;gap:6px 12px;margin-top:10px;font-size:13.5px;color:var(--tx2);align-items:center}
+.inv-leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.inv-leg b{font-family:var(--fd);font-weight:600;font-size:15px;text-align:right}
+.inv-leg small{color:var(--faint);text-align:right}
+.ativo summary{list-style:none;display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);color:var(--tx);font-size:14.5px;margin:0}
+.ativo summary::-webkit-details-marker{display:none}
+.ativo summary small{display:block;color:var(--faint);font-size:12px}
+.ativo summary b{font-family:var(--fd);font-size:16px;white-space:nowrap;text-align:right}
+.ativo .det{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:8px 2px 12px;font-size:13px;color:var(--dim);border-bottom:1px solid var(--line)}
+.ativo .det b{display:block;color:var(--tx);font-family:var(--fd);font-size:15px}
+.alerta-ok{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--up)}
 </style>
 </head>
 <body>
@@ -430,7 +471,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-11-30-07";
+const VERSAO = "2026-12-01-01";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -456,6 +497,7 @@ const IC = {
   esq:'<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   dir:'<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   fogo:'<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1.2-3.6 2.4-4.6.2 1.6 1 2.6 2 3 .1-3 -.6-5.6.6-8.4z" fill="currentColor"/>',
+  invest:'<path d="M4 19h16" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M5 15l4.5-4.5 3.5 3 6-6.5M15 7h4v4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
   estrela:'<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" fill="currentColor"/>',
 };
 const ic = (n, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${IC[n]}</svg>`;
@@ -541,6 +583,9 @@ function prepararDados(d) {
   SUBS = {};
   for (const s of d.subcategorias || []) (SUBS[s.categoria] = SUBS[s.categoria] || []).push(s.nome);
   for (const c of d.categorias || []) if (c.icone) ICONE_CAT[c.nome] = c.icone;
+  ESS_CAT = {}; ESS_SUB = {};
+  for (const c of d.categorias || []) if (typeof c.essencial === "boolean") ESS_CAT[c.nome] = c.essencial;
+  for (const x of d.subcategorias || []) if (typeof x.essencial === "boolean") ESS_SUB[chaveSub(x.categoria, x.nome)] = x.essencial;
   for (const t of d.transacoes) t.valor = Number(t.valor);
   TITS = (d.titulares && d.titulares.length ? d.titulares : [{ nome: "Lucas", tipo: "proprio", ordem: 0 }, { nome: "Empresa", tipo: "empresa", ordem: 90 }]).slice();
   TITS.sort((a, b) => (a.ordem ?? 100) - (b.ordem ?? 100) || a.nome.localeCompare(b.nome, "pt-BR"));
@@ -808,13 +853,13 @@ function prontoSplash() { SPLASH.pronto = true; if (SPLASH.fechado) return; mont
 function fecharSplash() { if (SPLASH.fechado) return; SPLASH.fechado = true; $("splash").classList.add("sai"); setTimeout(() => $("splash").remove(), 400); }
 
 /* ============================ estado de tela ============================ */
-let UI = { aba: "inicio", visao: "mes", mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), conta: "", dono: "", busca: "", diaSel: null, acerto: "", histCat: "", histMes: null, dPer: "3m", dTipo: "", dCat: "", dSub: "", dSit: "", pConta: "" };
-try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), diaSel: null }); } catch (e) {}
-const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ ...Object.fromEntries(Object.entries(UI).filter(([k]) => k.startsWith("rol_"))), histCat: UI.histCat, aba: ["inicio", "extrato", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dCurva: UI.dCurva, dSit: UI.dSit, dComp: UI.dComp, pExtra: UI.pExtra, pConta: UI.pConta })); } catch (e) {} };
+let UI = { aba: "inicio", visao: "mes", ano: Number(hojeISO().slice(0, 4)), mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), conta: "", dono: "", busca: "", diaSel: null, acerto: "", histCat: "", histMes: null, dPer: "3m", dTipo: "", dCat: "", dSub: "", dSit: "", pConta: "" };
+try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), ano: Number(hojeISO().slice(0, 4)), diaSel: null }); } catch (e) {}
+const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ ...Object.fromEntries(Object.entries(UI).filter(([k]) => k.startsWith("rol_"))), histCat: UI.histCat, aba: ["inicio", "extrato", "invest", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dCurva: UI.dCurva, dSit: UI.dSit, dComp: UI.dComp, pExtra: UI.pExtra, pConta: UI.pConta })); } catch (e) {} };
 function lembrarRolagem(b) { UI["rol_" + b.dataset.rolagem] = Math.round(b.scrollLeft); clearTimeout(window._tr); window._tr = setTimeout(guardarUI, 300); }
 
 // Três abas (29/11/2026): Painel gerencial, Detalhamento (com a revisão) e Perfil.
-const ABAS = [["inicio", "Painel"], ["extrato", "Detalhamento"], ["perfil", "Perfil"]];
+const ABAS = [["inicio", "Painel"], ["extrato", "Detalhamento"], ["invest", "Investimentos"], ["perfil", "Perfil"]];
 function renderAbas() {
   const n = D ? fila().length : 0;
   $("abas").innerHTML = ABAS.map(([id, nome]) => `<button class="${UI.aba === id ? "on" : ""}" onclick="irPara('${id}', true)">${ic(id, 23)}${nome}${id === "extrato" && n ? ` <span class="dot" style="background:var(--gold);width:8px;height:8px;margin:0"></span>` : ""}</button>`).join("");
@@ -837,14 +882,14 @@ function render() {
   $("topoJogo").innerHTML = D && configurado() ? pillsJogo(jogo()) : "";
   if (!configurado()) { el.innerHTML = telaConexao(); return; }
   if (!D) { el.innerHTML = `<div class="vazio">${prumi("dorme", 60)}<div style="margin-top:8px">Carregando…</div></div>`; return; }
-  el.innerHTML = ({ inicio: telaInicio, extrato: telaExtrato, acertos: () => `<button class="voltar" onclick="irPara('inicio')">${ic("esq", 18)} Painel</button>` + telaAcertos(), perfil: telaPerfil }[UI.aba] || telaInicio)();
+  el.innerHTML = ({ inicio: telaInicio, extrato: telaExtrato, invest: telaInvest, fechamento: telaFechamento, essencial: telaEssencial, acertos: () => `<button class="voltar" onclick="irPara('inicio')">${ic("esq", 18)} Painel</button>` + telaAcertos(), perfil: telaPerfil }[UI.aba] || telaInicio)();
   // A barra de filtros volta para onde estava (também depois de reabrir o app).
   for (const b of el.querySelectorAll("[data-rolagem]")) b.scrollLeft = Number(UI["rol_" + b.dataset.rolagem] || 0);
 }
 
 /* ============================ componentes ============================ */
-function seletor(texto, ant, prox, podeProx) {
-  return `<div class="periodo"><button onclick="${ant}" aria-label="Anterior">${ic("esq")}</button><b>${texto}</b><button onclick="${prox}" aria-label="Próximo" ${podeProx ? "" : "disabled"}>${ic("dir")}</button></div>`;
+function seletor(texto, ant, prox, podeProx, escolher = "") {
+  return `<div class="periodo"><button onclick="${ant}" aria-label="Anterior">${ic("esq")}</button>${escolher ? `<button class="rot" onclick="${escolher}" aria-label="Escolher período: ${texto}">${texto} <i>▾</i></button>` : `<b>${texto}</b>`}<button onclick="${prox}" aria-label="Próximo" ${podeProx ? "" : "disabled"}>${ic("dir")}</button></div>`;
 }
 // Barras horizontais de uma cor só. O traço cinza marca a média do período de comparação.
 // Salário líquido de referência do mês: o que entrou como "Salário" (todas as contas); se ainda não
@@ -904,7 +949,7 @@ function marcaDono(t) {
 
 /* ============================ Início ============================ */
 function alternar() {
-  const vis = [["mes", "Mês"], ["semana", "Semana"], ["hist", "Histórico"], ["analise", "Análise"]];
+  const vis = [["mes", "Mês"], ["semana", "Semana"], ["ano", "Ano"], ["hist", "Histórico"], ["analise", "Análise"]];
   return `<div class="seg topo">${vis.map(([v, n]) => `<button class="${UI.visao === v ? "on" : ""}" onclick="UI.visao='${v}';registrarUso('tela',{tela:'painel '+'${v}'});guardarUI();render()">${n}</button>`).join("")}</div>
   <div class="pilulas" data-rolagem="painel" onscroll="lembrarRolagem(this)">${pilula("pConta")}${pilulaExtra()}</div>`;
 }
@@ -916,11 +961,12 @@ function pilulaExtra() {
 function falaPrumi(humor, texto) { return `<div class="fala">${prumi(humor, 36)}<p>${texto}</p></div>`; }
 function cartaoEssencial(txs) {
   let e = 0, n = 0;
-  for (const t of txs) { if (!ehMeu(t) || !t.categoria || TIPO[t.categoria] !== "despesa") continue; const v = assinado(t).v; if (t.essencial === true) e += v; else if (t.essencial === false) n += v; }
+  let sem = 0;
+  for (const t of txs) { if (!ehMeu(t) || !t.categoria || TIPO[t.categoria] !== "despesa") continue; const v = assinado(t).v, es = essencialDe(t); if (es === true) e += v; else if (es === false) n += v; else sem += v; }
   const tot = e + n; if (tot <= 0) return "";
-  return `<div class="card"><h2>Essencial e não essencial <small>só o que você classificou</small></h2>
+  return `<div class="card"><h2>Essencial e não essencial <button class="link" style="padding:0" onclick="irPara('essencial')">definir ›</button></h2>
     <div class="ess"><i class="e1" style="width:${(e / tot) * 100}%"></i><i class="e2" style="width:${(n / tot) * 100}%"></i></div>
-    <div class="essleg"><div><i style="background:var(--acc)"></i>Essencial<b class="num">${brl(e)}</b></div><div style="text-align:right"><i style="background:var(--gold)"></i>Não essencial<b class="num">${brl(n)}</b></div></div></div>`;
+    <div class="essleg"><div><i style="background:var(--acc)"></i>Essencial<b class="num">${brl(e)}</b></div><div style="text-align:right"><i style="background:var(--gold)"></i>Não essencial<b class="num">${brl(n)}</b></div></div>${sem > 0.5 ? `<div class="sub">${brl(sem)} sem definição.</div>` : ""}</div>`;
 }
 // O que cada pessoa mandou no mês primeiro paga o cartão dela; o que sobra é ajuda nas despesas da casa.
 function cartaoContribuicao(ym) {
@@ -979,7 +1025,7 @@ function cartaoCurva(ym) {
     ${top.length ? `<div class="sub">Na curva A pesam mais: ${top.map((l) => `${esc(l.nome)} (${brl(l.v)})`).join(", ")}.</div>` : ""}</div>`;
 }
 function verCurva(k, per) { Object.assign(UI, { dCurva: k, dPer: per, dSit: "", dCat: "", dSub: "", dTipo: "despesa", busca: "", dOrd: "maior", conta: UI.pConta || "" }); SELECAO.clear(); guardarUI(); irPara("extrato"); }
-function telaInicio() { return alternar() + (UI.visao === "semana" ? telaSemana() : UI.visao === "hist" ? telaHistorico() : UI.visao === "analise" ? telaRelatorio() : telaMes()); }
+function telaInicio() { return alternar() + (UI.visao === "semana" ? telaSemana() : UI.visao === "ano" ? telaAno() : UI.visao === "hist" ? telaHistorico() : UI.visao === "analise" ? telaRelatorio() : telaMes()); }
 function telaMes() {
   const ym = UI.mes, atual = mesDe(hojeISO());
   const t = totais(doMes(ym));
@@ -1009,12 +1055,13 @@ function telaMes() {
 
   return `
   ${falaPrumi(humor, esc(texto))}
-  ${seletor(nomeMes(ym), "mudarMes(-1)", "mudarMes(1)", ym < atual)}
+  ${seletor(nomeMes(ym), "mudarMes(-1)", "mudarMes(1)", ym < atual, "escolherPeriodo('mes')")}
   <div class="tiles">
     <div class="tile"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${variacao(t.ent, mEnt, true)}</div>
     <div class="tile"><span>Minhas despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, mDesp, false)}</div>
     <div class="tile larga"><span>Saldo do mês</span><b class="num ${t.ent - t.desp >= 0 ? "up" : "down"}">${brl(t.ent - t.desp)}</b>${proj}</div>
   </div>
+  ${ym === atual ? cartaoFechamento() : ""}
   ${cartaoReceber()}
   ${cartaoContribuicao(ym)}
   ${cartaoRevisao()}
@@ -1044,7 +1091,7 @@ function telaSemana() {
     : falaPrumi("feliz", p < 0 ? `Semana ${-p}% abaixo da média. ${ini < atual ? "Rendeu +50 XP." : "Segura até domingo e ganha +50 XP."}` : "Semana alinhada com a média.");
   return `
   ${fala}
-  ${seletor(rotulo, "mudarSemana(-1)", "mudarSemana(1)", ini < atual)}
+  ${seletor(rotulo, "mudarSemana(-1)", "mudarSemana(1)", ini < atual, "PER_SEL.mes=null;escolherPeriodo('semana')")}
   <div class="tiles">
     <div class="tile"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${variacao(t.ent, mEnt, true)}</div>
     <div class="tile"><span>Minhas despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, mDesp, false)}</div>
@@ -1549,7 +1596,8 @@ function provavelSub(ts, cat) {
   const maior = (o) => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   const sub = subs.length === 1 ? subs[0] : maior(local) || maior(geral);
   const e = desp ? maior(essL) || maior(essG) : null;
-  return { sub, ess: e === null ? null : e === "true" };
+  const def = desp ? essencialDefinido(cat, sub) : null;
+  return { sub, ess: def !== null ? def : e === null ? null : e === "true" };
 }
 function escolherCatGrupo(c) { SELG.cat = SELG.cat === c ? null : c; const p = SELG.cat ? provavelSub(GRP.ts, c) : { sub: null, ess: null }; SELG.sub = p.sub; SELG.ess = p.ess; desenharPainelGrupo(); }
 // Subcategoria e essencial da categoria escolhida, mostrados logo abaixo das sugestões.
@@ -1773,11 +1821,12 @@ function confirmarGrupo(b) {
   confirmarLista(ts);
 }
 // Confirma a categoria (e o dono sugerido nas compras do C6) de uma lista de transações.
-function confirmarLista(ts) {
+// `todas`: grava a revisão de todas no servidor (fechamento do dia), não só das que vieram da IA.
+function confirmarLista(ts, todas = false) {
   const agora = new Date().toISOString(); let xp = 0;
-  const ia = ts.filter((t) => t.origem_categoria === "ia");
-  registrarUso("confirmar", { n: ts.length, via: ts.length > 1 ? "pacote" : "uma" });
-  if (ia.length) enviar("confirmar", { ids: ia.map((t) => t.id) });
+  const ia = todas ? ts : ts.filter((t) => t.origem_categoria === "ia");
+  registrarUso("confirmar", { n: ts.length, via: todas ? "fechamento" : ts.length > 1 ? "pacote" : "uma" });
+  if (ia.length) enviar("confirmar", todas ? { ids: ia.map((t) => t.id), todas: true } : { ids: ia.map((t) => t.id) });
   for (const t of ts) {
     if (precisaCategoria(t)) { t.origem_categoria = "manual"; xp += 10; }
     if (precisaDono(t)) { const n = sugestaoDono(t).nome; enviar("titular", { id: t.id, titular: n, regra: null }); Object.assign(t, { titular: n, origem_titular: "manual" }); xp += 5; }
@@ -2039,7 +2088,7 @@ function analisarFinancas() {
   let fds = 0, util = 0; for (const t of minhas) if (t.data >= desde90) { const d = new Date(t.data + "T12:00:00Z").getUTCDay(); if (d === 0 || d === 6) fds += t.valor; else util += t.valor; }
   const fdsDia = fds / 26, utilDia = util / 64;
   // não essenciais (últimos 3 meses, do que foi classificado)
-  let nE = 0, E = 0; for (const t of minhas) if (t.data >= desde120) { if (t.essencial === false) nE += t.valor; else if (t.essencial === true) E += t.valor; }
+  let nE = 0, E = 0; for (const t of minhas) if (t.data >= desde120) { const es = essencialDe(t); if (es === false) nE += t.valor; else if (es === true) E += t.valor; }
   // parcelas em aberto: última parcela vista de cada compra parcelada
   const parc = new Map();
   for (const t of D.transacoes.filter((t) => ehMeu(t) && t.parcela && t.direcao === "DEBIT")) { const [a, b] = t.parcela.split("/").map(Number); if (!b) continue; const k = padraoDesc(t.descricao) + "|" + b + "|" + t.valor.toFixed(2); const o = parc.get(k); if (!o || a > o.a) parc.set(k, { a, b, v: t.valor, k: t.descricao }); }
@@ -2234,6 +2283,7 @@ function cartaoSugestoes() {
 }
 function telaPerfil() {
   const j = jogo();
+  setTimeout(conferirPush); // estado do alerta neste aparelho (só redesenha se mudar)
   return `
   <div class="card" style="text-align:center">${prumi(j.seq.atual ? "feliz" : "dorme", 74)}
     <div class="fd" style="font-size:24px;font-weight:700;margin-top:4px">Nível ${j.nivel}: ${esc(j.nomeNivel)}</div>
@@ -2248,6 +2298,8 @@ function telaPerfil() {
     <div class="conqs">${j.conquistas.map((c) => `<div class="conq ${c.ok ? "" : "trancada"}"><b>${esc(c.nome)}</b>${esc(c.desc)}</div>`).join("")}</div>
     <details><summary>Como ganhar XP</summary><div class="sub" style="line-height:1.6">Conferir uma transação: +10. Corrigir uma categoria: +15. Definir o dono de uma compra do C6: +5. Zerar a fila no dia: +20. Semana abaixo da média: +50. Acertar com alguém: +30. Um dia no prumo é um dia em que a fila de revisão chegou a zero.</div></details>
   </div>
+  ${cartaoAlerta()}
+  ${cartaoEssencialPerfil()}
   ${cartaoSugestoes()}
   ${cartaoMetasEdicao()}
   ${cartaoDonos()}
@@ -2337,6 +2389,352 @@ function cartaoContas() {
     ${inv.length ? `<div class="grupo">Investimentos <span class="num">${brl(totalInv)}</span></div>${inv.map((i) => `<div class="mrow"><span>${esc(i.nome)}</span><b class="num">${brl(Number(i.saldo || 0))}</b></div>`).join("")}` : ""}</div>`;
 }
 
+/* ============================ escolha de período e visão Ano ============================ */
+// Tocar no nome do período (Mês, Semana, Ano) abre a lista para escolher direto.
+let PER_SEL = { ano: null, mes: null };
+const anoMin = () => { let m = hojeISO().slice(0, 4); for (const t of D.transacoes) if (t.data.slice(0, 4) < m) m = t.data.slice(0, 4); return Number(m); };
+function escolherPeriodo(tipo) {
+  const hoje = hojeISO(), anoAt = Number(hoje.slice(0, 4)), ymAt = mesDe(hoje);
+  if (tipo === "mes") {
+    const anos = []; for (let a = anoAt; a >= anoMin(); a--) anos.push(a);
+    $("painelC").innerHTML = `<h3>Escolha o mês</h3>${anos.map((a) => `<div class="grupo">${a}</div><div class="ano-meses">${MESES.map((m, i) => { const ym = `${a}-${String(i + 1).padStart(2, "0")}`; return `<button class="${ym === UI.mes ? "on" : ""}" data-m="${ym}" ${ym > ymAt ? "disabled" : ""} onclick="UI.mes=this.dataset.m;fecharPainel();render()">${m.slice(0, 3)}</button>`; }).join("")}</div>`).join("")}
+      <button class="btn sec" onclick="fecharPainel()">Fechar</button>`;
+  } else if (tipo === "ano") {
+    const anos = []; for (let a = anoAt; a >= anoMin(); a--) anos.push(a);
+    $("painelC").innerHTML = `<h3>Escolha o ano</h3><div class="ano-meses">${anos.map((a) => `<button class="${a === UI.ano ? "on" : ""}" data-a="${a}" onclick="UI.ano=Number(this.dataset.a);fecharPainel();render()">${a}</button>`).join("")}</div>
+      <button class="btn sec" onclick="fecharPainel()">Fechar</button>`;
+  } else {
+    // Semanas: escolhe o mês e depois a semana (de segunda a domingo) que começa nele.
+    const ym = PER_SEL.mes || mesDe(UI.semana);
+    const semanas = []; let s = inicioSemana(ym + "-01"); if (mesDe(s) < ym) s = somarDias(s, 7);
+    for (; mesDe(s) === ym && s <= inicioSemana(hoje); s = somarDias(s, 7)) semanas.push(s);
+    $("painelC").innerHTML = `<h3>Escolha a semana</h3>
+      <div class="periodo"><button onclick="PER_SEL.mes='${somarMeses(ym, -1)}';escolherPeriodo('semana')" aria-label="Mês anterior">${ic("esq")}</button><b>${nomeMes(ym)}</b><button onclick="PER_SEL.mes='${somarMeses(ym, 1)}';escolherPeriodo('semana')" aria-label="Próximo mês" ${ym < mesDe(hoje) ? "" : "disabled"}>${ic("dir")}</button></div>
+      ${semanas.length ? semanas.map((w) => `<button class="tx" data-s="${w}" onclick="UI.semana=this.dataset.s;UI.diaSel=null;PER_SEL.mes=null;fecharPainel();render()"><div class="d"><div>${w === UI.semana ? "● " : ""}${ddmm(w)} a ${ddmm(somarDias(w, 6))}</div><small>${w === inicioSemana(hoje) ? "esta semana" : ""}</small></div><b class="num">${brl(totais(entre(w, somarDias(w, 6))).desp)}</b></button>`).join("") : `<div class="vazio">Nenhuma semana neste mês.</div>`}
+      <button class="btn sec" onclick="PER_SEL.mes=null;fecharPainel()">Fechar</button>`;
+  }
+  abrirPainel();
+}
+function mudarAno(n) { const a = UI.ano + n; if (a <= Number(hojeISO().slice(0, 4))) { UI.ano = a; render(); } }
+function telaAno() {
+  const hoje = hojeISO(), anoAt = Number(hoje.slice(0, 4)), a = UI.ano, atual = a === anoAt;
+  // Ano em andamento compara com o mesmo período do ano anterior.
+  const ate = atual ? hoje.slice(5) : "12-31";
+  const txs = entre(`${a}-01-01`, `${a}-${ate}`), t = totais(txs);
+  const tAnt = totais(entre(`${a - 1}-01-01`, `${a - 1}-${ate}`));
+  const temAnt = tAnt.desp > 0 || tAnt.ent > 0;
+  const nMeses = atual ? Number(hoje.slice(5, 7)) : 12;
+  const porMes = MESES.map((m, i) => { const ym = `${a}-${String(i + 1).padStart(2, "0")}`; return { ym, m, v: ym <= mesDe(hoje) ? totais(doMes(ym)).desp : 0, ant: totais(doMes(`${a - 1}-${String(i + 1).padStart(2, "0")}`)).desp }; });
+  const maxM = Math.max(1, ...porMes.map((x) => Math.max(x.v, x.ant)));
+  const maiores = txs.filter((x) => ehMeu(x) && x.direcao === "DEBIT" && TIPO[x.categoria] === "despesa").sort((x, y) => y.valor - x.valor).slice(0, 8);
+  const p = temAnt && tAnt.desp > 0 ? Math.round(((t.desp - tAnt.desp) / tAnt.desp) * 100) : null;
+  const fala = p === null ? falaPrumi("feliz", `${a} sem ano anterior para comparar.`) : p > 5
+    ? falaPrumi("preoc", `${atual ? "Até hoje, " : ""}${a} gastou ${p}% a mais que ${a - 1}${atual ? " no mesmo período" : ""}.`)
+    : falaPrumi("feliz", p < -3 ? `${atual ? "Até hoje, " : ""}${a} gastou ${-p}% a menos que ${a - 1}${atual ? " no mesmo período" : ""}. Tá no prumo.` : `${a} alinhado com ${a - 1}.`);
+  const rotAnt = atual ? `${a - 1} até ${ddmm(hoje)}` : String(a - 1);
+  return `
+  ${fala}
+  ${seletor(String(a), "mudarAno(-1)", "mudarAno(1)", a < anoAt, "escolherPeriodo('ano')")}
+  <div class="tiles">
+    <div class="tile"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${temAnt ? variacaoAno(t.ent, tAnt.ent, true) : ""}</div>
+    <div class="tile"><span>Minhas despesas</span><b class="num">${brlCurto(t.desp)}</b>${temAnt ? variacaoAno(t.desp, tAnt.desp, false) : ""}</div>
+    <div class="tile"><span>Saldo do ano</span><b class="num ${t.ent - t.desp >= 0 ? "up" : "down"}">${brlCurto(t.ent - t.desp)}</b></div>
+    <div class="tile"><span>Despesa por mês</span><b class="num">${brlCurto(t.desp / nMeses)}</b><small>média de ${plural(nMeses, "mês", "meses")}</small></div>
+  </div>
+  <div class="card"><h2>Mês a mês <small>toque para abrir o mês</small></h2>
+    <div class="meses12">${porMes.map((x) => `<button class="dia" data-m="${x.ym}" ${x.ym > mesDe(hoje) ? "disabled" : ""} onclick="UI.mes=this.dataset.m;UI.visao='mes';guardarUI();render();$('app').scrollTop=0" aria-label="${x.m} ${brl(x.v)}"><div style="display:flex;gap:1px;align-items:flex-end;width:100%;justify-content:center;height:118px">${temAnt ? `<div class="col ant" style="height:${(x.ant / maxM) * 118}px;width:40%"></div>` : ""}<div class="col" style="height:${(x.v / maxM) * 118}px;width:${temAnt ? "55%" : "100%"}"></div></div><small>${x.m.slice(0, 1).toUpperCase()}</small></button>`).join("")}</div>
+    ${temAnt ? `<div class="legenda"><span><i class="q"></i>${a}</span><span><i class="q" style="background:var(--card3)"></i>${a - 1}</span></div>` : ""}
+  </div>
+  <div class="card"><h2>Por categoria <small>vs ${esc(rotAnt)}</small></h2>${barrasCategorias(t.cat, tAnt.cat, rotAnt, 0, t.sub, "a" + a)}</div>
+  ${cartaoEssencial(txs)}
+  ${maiores.length ? `<div class="card"><h2>Maiores gastos do ano</h2>${maiores.map((x) => corpoLinha(x, true, "")).join("")}</div>` : ""}`;
+}
+function variacaoAno(atual, ref, maiorEhBom) {
+  if (!ref) return "";
+  const p = Math.round(((atual - ref) / ref) * 100);
+  const bom = maiorEhBom ? p > 0 : p < 0;
+  return `<small class="${p === 0 ? "" : bom ? "up" : "down"}">${p > 0 ? "+" : ""}${p}% vs ano anterior</small>`;
+}
+
+/* ============================ essencial por categoria ============================ */
+// O Lucas define, para cada categoria de despesa, se é essencial, não essencial ou "depende"
+// (aí cada subcategoria tem a sua). Vale sobre o que a IA marcou em cada transação.
+let ESS_CAT = {}, ESS_SUB = {};
+const DEP_ABERTA = new Set();
+const chaveSub = (c, s) => c + "\u0001" + s;
+function essencialDe(t) {
+  if (t.subcategoria && typeof ESS_SUB[chaveSub(t.categoria, t.subcategoria)] === "boolean") return ESS_SUB[chaveSub(t.categoria, t.subcategoria)];
+  if (typeof ESS_CAT[t.categoria] === "boolean") return ESS_CAT[t.categoria];
+  return typeof t.essencial === "boolean" ? t.essencial : null;
+}
+// Definido pelo Lucas para a categoria (ou subcategoria); null se não definiu.
+function essencialDefinido(cat, sub) {
+  if (sub && typeof ESS_SUB[chaveSub(cat, sub)] === "boolean") return ESS_SUB[chaveSub(cat, sub)];
+  return typeof ESS_CAT[cat] === "boolean" ? ESS_CAT[cat] : null;
+}
+const subsDefinidas = (c) => (SUBS[c] || []).filter((s) => typeof ESS_SUB[chaveSub(c, s)] === "boolean");
+function situacaoEss(c) { return typeof ESS_CAT[c] === "boolean" ? (ESS_CAT[c] ? "e" : "n") : DEP_ABERTA.has(c) || subsDefinidas(c).length ? "d" : ""; }
+// Sugestão pela maioria do que já foi marcado nas transações (12 meses).
+function sugestaoEss(c, sub) {
+  const desde = somarDias(hojeISO(), -365); let e = 0, n = 0;
+  for (const t of D.transacoes) if (t.categoria === c && (!sub || t.subcategoria === sub) && t.data >= desde && typeof t.essencial === "boolean") t.essencial ? e++ : n++;
+  if (e + n < 3) return null;
+  const p = e / (e + n);
+  return p >= 0.7 ? { v: true, p } : p <= 0.3 ? { v: false, p: 1 - p } : { v: null, p };
+}
+function telaEssencial() {
+  const cats = (D.categorias || []).filter((c) => c.tipo === "despesa").map((c) => c.nome);
+  const desde = somarDias(hojeISO(), -365), gasto = {};
+  for (const t of D.transacoes) if (t.data >= desde && ehMeu(t) && TIPO[t.categoria] === "despesa" && !ehExtra(t)) gasto[t.categoria] = (gasto[t.categoria] || 0) + assinado(t).v;
+  cats.sort((a, b) => (gasto[b] || 0) - (gasto[a] || 0));
+  const feitas = cats.filter((c) => situacaoEss(c)).length;
+  const faltamSug = cats.filter((c) => !situacaoEss(c) && sugestaoEss(c)?.v != null);
+  const seg = (c, s, v) => `<div class="seg"><button class="e ${v === true ? "on" : ""}" data-c="${esc(c)}" data-s="${esc(s || "")}" onclick="marcarEss(this.dataset.c,this.dataset.s,true)">Essencial</button><button class="n ${v === false ? "on" : ""}" data-c="${esc(c)}" data-s="${esc(s || "")}" onclick="marcarEss(this.dataset.c,this.dataset.s,false)">Não essencial</button>${s ? "" : `<button class="${situacaoEss(c) === "d" ? "on" : ""}" data-c="${esc(c)}" onclick="marcarDepende(this.dataset.c)">Depende</button>`}</div>`;
+  const nota = (sg) => sg ? `<div class="sug">${sg.v === null ? "No histórico está dividido" : `Pelo histórico: ${sg.v ? "essencial" : "não essencial"} (${Math.round(sg.p * 100)}%)`}</div>` : "";
+  return `<button class="voltar" onclick="irPara('perfil')">${ic("esq", 18)} Perfil</button>
+  ${falaPrumi("feliz", "Diga o que é essencial em cada categoria. Se depende, escolha por subcategoria. Isso vale para todo o app, por cima do que a IA marcou em cada compra.")}
+  <div class="card"><h2>Essencial ou não <small>${feitas} de ${cats.length} definidas</small></h2>
+    <div class="xp verde"><i style="width:${cats.length ? (feitas / cats.length) * 100 : 0}%"></i></div>
+    ${faltamSug.length ? `<button class="btn sec" onclick="aceitarSugestoesEss()">Usar a sugestão do histórico nas ${plural(faltamSug.length, "categoria", "categorias")} que faltam</button>` : ""}
+    ${cats.map((c) => {
+      const sit = situacaoEss(c), subs = SUBS[c] || [];
+      return `<div class="ess-cat"><div class="lin"><span>${iconeCat(c)} ${esc(c)}</span><small class="num">${gasto[c] ? brl(gasto[c] / 12) + "/mês" : "sem gasto em 12 meses"}</small></div>
+        ${seg(c, "", sit === "e" ? true : sit === "n" ? false : null)}${sit ? "" : nota(sugestaoEss(c))}
+        ${sit === "d" ? (subs.length ? `<div class="ess-sub">${subs.map((s) => `<div class="lin"><span>${esc(s)}</span></div>${seg(c, s, typeof ESS_SUB[chaveSub(c, s)] === "boolean" ? ESS_SUB[chaveSub(c, s)] : null)}${typeof ESS_SUB[chaveSub(c, s)] === "boolean" ? "" : nota(sugestaoEss(c, s))}`).join("")}</div>` : `<div class="sub">Essa categoria não tem subcategorias. Escolha Essencial ou Não essencial.</div>`) : ""}</div>`;
+    }).join("")}
+  </div>`;
+}
+function guardarEss(c, s, v) {
+  if (s) { if (v === null) delete ESS_SUB[chaveSub(c, s)]; else ESS_SUB[chaveSub(c, s)] = v; const x = (D.subcategorias || []).find((y) => y.categoria === c && y.nome === s); if (x) x.essencial = v; }
+  else { if (v === null) delete ESS_CAT[c]; else ESS_CAT[c] = v; const x = (D.categorias || []).find((y) => y.nome === c); if (x) x.essencial = v; }
+  enviar("essencial", { categoria: c, subcategoria: s || null, valor: v });
+}
+function marcarEss(c, s, v) {
+  const atual = s ? ESS_SUB[chaveSub(c, s)] : ESS_CAT[c];
+  const novo = atual === v ? null : v;
+  guardarEss(c, s, novo);
+  if (!s && novo !== null) DEP_ABERTA.delete(c);
+  registrarUso("essencial", { categoria: c, sub: s || null, valor: novo });
+  const y = $("app").scrollTop; render(); $("app").scrollTop = y;
+}
+function marcarDepende(c) {
+  if (situacaoEss(c) === "d") { DEP_ABERTA.delete(c); for (const s of subsDefinidas(c)) guardarEss(c, s, null); }
+  else { DEP_ABERTA.add(c); if (typeof ESS_CAT[c] === "boolean") guardarEss(c, "", null); }
+  const y = $("app").scrollTop; render(); $("app").scrollTop = y;
+}
+function aceitarSugestoesEss() {
+  let n = 0;
+  for (const c of (D.categorias || []).filter((x) => x.tipo === "despesa").map((x) => x.nome)) {
+    if (situacaoEss(c)) continue;
+    const sg = sugestaoEss(c); if (sg && sg.v !== null) { guardarEss(c, "", sg.v); n++; }
+  }
+  avisar(`${plural(n, "categoria definida", "categorias definidas")}`); render();
+}
+
+/* ============================ fechamento do dia ============================ */
+// O que chegou nos últimos dias (pela data em que entrou no Prumo), com a pré-classificação,
+// esperando a validação do Lucas. Validar grava a revisão (inclusive das que vieram por regra).
+const chegouEm = (t) => (t.criado_em ? new Date(Date.parse(t.criado_em) - 3 * 3600e3).toISOString().slice(0, 10) : null);
+function novosParaValidar() {
+  const desde = somarDias(hojeISO(), -7);
+  return D.transacoes.filter((t) => !REVISADAS.has(t.id) && !t.revisado_em && !String(t.id).startsWith("planilha:") && (chegouEm(t) || "") >= desde);
+}
+function cartaoFechamento() {
+  const ts = novosParaValidar(); if (!ts.length) return "";
+  const hoje = ts.filter((t) => chegouEm(t) === hojeISO()).length;
+  return `<button class="card" style="display:block;width:100%;text-align:left" onclick="irPara('fechamento')"><h2>Fechamento do dia <small>toque para validar</small></h2>
+    <div class="sub">${plural(ts.length, "lançamento novo espera", "lançamentos novos esperam")} sua validação${hoje ? `, ${hoje} de hoje` : ""}.</div></button>`;
+}
+function telaFechamento() {
+  const ts = novosParaValidar().sort((a, b) => (chegouEm(b) || "").localeCompare(chegouEm(a) || "") || (a.data < b.data ? 1 : -1));
+  const ult = (D.fechamentos || [])[0];
+  const topo = `<button class="voltar" onclick="irPara('inicio')">${ic("esq", 18)} Painel</button>`;
+  if (!ts.length) return topo + falaPrumi("feliz", "Nada esperando validação. Os lançamentos novos aparecem aqui com a minha pré-classificação, e o alerta chega por volta das 19h30.") +
+    (ult ? `<div class="sub" style="text-align:center">Último fechamento: ${esc(diaLongo(ult.dia))}, ${plural(ult.total, "lançamento", "lançamentos")}.</div>` : "");
+  const dias = new Map();
+  for (const t of ts) { const d = chegouEm(t); if (!dias.has(d)) dias.set(d, new Map()); const m = dias.get(d), c = nomeConta(t.conta_id); if (!m.has(c)) m.set(c, []); m.get(c).push(t); }
+  FECH_GRUPOS = [];
+  const validaveis = ts.filter((t) => t.categoria);
+  const html = [...dias.entries()].map(([d, contas]) => `<div class="fech-dia">${d === hojeISO() ? "Chegaram hoje" : d === somarDias(hojeISO(), -1) ? "Chegaram ontem" : "Chegaram " + esc(diaLongo(d))}</div>` +
+    [...contas.entries()].map(([c, lst]) => {
+      const i = FECH_GRUPOS.push(lst.filter((t) => t.categoria)) - 1, n = FECH_GRUPOS[i].length;
+      const saidas = lst.filter((t) => t.direcao === "DEBIT").reduce((s, t) => s + t.valor, 0);
+      return `<div class="card"><div class="fech-conta"><b>${esc(c)}</b><small class="faint">${plural(lst.length, "novo", "novos")}${saidas ? " · " + brl(saidas) : ""}</small></div>
+        ${lst.map((t) => corpoLinha(t, true, "")).join("")}
+        ${n ? `<button class="btn sec" style="margin-top:10px" onclick="validarGrupo(${i})">Validar ${n === lst.length ? (n === 1 ? "este" : `os ${n}`) : `os ${n} já classificados`}</button>` : ""}</div>`;
+    }).join("")).join("");
+  return topo + falaPrumi("feliz", `${plural(ts.length, "lançamento novo", "lançamentos novos")} com a minha pré-classificação. Toque num deles para corrigir; o que estiver certo, valide por conta ou tudo de uma vez.`) +
+    html + (validaveis.length > 1 ? `<button class="btn" onclick="validarGrupo(-1)">Validar todos os ${validaveis.length}</button>` : "") +
+    (validaveis.length < ts.length ? `<div class="sub" style="text-align:center;margin-top:8px">Os que estão sem categoria precisam ser abertos um a um.</div>` : "");
+}
+let FECH_GRUPOS = [];
+function validarGrupo(i) {
+  const ts = i < 0 ? novosParaValidar().filter((t) => t.categoria) : (FECH_GRUPOS[i] || []).filter((t) => !t.revisado_em);
+  if (!ts.length) return;
+  confirmarLista(ts, true);
+}
+
+/* ============================ alerta no celular (Web Push) ============================ */
+// O app inscreve o aparelho; o servidor manda o fechamento do dia por volta das 19h30.
+// No iPhone só funciona com o app na tela de início (iOS 16.4 ou mais novo).
+let PUSH = { estado: "?" }; // "?" ainda não sei, "sem" não suporta, "instalar" iPhone fora da tela de início, "negado", "off", "on"
+const ehIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+async function conferirPush() {
+  let e = "off";
+  if (CFG.exemplo) e = PUSH.exemplo ? "on" : "off";
+  else if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) e = ehIOS() && navigator.standalone !== true ? "instalar" : "sem";
+  else if (Notification.permission === "denied") e = "negado";
+  else {
+    try { const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && (await reg.pushManager.getSubscription()); e = sub ? "on" : "off"; } catch (x) { e = "off"; }
+  }
+  if (e !== PUSH.estado) { PUSH.estado = e; if (UI.aba === "perfil") { const y = $("app").scrollTop; render(); $("app").scrollTop = y; } }
+}
+function b64urlBytes(s) { const b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); }
+async function ativarAlerta(btn) {
+  btn.disabled = true;
+  try {
+    if (CFG.exemplo) { PUSH.exemplo = true; await conferirPush(); avisar("Modo exemplo: alerta simulado"); return; }
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { avisar("Sem permissão para notificações"); await conferirPush(); return; }
+    const reg = await navigator.serviceWorker.register("sw.js");
+    await navigator.serviceWorker.ready;
+    const { chave } = await api("push_chave");
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) await sub.unsubscribe().catch(() => {}); // a chave do servidor pode ter mudado
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlBytes(chave) });
+    await api("push_inscrever", { sub: sub.toJSON() });
+    registrarUso("alerta", { ligou: true });
+    avisar("Alerta ligado"); await conferirPush();
+  } catch (e) { avisar(e.message || "Não consegui ligar o alerta"); }
+  finally { if (btn.isConnected) btn.disabled = false; }
+}
+async function testarAlerta(btn) {
+  btn.disabled = true;
+  try {
+    if (CFG.exemplo) { avisar("Modo exemplo: no aparelho de verdade chega uma notificação"); return; }
+    const r = await api("push_teste");
+    avisar(r.enviados ? "Enviado. Deve chegar em instantes" : "Não consegui entregar. Ative de novo");
+  } catch (e) { avisar(e.message); }
+  finally { if (btn.isConnected) btn.disabled = false; }
+}
+async function desligarAlerta(btn) {
+  if (!doisToques(btn)) return;
+  btn.disabled = true;
+  try {
+    if (CFG.exemplo) PUSH.exemplo = false;
+    else {
+      const reg = await navigator.serviceWorker.getRegistration(), sub = reg && (await reg.pushManager.getSubscription());
+      if (sub) { await api("push_remover", { endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
+    }
+    registrarUso("alerta", { ligou: false });
+    avisar("Alerta desligado"); await conferirPush();
+  } catch (e) { avisar(e.message); btn.disabled = false; }
+}
+function cartaoAlerta() {
+  const e = PUSH.estado;
+  const corpo = {
+    "?": `<div class="sub">Conferindo este aparelho...</div>`,
+    sem: `<div class="sub">Este navegador não recebe notificações. No celular, use o app instalado na tela de início.</div>`,
+    instalar: `<div class="sub">No iPhone o alerta só funciona com o Prumo na tela de início: abra no Safari, toque em Compartilhar e em "Adicionar à Tela de Início". Depois abra pelo ícone e volte aqui. Precisa do iOS 16.4 ou mais novo.</div>`,
+    negado: `<div class="sub">As notificações do Prumo estão bloqueadas. Libere nos Ajustes do aparelho (Notificações, Prumo) e volte aqui.</div>`,
+    off: `<div class="sub">Todo dia, por volta das 19h30, chega uma notificação com os lançamentos novos de cada cartão e conta, já pré-classificados, para você validar.</div>
+      <button class="btn" onclick="ativarAlerta(this)">Ativar alerta neste aparelho</button>`,
+    on: `<div class="alerta-ok">${ic("revisar", 18)} Ligado neste aparelho. Chega por volta das 19h30.</div>
+      <div class="lado"><button class="btn sec" onclick="testarAlerta(this)">Mandar um teste</button><button class="btn perigo" onclick="desligarAlerta(this)">Desligar</button></div>`,
+  }[e];
+  const ult = (D.fechamentos || [])[0];
+  return `<div class="card"><h2>Fechamento do dia <small>alerta no celular</small></h2>${corpo}
+    ${ult ? `<div class="sub" style="margin-top:10px">Último: ${esc(diaLongo(ult.dia))}, ${plural(ult.total, "lançamento", "lançamentos")}.</div>` : ""}
+    <button class="btn sec" onclick="irPara('fechamento')">Ver o que espera validação</button></div>`;
+}
+function cartaoEssencialPerfil() {
+  const cats = (D.categorias || []).filter((c) => c.tipo === "despesa").map((c) => c.nome);
+  const feitas = cats.filter((c) => situacaoEss(c)).length;
+  return `<button class="card" style="display:block;width:100%;text-align:left" onclick="irPara('essencial')"><h2>Essencial ou não <small>${feitas} de ${cats.length} categorias</small></h2>
+    <div class="sub">Defina o que é essencial em cada categoria de gasto (ou por subcategoria, quando depende).</div></button>`;
+}
+
+/* ============================ Investimentos ============================ */
+const TIPO_INV = { FIXED_INCOME: "Renda fixa", MUTUAL_FUND: "Fundos", EQUITY: "Ações", ETF: "ETF", COE: "COE", SECURITY: "Previdência e títulos", OTHER: "Outros" };
+const SUBTIPO_INV = { CDB: "CDB", LCI: "LCI", LCA: "LCA", LC: "LC", CRI: "CRI", CRA: "CRA", DEBENTURES: "Debêntures", TREASURY: "Tesouro Direto", LIG: "LIG", LF: "LF", INVESTMENT_FUND: "Fundo de investimento", STOCK_FUND: "Fundo de ações", MULTIMARKET_FUND: "Multimercado", FIXED_INCOME_FUND: "Fundo de renda fixa", REAL_ESTATE_FUND: "Fundo imobiliário", PENSION: "Previdência", RETIREMENT: "Previdência", STOCK: "Ação", BDR: "BDR" };
+const CORES_INV = ["var(--acc)", "var(--green)", "var(--gold)", "#7FB2FF", "#C59BFF", "var(--down)", "var(--dim)"];
+const numOuNada = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+function pctBR(v, casas = 2) { return v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }) + "%"; }
+function instDoInvest(i) {
+  const it = (D.itens || []).find((x) => x.id === i.item_id);
+  const n = it && it.instituicao && !/pluggy/i.test(it.instituicao) ? it.instituicao : (i.dados && i.dados.institution && i.dados.institution.name) || "";
+  return n || "Outra instituição";
+}
+// Patrimônio por dia: soma do último saldo conhecido de cada investimento até aquele dia.
+function seriePatrimonio() {
+  const h = (D.investimentosHistorico || []).slice().sort((a, b) => (a.dia < b.dia ? -1 : 1));
+  const ult = new Map(), dias = [];
+  for (const x of h) { ult.set(x.investimento_id, Number(x.saldo || 0)); if (dias.length && dias[dias.length - 1].dia === x.dia) dias.pop(); dias.push({ dia: x.dia, v: [...ult.values()].reduce((s, v) => s + v, 0) }); }
+  return dias;
+}
+function telaInvest() {
+  const inv = (D.investimentos || []).filter((i) => Number(i.saldo || 0) !== 0 || (i.dados && i.dados.status !== "TOTAL_WITHDRAWAL"));
+  const total = inv.reduce((s, i) => s + Number(i.saldo || 0), 0);
+  // Aportes e resgates: transações da categoria Investimentos (saída = aporte, entrada = resgate).
+  const mov = new Map(), ymAt = mesDe(hojeISO());
+  for (let k = 11; k >= 0; k--) mov.set(somarMeses(ymAt, -k), { ap: 0, rs: 0 });
+  for (const t of D.transacoes) { const m = mov.get(mesDe(t.data)); if (!m || t.categoria !== "Investimentos") continue; if (t.direcao === "DEBIT") m.ap += t.valor; else m.rs += t.valor; }
+  const movs = [...mov.entries()].filter(([, m]) => m.ap || m.rs).reverse();
+  const totAp = movs.reduce((s, [, m]) => s + m.ap, 0), totRs = movs.reduce((s, [, m]) => s + m.rs, 0);
+  const cartaoMov = movs.length ? `<div class="card"><h2>Aportes e resgates <small>12 meses</small></h2>
+    <div class="tiles"><div class="tile"><span>Aportes</span><b class="num">${brlCurto(totAp)}</b></div><div class="tile"><span>Resgates</span><b class="num up">${brlCurto(totRs)}</b></div></div>
+    <table class="tab"><tr><th>Mês</th><th>Aportes</th><th>Resgates</th><th>Líquido</th></tr>${movs.map(([ym, m]) => `<tr><td>${esc(nomeMes(ym).replace(/ \d{4}$/, "").slice(0, 3))}/${ym.slice(2, 4)}</td><td class="num">${brl(m.ap)}</td><td class="num">${brl(m.rs)}</td><td class="num ${m.ap - m.rs >= 0 ? "up" : "down"}">${brl(m.ap - m.rs)}</td></tr>`).join("")}</table></div>` : "";
+  if (!inv.length) return falaPrumi("dorme", "Os bancos ainda não mandaram seus investimentos pela conexão. Assim que a Pluggy trouxer as posições (BTG e outros), elas aparecem aqui com a evolução dia a dia.") + cartaoMov;
+  const grupo = (f) => { const m = new Map(); for (const i of inv) { const k = f(i); m.set(k, (m.get(k) || 0) + Number(i.saldo || 0)); } return [...m.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]); };
+  const porTipo = grupo((i) => TIPO_INV[i.tipo] || (i.tipo ? i.tipo : "Outros")), porInst = grupo(instDoInvest);
+  const barra = (lst) => `<div class="inv-bar">${lst.map(([, v], k) => `<i style="width:${(v / total) * 100}%;background:${CORES_INV[k % CORES_INV.length]}"></i>`).join("")}</div>
+    <div class="inv-leg">${lst.map(([n, v], k) => `<span><i style="background:${CORES_INV[k % CORES_INV.length]}"></i>${esc(n)}</span><small class="num">${pctBR((v / total) * 100, 1)}</small><b class="num">${brl(v)}</b>`).join("")}</div>`;
+  // Evolução
+  const serie = seriePatrimonio();
+  let evol = "";
+  if (serie.length >= 2) {
+    const ult = serie[serie.length - 1], ref30 = [...serie].reverse().find((x) => x.dia <= somarDias(ult.dia, -30)) || serie[0];
+    const porMes = new Map(); for (const x of serie) porMes.set(mesDe(x.dia), x.v);
+    const pts = [...porMes.entries()].slice(-12), max = Math.max(1, ...pts.map(([, v]) => v)), min = Math.min(...pts.map(([, v]) => v));
+    const base = Math.max(0, min - (max - min) * 0.5);
+    const dif = ult.v - ref30.v;
+    evol = `<div class="card"><h2>Evolução <small>desde ${ddmm(ref30.dia)}</small></h2>
+      <div class="sub">Variação: <b class="num ${dif >= 0 ? "up" : "down"}">${dif >= 0 ? "+ " : "− "}${brl(Math.abs(dif))}</b>${ref30.v ? ` (${pctBR((dif / ref30.v) * 100)})` : ""}. Inclui aportes e resgates do período.</div>
+      ${pts.length >= 2 ? `<div class="meses12" style="grid-template-columns:repeat(${pts.length},1fr)">${pts.map(([ym, v]) => `<div class="dia"><div class="col" style="height:${Math.max(2, ((v - base) / (max - base)) * 118)}px"></div><small>${MESES[Number(ym.slice(5)) - 1].slice(0, 3)}</small></div>`).join("")}</div>` : ""}</div>`;
+  } else evol = `<div class="sub" style="text-align:center;margin-top:10px">A evolução do patrimônio aparece a partir do segundo dia com saldos guardados.</div>`;
+  const ativos = inv.slice().sort((a, b) => Number(b.saldo || 0) - Number(a.saldo || 0)).map((i) => {
+    const d = i.dados || {}, saldo = Number(i.saldo || 0);
+    const aplicado = numOuNada(d.amountOriginal), lucro = numOuNada(d.amountProfit) ?? (aplicado !== null ? saldo - aplicado : null);
+    const taxa = numOuNada(d.rate), tipoTaxa = d.rateType ? String(d.rateType).replace(/_/g, " ") : "", fixa = numOuNada(d.fixedAnnualRate);
+    const r12 = numOuNada(d.lastTwelveMonthsRate), rMes = numOuNada(d.lastMonthRate);
+    const venc = typeof d.dueDate === "string" ? d.dueDate.slice(0, 10) : null;
+    const campos = [
+      aplicado !== null ? ["Valor aplicado", brl(aplicado)] : null,
+      lucro !== null ? ["Rendimento", `<span class="${lucro >= 0 ? "up" : "down"}">${brl(lucro)}</span>`] : null,
+      taxa !== null ? ["Taxa", `${pctBR(taxa)} ${esc(tipoTaxa)}${fixa ? ` + ${pctBR(fixa)} a.a.` : ""}`] : fixa !== null ? ["Taxa", `${pctBR(fixa)} a.a.`] : null,
+      rMes !== null ? ["Último mês", pctBR(rMes)] : null,
+      r12 !== null ? ["12 meses", pctBR(r12)] : null,
+      venc ? ["Vencimento", `${venc.slice(8, 10)}/${venc.slice(5, 7)}/${venc.slice(0, 4)}`] : null,
+      d.issuer ? ["Emissor", esc(d.issuer)] : null,
+      ["Atualizado", i.atualizado_em ? new Date(i.atualizado_em).toLocaleDateString("pt-BR") : "?"],
+    ].filter(Boolean);
+    const rotTipo = [SUBTIPO_INV[d.subtype] || TIPO_INV[i.tipo] || i.tipo, instDoInvest(i)].filter(Boolean).map(esc).join(" · ");
+    return `<details class="ativo"><summary><span>${esc(i.nome)}<small>${rotTipo}</small></span><b class="num">${brl(saldo)}${lucro !== null ? `<small class="${lucro >= 0 ? "up" : "down"}">${lucro >= 0 ? "+" : ""}${brl(lucro)}</small>` : ""}</b></summary>
+      <div class="det">${campos.map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join("")}</div></details>`;
+  }).join("");
+  const lucroTot = inv.reduce((s, i) => { const d = i.dados || {}; const l = numOuNada(d.amountProfit) ?? (numOuNada(d.amountOriginal) !== null ? Number(i.saldo || 0) - Number(d.amountOriginal) : null); return l === null ? s : s + l; }, 0);
+  const atual = inv.map((i) => i.atualizado_em).filter(Boolean).sort().pop();
+  return `<div class="card"><h2>Patrimônio investido <small>${atual ? "atualizado " + new Date(atual).toLocaleDateString("pt-BR") : ""}</small></h2>
+      <div class="inv-tot num">${brl(total)}</div>
+      ${lucroTot ? `<div class="sub">Rendimento acumulado informado pelos bancos: <b class="num ${lucroTot >= 0 ? "up" : "down"}">${brl(lucroTot)}</b></div>` : ""}
+      <div class="sub">${plural(inv.length, "aplicação", "aplicações")} em ${plural(porInst.length, "instituição", "instituições")}.</div></div>
+    ${evol}
+    <div class="card"><h2>Por tipo</h2>${barra(porTipo)}</div>
+    ${porInst.length > 1 ? `<div class="card"><h2>Por instituição</h2>${barra(porInst)}</div>` : ""}
+    <div class="card"><h2>Aplicações <small>toque para ver detalhes</small></h2>${ativos}</div>
+    ${cartaoMov}`;
+}
+
 /* ============================ Conexão ============================ */
 function telaConexao(dentro) {
   return `
@@ -2374,7 +2772,7 @@ function sair(btn) {
 
 /* ============================ modo exemplo ============================ */
 // Dados inventados, só para ver as telas antes de configurar o servidor. Nada é salvo.
-function usarExemplo() { CFG = { exemplo: true }; JOGO_VISTO = null; prepararDados(gerarExemplo()); guardarJogo(jogo()); irPara("inicio"); avisar("Modo exemplo: dados inventados"); }
+function usarExemplo() { CFG = { exemplo: true }; PUSH.estado = "?"; JOGO_VISTO = null; prepararDados(gerarExemplo()); guardarJogo(jogo()); irPara("inicio"); avisar("Modo exemplo: dados inventados"); }
 function gerarExemplo() {
   let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const cats = [["Supermercado","despesa"],["Alimentação","despesa"],["Transporte","despesa"],["Moradia","despesa"],["Contas de Casa","despesa"],["Saúde","despesa"],["Educação","despesa"],["Diversão","despesa"],["Coisas para casa","despesa"],["Vestuário","despesa"],["Presentes","despesa"],["Gatos","despesa"],["Outros","despesa"],["Salário","receita"],["Rendimentos","receita"],["Reembolso","receita"],["Benefícios","receita"],["Outras receitas","receita"],["Transferência entre contas","neutro"],["Pagamento de fatura","neutro"],["Investimentos","neutro"]].map(([nome, tipo], i) => ({ nome, tipo, ordem: i }));
@@ -2409,14 +2807,26 @@ function gerarExemplo() {
     const dia = d.slice(8);
     if (dia === "05") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "SALARIO", valor: 14500, direcao: "CREDIT", status: "POSTED", categoria: "Salário" });
     if (dia === "10") { tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "ALUGUEL", valor: 3200, direcao: "DEBIT", status: "POSTED", categoria: "Moradia" }); tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "c6c", data: d, descricao: "PAGAMENTO FATURA C6", valor: 2800, direcao: "DEBIT", status: "POSTED", categoria: "Pagamento de fatura" }); }
+    if (dia === "06") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "btg", data: d, descricao: "APLICACAO CDB", valor: 1500, direcao: "DEBIT", status: "POSTED", categoria: "Investimentos", origem_categoria: "regra" });
     if (dia === "15") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "EDP ESCELSA", valor: 280 + Math.round(rnd() * 90), direcao: "DEBIT", status: "POSTED", categoria: "Contas de Casa", subcategoria: "Energia", essencial: true, origem_categoria: "regra" });
   }
   // Reembolso da empresa no Itaú que bate com as duas compras mais antigas em aberto
   const abertas = tx.filter((t) => t.titular === "Empresa" && !t.acertado_em).sort((a, b) => (a.data < b.data ? -1 : 1)).slice(0, 2);
   if (abertas.length === 2) tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: somarDias(hoje, -2), descricao: "TED RECEBIDA EMPRESA", valor: Math.round((abertas[0].valor + abertas[1].valor) * 100) / 100, direcao: "CREDIT", status: "POSTED", categoria: "Reembolso", origem_categoria: "regra" });
   tx.sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : b.codigo - a.codigo));
+  // Chegada no Prumo: um dia depois da compra (as de hoje, hoje).
+  for (const t of tx) t.criado_em = (t.data >= hoje ? hoje : somarDias(t.data, 1)) + "T21:00:00Z";
+  const investimentos = [
+    { id: "i1", item_id: "btg", nome: "CDB BTG Pactual 2028", tipo: "FIXED_INCOME", saldo: 42380.12, atualizado_em: new Date().toISOString(), dados: { subtype: "CDB", amountOriginal: 38000, amountProfit: 4380.12, rate: 104, rateType: "CDI", dueDate: "2028-03-15T00:00:00Z", issuer: "Banco BTG Pactual", lastMonthRate: 0.92, lastTwelveMonthsRate: 11.8 } },
+    { id: "i2", item_id: "btg", nome: "Tesouro Selic 2029", tipo: "FIXED_INCOME", saldo: 18500, atualizado_em: new Date().toISOString(), dados: { subtype: "TREASURY", amountOriginal: 17200, rate: 100, rateType: "SELIC", fixedAnnualRate: 0.05, dueDate: "2029-03-01T00:00:00Z" } },
+    { id: "i3", item_id: "btg", nome: "BTG Pactual Crédito Corporativo", tipo: "MUTUAL_FUND", saldo: 12750.4, atualizado_em: new Date().toISOString(), dados: { subtype: "FIXED_INCOME_FUND", amountOriginal: 12000, lastTwelveMonthsRate: 12.4 } },
+    { id: "i4", item_id: "nu", nome: "Caixinha Nubank", tipo: "FIXED_INCOME", saldo: 6300, atualizado_em: new Date().toISOString(), dados: { subtype: "CDB", rate: 100, rateType: "CDI" } },
+  ];
+  const investimentosHistorico = [];
+  for (let i = 120; i >= 0; i -= 3) for (const v of investimentos) investimentosHistorico.push({ investimento_id: v.id, dia: somarDias(hoje, -i), saldo: Math.round(v.saldo * (1 - i * 0.0004) * 100) / 100 });
+  const fechamentos = [{ dia: somarDias(hoje, -1), enviado_em: somarDias(hoje, -1) + "T22:31:00Z", total: 6, resumo: {} }];
   const diario = []; for (let i = 1; i <= 5; i++) diario.push({ dia: somarDias(hoje, -i), zerou: true });
-  return { geradoEm: new Date().toISOString(), contas, investimentos: [{ id: "i1", nome: "CDB BTG", saldo: 42000 }, { id: "i2", nome: "Tesouro Selic", saldo: 18500 }], categorias: cats, subcategorias, itens: [],
+  return { geradoEm: new Date().toISOString(), contas, investimentos, investimentosHistorico, fechamentos, categorias: cats, subcategorias, itens: [{ id: "btg", instituicao: "BTG" }, { id: "nu", instituicao: "Nubank" }],
     titulares, regrasTitular: [{ tipo: "cartao", valor: "2290", titular: "Ana" }], metas: [{ categoria: "Alimentação", teto: 1500 }, { categoria: "Vestuário", teto: 400 }], diario, transacoes: tx };
 }
 async function exemploApi(acao, c) {
@@ -2431,7 +2841,8 @@ async function exemploApi(acao, c) {
   if (acao === "acertar") return { acertadas: c.ids.length, acertado_em: c.desfazer ? null : new Date().toISOString() };
   if (acao === "meta") return { ok: true };
   if (acao === "pessoa") { D.titulares.push({ nome: c.nome, tipo: c.tipo, ordem: 50 }); return { ok: true }; }
-  if (acao === "dia" || acao === "sincronizar" || acao === "uso" || acao === "nova_categoria") return {};
+  if (acao === "dia" || acao === "sincronizar" || acao === "uso" || acao === "nova_categoria" || acao === "essencial" || acao === "push_inscrever" || acao === "push_remover") return { ok: true };
+  if (acao === "push_teste") return { aparelhos: 1, enviados: 1 };
   if (acao === "sugestoes") return { resumo: "Exemplo: você passa a maior parte do tempo no Detalhamento e reclassifica muito Alimentação.", sugestoes: [{ titulo: "Atalho para A revisar", motivo: "Exemplo: você abriu A revisar em 9 de 10 dias." }, { titulo: "Regra para iFood", motivo: "Exemplo: corrigiu a IA 6 vezes no mesmo estabelecimento." }], uso: { dias: 10, eventos: 240 } };
   throw new Error("Ação indisponível no modo exemplo");
 }
@@ -2442,6 +2853,15 @@ try {
   if (localStorage.getItem("prumo_abertura_dia") === hojeISO()) { SPLASH.fechado = true; $("splash").remove(); }
   else localStorage.setItem("prumo_abertura_dia", hojeISO());
 } catch (e) {}
+// Aberto pelo alerta do fechamento (?tela=fechamento) ou com o app já aberto (mensagem do sw.js).
+(function telaDoEndereco() {
+  const q = new URLSearchParams(location.search), t = q.get("tela");
+  if (t === "fechamento") { UI.aba = "fechamento"; SPLASH.fechado = true; $("splash") && $("splash").remove(); history.replaceState(null, "", location.pathname); }
+})();
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js").then(conferirPush, conferirPush);
+  navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.tela === "fechamento" && D) irPara("fechamento"); });
+} else conferirPush();
 montarSplash();
 render();
 if (configurado() && !CFG.exemplo) atualizar(); else prontoSplash();
