@@ -4,7 +4,7 @@
 //   POST /functions/v1/api  { "acao": "categoria", "id": "...", "categoria": "Mercado", "regra": true }
 //   POST /functions/v1/api  { "acao": "titular", "id": "...", "titular": "Empresa", "regra": "padrao" | "cartao" | null }
 //   POST /functions/v1/api  { "acao": "cartao", "final": "1234", "titular": "Empresa" }
-//   POST /functions/v1/api  { "acao": "confirmar", "ids": ["..."] }
+//   POST /functions/v1/api  { "acao": "confirmar", "ids": ["..."], "todas": false }
 //   POST /functions/v1/api  { "acao": "aplicar", "ids": ["..."], "categoria": "Supermercado", "subcategoria": null, "essencial": true }
 //   POST /functions/v1/api  { "acao": "analise", "resumo": { ... } }
 //   POST /functions/v1/api  { "acao": "acertar", "ids": ["..."], "desfazer": false }
@@ -17,6 +17,11 @@
 //   POST /functions/v1/api  { "acao": "sugestoes" }
 //   POST /functions/v1/api  { "acao": "nova_categoria", "nome": "Pets", "tipo": "despesa", "icone": "🐶" }
 //   POST /functions/v1/api  { "acao": "nova_categoria", "categoria": "Pets", "subcategoria": "Ração" }
+//   POST /functions/v1/api  { "acao": "essencial", "categoria": "Saúde", "subcategoria": null, "valor": true }
+//   POST /functions/v1/api  { "acao": "push_chave" }  -> chave pública para inscrever o aparelho
+//   POST /functions/v1/api  { "acao": "push_inscrever", "sub": { "endpoint": "...", "keys": { ... } } }
+//   POST /functions/v1/api  { "acao": "push_remover", "endpoint": "..." }
+//   POST /functions/v1/api  { "acao": "push_teste" }  -> manda agora o fechamento do dia (sem gravar)
 //   POST /functions/v1/api  { "acao": "sincronizar" }
 //   POST /functions/v1/api  { "acao": "historico_remover", "ids": ["planilha:..."] }  (só ids da planilha)
 //   POST /functions/v1/api  { "acao": "historico", "linhas": [{ "id": "planilha:...", "conta": "...", "data": "2025-01-31", ... }] }
@@ -28,6 +33,7 @@ import { hojeBrasilia, somarDias } from "../_shared/datas.ts";
 import { analisarComIA } from "../_shared/analise.ts";
 import { sugerirMelhorias } from "../_shared/sugestoes.ts";
 import { lerExtrato } from "../_shared/extrato.ts";
+import { chavePublicaPush, enviarPush, inscreverPush, inscricaoValida, removerPush } from "../_shared/push.ts";
 import {
   acertar,
   aplicarCategoria,
@@ -37,6 +43,7 @@ import {
   confirmarLote,
   corrigirCategoria,
   dadosDoApp,
+  definirEssencial,
   importarHistorico,
   removerHistorico,
   expurgar,
@@ -64,6 +71,7 @@ function resposta(corpo: unknown, status = 200): Response {
 }
 
 class ErroDoUsuario extends Error {}
+const TIPOS_DESPESA = new Set(["despesa"]);
 const exigir = (cond: unknown, msg: string) => {
   if (!cond) throw new ErroDoUsuario(msg);
 };
@@ -115,7 +123,7 @@ async function executar(c: any) {
 
     case "confirmar": {
       exigir(Array.isArray(c.ids) && c.ids.length && c.ids.length <= 2000 && c.ids.every((x: unknown) => typeof x === "string"), "Nada para confirmar");
-      return await confirmarLote(sb, c.ids);
+      return await confirmarLote(sb, c.ids, c.todas === true);
     }
 
     case "aplicar": {
@@ -242,6 +250,31 @@ async function executar(c: any) {
       exigir(Array.isArray(c.ids) && c.ids.length && c.ids.length <= 100, "Mande de 1 a 100 ids");
       exigir(c.ids.every((id: unknown) => typeof id === "string" && id.startsWith("planilha:") && id.length <= 80), "Id inválido");
       return await removerHistorico(sb, c.ids);
+    }
+
+    case "essencial": {
+      exigir(TIPOS_DESPESA.has((await tiposDeCategoria(sb))[c.categoria]), "Categoria inválida");
+      exigir(c.valor === true || c.valor === false || c.valor === null, "Valor inválido");
+      const sub = typeof c.subcategoria === "string" && c.subcategoria ? c.subcategoria.slice(0, 60) : null;
+      return await definirEssencial(sb, c.categoria, sub, c.valor);
+    }
+
+    case "push_chave":
+      return { chave: await chavePublicaPush(sb) };
+
+    case "push_inscrever":
+      exigir(inscricaoValida(c.sub), "Inscrição do aparelho inválida");
+      return await inscreverPush(sb, c.sub);
+
+    case "push_remover":
+      exigir(typeof c.endpoint === "string" && c.endpoint.length <= 900, "Aparelho inválido");
+      return await removerPush(sb, c.endpoint);
+
+    case "push_teste": {
+      // Mostra como ficaria o fechamento agora, sem marcar o dia como fechado.
+      const r = await enviarPush(sb, { titulo: "Prumo: alerta ligado", corpo: "É assim que o fechamento do dia vai chegar, por volta das 19h30.", url: "./?tela=fechamento", tag: "teste" });
+      exigir(r.aparelhos, "Nenhum aparelho inscrito. Ative o alerta primeiro");
+      return r;
     }
 
     case "sincronizar":

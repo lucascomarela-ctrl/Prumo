@@ -53,6 +53,8 @@ export interface PluggyInvestimento {
   name: string;
   type?: string | null;
   balance?: number | null;
+  // Demais campos (rentabilidade, valor aplicado, vencimento, taxa, emissor...) vão inteiros para `dados`.
+  [campo: string]: unknown;
 }
 
 export class Pluggy {

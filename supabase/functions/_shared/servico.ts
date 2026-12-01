@@ -7,6 +7,7 @@ import { Extrato, idContaExtrato } from "./extrato.ts";
 import { categorizarComIA, type ItemParaIA, type SugestaoIA } from "./ia.ts";
 import { linhaConta, linhaTransacao, Pluggy, PluggyTransacao } from "./pluggy.ts";
 import { contaComTitular, RegraTitular, sugerirTitular } from "./titular.ts";
+import { hojeBrasilia } from "./datas.ts";
 
 export function env(nome: string, obrigatoria = true): string {
   const v = Deno.env.get(nome) ?? "";
@@ -89,10 +90,17 @@ export async function atualizarItem(sb: SupabaseClient, p: Pluggy, itemId: strin
           nome: i.name,
           tipo: i.type ?? null,
           saldo: i.balance ?? null,
+          dados: i,
           atualizado_em: new Date().toISOString(),
         })),
       ),
       "gravar investimentos",
+    );
+    // Uma foto por dia (Brasília) do saldo de cada investimento, para a evolução do patrimônio.
+    const dia = hojeBrasilia();
+    verificar(
+      await sb.from("investimentos_historico").upsert(invest.map((i) => ({ investimento_id: i.id, dia, saldo: i.balance ?? null }))),
+      "gravar histórico dos investimentos",
     );
   }
   return contas;
@@ -503,16 +511,18 @@ export async function corrigirCategoria(
 // Tudo o que o app precisa para montar as telas. O app calcula os painéis no aparelho,
 // então novas visões não exigem mudar o servidor.
 export async function dadosDoApp(sb: SupabaseClient, desde: string) {
-  const [contas, investimentos, categorias, itens, subcategorias, titulares, regrasTitular, metas, diario] = await Promise.all([
+  const [contas, investimentos, categorias, itens, subcategorias, titulares, regrasTitular, metas, diario, invHist, fechamentos] = await Promise.all([
     sb.from("contas").select("id, tipo, subtipo, nome, instituicao, saldo, atualizado_em"),
-    sb.from("investimentos").select("id, item_id, nome, tipo, saldo, atualizado_em"),
-    sb.from("categorias").select("nome, tipo, ordem, icone").order("ordem"),
+    sb.from("investimentos").select("id, item_id, nome, tipo, saldo, dados, atualizado_em"),
+    sb.from("categorias").select("nome, tipo, ordem, icone, essencial").order("ordem"),
     sb.from("itens").select("id, instituicao, status, atualizado_em"),
-    sb.from("subcategorias").select("categoria, nome").order("categoria").order("nome"),
+    sb.from("subcategorias").select("categoria, nome, essencial").order("categoria").order("nome"),
     sb.from("titulares").select("nome, tipo, ordem").order("ordem").order("nome"),
     sb.from("regras_titular").select("tipo, valor, titular"),
     sb.from("metas").select("categoria, teto"),
     sb.from("diario").select("dia, zerou").gte("dia", desde).order("dia"),
+    sb.from("investimentos_historico").select("investimento_id, dia, saldo").gte("dia", desde).order("dia").limit(20000),
+    sb.from("fechamentos").select("dia, enviado_em, total, resumo").order("dia", { ascending: false }).limit(14),
   ]);
 
   // O PostgREST devolve no máximo 1000 linhas por página.
@@ -521,7 +531,7 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string) {
     const pagina = verificar(
       await sb
         .from("transacoes")
-        .select("id, codigo, conta_id, data, descricao, valor, direcao, status, categoria, subcategoria, essencial, grupo, origem_categoria, parcela, final_cartao, titular, origem_titular, acertado_em, revisado_em, expurgado")
+        .select("id, codigo, conta_id, data, descricao, valor, direcao, status, categoria, subcategoria, essencial, grupo, origem_categoria, parcela, final_cartao, titular, origem_titular, acertado_em, revisado_em, expurgado, criado_em")
         .gte("data", desde)
         .order("data", { ascending: false })
         .order("codigo", { ascending: false })
@@ -543,6 +553,8 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string) {
     regrasTitular: verificar(regrasTitular, "listar regras de titular"),
     metas: verificar(metas, "listar metas"),
     diario: verificar(diario, "listar diário"),
+    investimentosHistorico: verificar(invHist, "listar histórico dos investimentos"),
+    fechamentos: verificar(fechamentos, "listar fechamentos"),
     transacoes,
   };
 }
@@ -691,7 +703,8 @@ export async function aplicarCategoria(
 }
 
 // Confirma de uma vez as categorias sugeridas pela IA (só as que ainda são da IA).
-export async function confirmarLote(sb: SupabaseClient, ids: string[]) {
+// Com `todas` (validação do fechamento do dia), grava também a revisão das que vieram por regra.
+export async function confirmarLote(sb: SupabaseClient, ids: string[], todas = false) {
   const agora = new Date().toISOString();
   let n = 0;
   for (let i = 0; i < ids.length; i += 200) {
@@ -700,6 +713,13 @@ export async function confirmarLote(sb: SupabaseClient, ids: string[]) {
       "confirmar em lote",
     ) as Array<{ id: string }>;
     n += r.length;
+    if (todas) {
+      const outras = verificar(
+        await sb.from("transacoes").update({ revisado_em: agora }).in("id", ids.slice(i, i + 200)).is("revisado_em", null).not("categoria", "is", null).select("id"),
+        "validar em lote",
+      ) as Array<{ id: string }>;
+      n += outras.length;
+    }
   }
   return { confirmadas: n, revisado_em: agora };
 }
@@ -785,4 +805,14 @@ export async function novaCategoria(sb: SupabaseClient, nome: string, tipo: "des
 export async function novaSubcategoria(sb: SupabaseClient, categoria: string, nome: string) {
   verificar(await sb.from("subcategorias").upsert({ categoria, nome }, { onConflict: "categoria,nome" }), "gravar subcategoria");
   return { categoria, nome };
+}
+
+// Essencial definido pelo Lucas para a categoria inteira ou para uma subcategoria (null = não definido).
+export async function definirEssencial(sb: SupabaseClient, categoria: string, subcategoria: string | null, valor: boolean | null) {
+  if (subcategoria) {
+    verificar(await sb.from("subcategorias").upsert({ categoria, nome: subcategoria, essencial: valor }, { onConflict: "categoria,nome" }), "gravar essencial da subcategoria");
+  } else {
+    verificar(await sb.from("categorias").update({ essencial: valor }).eq("nome", categoria), "gravar essencial da categoria");
+  }
+  return { ok: true };
 }

@@ -3,9 +3,11 @@
 // POST /functions/v1/sync                       -> sincroniza todos os itens e categoriza
 // POST /functions/v1/sync {"acao":"configurar"} -> registra os webhooks na Pluggy
 // POST /functions/v1/sync {"acao":"categorizar"} -> só dono e categoria das pendentes
+// POST /functions/v1/sync {"acao":"fechamento"}  -> alerta do fechamento do dia no celular (1 por dia)
 //
 // Exige o cabeçalho X-Prumo-Segredo. Chamado pelo GitHub Actions.
 
+import { fechamentoDoDia } from "../_shared/push.ts";
 import { atribuirTitulares, banco, categorizarPendentes, completarEtiquetas, env, json, pluggy, pluggyConfigurada, segredoValido, sincronizarTudo } from "../_shared/servico.ts";
 
 const EVENTOS_PLUGGY = [
@@ -43,6 +45,7 @@ Deno.serve(async (req) => {
   const corpo = await req.json().catch(() => ({}));
   try {
     if (corpo?.acao === "configurar") return json(await configurar());
+    if (corpo?.acao === "fechamento") return json(await fechamentoDoDia(banco(), corpo?.forcar === true));
     // Só dono e categoria, sem buscar nada na Pluggy: para zerar pendentes na hora.
     if (corpo?.acao === "categorizar") { const sb = banco(); const titulares = await atribuirTitulares(sb); const categorizacao = await categorizarPendentes(sb); return json({ titulares, categorizacao, etiquetas: await completarEtiquetas(sb, categorizacao.ia < 100 ? 400 : 100) }); }
     return json(await sincronizarTudo(banco()));
