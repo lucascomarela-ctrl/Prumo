@@ -44,6 +44,8 @@ export interface PluggyItem {
   id: string;
   status?: string;
   updatedAt?: string;
+  lastUpdatedAt?: string | null;
+  executionStatus?: string | null;
   connector?: { name?: string } | null;
 }
 
@@ -96,6 +98,12 @@ export class Pluggy {
 
   item(itemId: string) {
     return this.get<PluggyItem>(`/items/${encodeURIComponent(itemId)}`);
+  }
+
+  // Pede ao banco dados novos (PATCH /items/{id}). O resultado chega alguns minutos depois.
+  // Itens do MeuPluggy (proxy) recusam: esses atualizam sozinhos uma vez por dia.
+  pedirAtualizacao(itemId: string) {
+    return this.get<PluggyItem>(`/items/${encodeURIComponent(itemId)}`, "PATCH", {});
   }
 
   async contas(itemId: string): Promise<PluggyConta[]> {

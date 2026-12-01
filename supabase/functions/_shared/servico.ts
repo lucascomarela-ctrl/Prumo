@@ -58,9 +58,29 @@ export async function todosOsItens(sb: SupabaseClient): Promise<string[]> {
   return [...new Set([...itensConfigurados(), ...doBanco.map((i) => i.id)])];
 }
 
+// Último estado lido de cada item (para o resultado da sincronização mostrar quando o banco atualizou).
+const ultimoItem = new Map<string, { status?: string; executionStatus?: string | null; lastUpdatedAt?: string | null }>();
+
+// Pede a todos os itens uma atualização no banco. Quem não aceita (MeuPluggy) só é anotado.
+export async function pedirAtualizacoes(sb: SupabaseClient) {
+  if (!pluggyConfigurada()) return [];
+  const p = pluggy();
+  const r: unknown[] = [];
+  for (const id of await todosOsItens(sb)) {
+    try {
+      const it = await p.pedirAtualizacao(id);
+      r.push({ itemId: id, pedido: true, status: it.status ?? null });
+    } catch (e) {
+      r.push({ itemId: id, pedido: false, motivo: String(e).slice(0, 200) });
+    }
+  }
+  return r;
+}
+
 // Atualiza item, contas e investimentos. Devolve as contas do item.
 export async function atualizarItem(sb: SupabaseClient, p: Pluggy, itemId: string) {
   const item = await p.item(itemId);
+  ultimoItem.set(itemId, item);
   const conector = item.connector?.name ?? null;
   const contas = await p.contas(itemId);
   const linhas = contas.map((c) => linhaConta(c, conector));
@@ -126,7 +146,8 @@ export async function sincronizarItem(sb: SupabaseClient, p: Pluggy, itemId: str
     const de = new Date(Date.now() - janela * 86400000).toISOString().slice(0, 10);
     total += await gravarTransacoes(sb, await p.transacoesDesde(c.id, de));
   }
-  return { itemId, contas: contas.length, transacoes: total };
+  const it = ultimoItem.get(itemId);
+  return { itemId, contas: contas.length, transacoes: total, status: it?.status ?? null, execucao: it?.executionStatus ?? null, bancoAtualizouEm: it?.lastUpdatedAt ?? null };
 }
 
 // ---------- Extratos importados (OFX/CSV) ----------

@@ -32,6 +32,7 @@ export function nomeCurtoConta(c: ContaFechamento | undefined): string {
   }
   banco = banco.replace(/\s*(bank|s\.?a\.?|banco)\s*$/i, "").replace(/^banco\s+/i, "").trim() || banco;
   if (/^ita[uú]/i.test(banco)) banco = "Itaú";
+  if (/^nu(\s|$|bank|\s*pagamentos)/i.test(banco)) banco = "Nubank";
   const tipo = c.tipo === "CREDIT" ? "cartão" : c.tipo === "INVESTMENT" ? "investimentos" : c.tipo === "MANUAL" ? "manual" : "conta";
   return `${banco} ${tipo}`;
 }
