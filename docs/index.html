@@ -74,8 +74,11 @@ button.tile:active{background:var(--card3)}
 .nota-pessoa{margin-top:10px;font-size:13px;color:var(--dim);line-height:1.4}
 .nota-pessoa .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
 .fluxo svg{width:100%;height:auto;display:block;margin-top:8px}
-.fl-n{font-size:11.5px;font-weight:600;fill:var(--tx);font-family:var(--fd)}
-.fl-v{font-size:10.5px;fill:var(--dim);font-family:var(--fd)}
+.fl-n{font-size:12px;font-weight:600;fill:var(--tx);font-family:var(--fd)}
+.fl-v{font-size:11px;fill:var(--dim);font-family:var(--fd)}
+.fl-alerta{margin-top:6px;padding:7px 10px;border-radius:10px;background:var(--red-soft);color:var(--down);font-size:13px;font-weight:600}
+.fl-nota{margin-top:10px;font-size:12px;color:var(--faint);line-height:1.4}
+.nota-pessoa{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
 .fl-cat{cursor:pointer}
 .tile.larga{grid-column:1/-1}
 .tile span{display:block;color:var(--dim);font-size:12.5px}
@@ -514,7 +517,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-02-07";
+const VERSAO = "2026-12-02-08";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -1086,44 +1089,55 @@ function notaPessoa(txs) {
   }
   const nomes = TITS.filter((x) => x.tipo === "pessoa").map((x) => x.nome).join(", ");
   if (!nomes || (cartao <= 0.005 && enviou <= 0.005)) return "";
-  return `<div class="nota-pessoa"><i class="dot" style="background:var(--lor)"></i> Conta junto: ${esc(nomes)}. Cartão nos custos <b class="num">${brl(cartao)}</b> · enviado nas entradas <b class="num">${brl(enviou)}</b></div>`;
+  return `<div class="nota-pessoa"><span><i class="dot" style="background:var(--lor)"></i>${esc(nomes)} entra na conta</span><span>cartão <b class="num">${brl(cartao)}</b></span><span>enviou <b class="num">${brl(enviou)}</b></span></div>`;
 }
 // Fluxo da renda (Sankey simples em SVG): Renda, Despesas e Sobra, e as categorias das despesas.
 function cartaoFluxo(t, rotulo) {
   const ent = t.ent, desp = t.desp;
   const cats = [...t.cat.entries()].filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]);
   if (ent <= 0.005 || !cats.length) return "";
-  const total = Math.max(ent, desp), top = 14, H = 270, k = H / total;
+  const total = Math.max(ent, desp), top = 6, H = 260, k = H / total;
   const R = (v) => brl(v), pc = (v, b) => Math.round((v / b) * 100) + "%";
+  const corte = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
   const lim = 6, itens = cats.slice(0, lim).map(([c, v]) => ({ c, v }));
   const resto = cats.slice(lim).reduce((s, [, v]) => s + v, 0);
   if (resto > 0.005) itens.push({ c: "", nome: "Despesas menores", v: resto });
-  const gap = 5, minH = 28, disp = H - gap * (itens.length - 1);
+  const gap = 6, minH = 32, disp = H - gap * (itens.length - 1);
   const soma = (kr) => itens.reduce((s, i) => s + Math.max(minH, i.v * kr), 0);
   let lo = 0, hi = disp / Math.max(desp, 1);
   for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; soma(m) > disp ? (hi = m) : (lo = m); }
-  const xm = 146, xr = 300, bw = 8;
+  const W = 330, bw = 6, xm = 128, xr = W - bw;
   let a = top, b = top;
   const fluxos = itens.map((i) => {
-    const h = Math.max(minH, i.v * lo), ha = i.v * k, cor = i.c ? `hsl(${matizCat(i.c)} 55% 58%)` : "var(--line2)";
-    const y1 = a, y2 = b; a += ha; b += h + gap;
-    const mid = (y2 + h / 2);
-    const caminho = `M${xm + bw},${y1} C${xm + 80},${y1} ${xr - 80},${y2} ${xr},${y2} L${xr},${y2 + h} C${xr - 80},${y2 + h} ${xm + 80},${y1 + ha} ${xm + bw},${y1 + ha} Z`;
-    const nome = i.c || i.nome;
-    return `<g ${i.c ? `class="fl-cat" data-c="${esc(i.c)}" onclick="verCategoria(this.dataset.c)"` : ""}><path d="${caminho}" fill="${cor}" opacity=".32"/><rect x="${xr}" y="${y2}" width="${bw}" height="${h}" rx="2" fill="${cor}"/>
-      <text x="${xr - 6}" y="${mid - 2}" text-anchor="end" class="fl-n">${esc(nome)}</text><text x="${xr - 6}" y="${mid + 11}" text-anchor="end" class="fl-v">${R(i.v)} · ${pc(i.v, desp)}</text></g>`;
+    const h = Math.max(minH, i.v * lo), ha = i.v * k, y1 = a, y2 = b;
+    const cor = i.c ? `hsl(${matizCat(i.c)} 42% 62%)` : "hsl(40 8% 60%)";
+    a += ha; b += h + gap;
+    const mid = y2 + h / 2, nome = corte(i.c || i.nome, 24);
+    const d = `M${xm + bw},${y1} C${xm + 70},${y1} ${xr - 70},${y2} ${xr},${y2} L${xr},${y2 + h} C${xr - 70},${y2 + h} ${xm + 70},${y1 + ha} ${xm + bw},${y1 + ha} Z`;
+    return `<g ${i.c ? `class="fl-cat" data-c="${esc(i.c)}" onclick="verCategoria(this.dataset.c)"` : ""}><path d="${d}" fill="${cor}" opacity=".2"/><rect x="${xr}" y="${y2}" width="${bw}" height="${h}" rx="3" fill="${cor}"/>
+      <text x="${xr - 8}" y="${mid - 2}" text-anchor="end" class="fl-n">${esc(nome)}</text><text x="${xr - 8}" y="${mid + 12}" text-anchor="end" class="fl-v">${R(i.v)} · ${pc(i.v, desp)}</text></g>`;
   }).join("");
-  const hEnt = ent * k, hDesp = desp * k, sobra = ent - desp;
-  const fx = Math.min(ent, desp) * k;
-  const esq = `<path d="M${bw},${top} L${xm},${top} L${xm},${top + fx} L${bw},${top + fx} Z" fill="var(--acc)" opacity=".22"/>` + (sobra > 0.005 ? `<path d="M${bw},${top + hDesp} L${xm},${top + hDesp + 8} L${xm},${top + hDesp + 8 + sobra * k} L${bw},${top + hEnt} Z" fill="var(--green)" opacity=".22"/>` : "");
-  const barras = `<rect x="0" y="${top}" width="${bw}" height="${hEnt}" rx="2" fill="var(--green)"/><rect x="${xm}" y="${top}" width="${bw}" height="${hDesp}" rx="2" fill="var(--acc)"/>` + (sobra > 0.005 ? `<rect x="${xm}" y="${top + hDesp + 8}" width="${bw}" height="${sobra * k}" rx="2" fill="var(--green)"/>` : "");
-  const rotEsq = `<text x="14" y="${top + hEnt / 2 - 2}" class="fl-n">Renda</text><text x="14" y="${top + hEnt / 2 + 11}" class="fl-v">${R(ent)} · 100%</text>`;
-  const rotDesp = `<text x="${xm - 6}" y="${top + hDesp / 2 - 2}" text-anchor="end" class="fl-n">Despesas</text><text x="${xm - 6}" y="${top + hDesp / 2 + 11}" text-anchor="end" class="fl-v">${R(desp)} · ${pc(desp, ent)}</text>`;
-  const rotSobra = sobra > 0.005 ? `<text x="${xm - 6}" y="${top + hDesp + 8 + (sobra * k) / 2 - 2}" text-anchor="end" class="fl-n">Sobra poupada</text><text x="${xm - 6}" y="${top + hDesp + 8 + (sobra * k) / 2 + 11}" text-anchor="end" class="fl-v">${R(sobra)} · ${pc(sobra, ent)}</text>` : "";
-  const fim = Math.max(b - gap, top + H) + 4;
+  const hEnt = ent * k, hDesp = desp * k, sobra = ent - desp, fx = Math.min(ent, desp) * k;
+  const sy = top + hDesp + 8;
+  let svg = `<path d="M${bw},${top} L${xm},${top} L${xm},${top + fx} L${bw},${top + fx} Z" fill="var(--acc)" opacity=".16"/>`;
+  if (sobra > 0.005) svg += `<path d="M${bw},${top + hDesp} L${xm},${sy} L${xm},${sy + sobra * k} L${bw},${top + hEnt} Z" fill="var(--green)" opacity=".16"/>`;
+  svg += fluxos;
+  svg += `<rect x="0" y="${top}" width="${bw}" height="${hEnt}" rx="3" fill="var(--green)"/>`;
+  if (sobra < -0.005) svg += `<rect x="${xm}" y="${top}" width="${bw}" height="${fx}" rx="3" fill="var(--acc)"/><rect x="${xm}" y="${top + fx + 2}" width="${bw}" height="${hDesp - fx - 2}" rx="3" fill="var(--red)"/>`;
+  else svg += `<rect x="${xm}" y="${top}" width="${bw}" height="${hDesp}" rx="3" fill="var(--acc)"/>`;
+  if (sobra > 0.005) svg += `<rect x="${xm}" y="${sy}" width="${bw}" height="${sobra * k}" rx="3" fill="var(--green)"/>`;
+  // rótulos: Renda no alto da barra; Despesas e Sobra ao lado da barra do meio, em duas linhas
+  svg += `<text x="14" y="${top + 16}" class="fl-n">Renda · 100%</text><text x="14" y="${top + 30}" class="fl-v">${R(ent)}</text>`;
+  const cy = Math.max(top + hDesp / 2, top + 62);
+  const dEsp = sobra < -0.005 ? top + fx / 2 : top + hDesp / 2;
+  svg += `<text x="${xm - 8}" y="${Math.max(dEsp, top + 62) - 2}" text-anchor="end" class="fl-n">Despesas · ${pc(desp, ent)}</text><text x="${xm - 8}" y="${Math.max(dEsp, top + 62) + 12}" text-anchor="end" class="fl-v">${R(desp)}</text>`;
+  if (sobra > 0.005) svg += `<text x="${xm - 8}" y="${sy + (sobra * k) / 2 - 2}" text-anchor="end" class="fl-n">Sobra · ${pc(sobra, ent)}</text><text x="${xm - 8}" y="${sy + (sobra * k) / 2 + 12}" text-anchor="end" class="fl-v">${R(sobra)}</text>`;
+  if (sobra < -0.005) { const ey = top + hDesp + 16; svg += `<text x="${xm + bw}" y="${ey}" text-anchor="end" class="fl-n" style="fill:var(--down)">Excesso ${R(-sobra)}</text>`; }
+  const fim = Math.max(b - gap, top + hDesp + (sobra > 0 ? 8 + sobra * k : 0), top + H, sobra < -0.005 ? top + hDesp + 24 : 0) + 6;
   return `<div class="card fluxo"><h2>Para onde foi a renda <small>${esc(rotulo)}</small></h2>
-    <svg viewBox="0 0 ${xr + bw + 4} ${fim + 4}" role="img" aria-label="Fluxo da renda em despesas e sobra">${esq}${fluxos}${barras}${rotEsq}${rotDesp}${rotSobra}</svg>
-    <div class="dica">${sobra < -0.005 ? `Despesas passaram a renda em <b class="num down">${R(-sobra)}</b>. ` : ""}Soma só o que conta nas contas (sem extraordinários e sem a empresa). Toque numa categoria para ver as transações.</div></div>`;
+    ${sobra < -0.005 ? `<div class="fl-alerta">Despesas acima da renda em <b class="num">${R(-sobra)}</b></div>` : ""}
+    <svg viewBox="0 0 ${W} ${fim}" role="img" aria-label="Fluxo da renda em despesas e sobra">${svg}</svg>
+    <div class="fl-nota">Sem extraordinários e sem a empresa. Toque numa categoria para ver as transações.</div></div>`;
 }
 function telaInicio() { return cartaoConferir() + alternar() + (UI.visao === "semana" ? telaSemana() : UI.visao === "ano" ? telaAno() : UI.visao === "hist" ? telaHistorico() : UI.visao === "analise" ? telaRelatorio() : telaMes()); }
 function telaMes() {
