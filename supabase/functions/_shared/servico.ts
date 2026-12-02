@@ -167,17 +167,20 @@ async function semRepetirContaAntiga(sb: SupabaseClient, contaId: string, itemId
 export async function sincronizarItem(sb: SupabaseClient, p: Pluggy, itemId: string, dias = 10) {
   const contas = await atualizarItem(sb, p, itemId);
   let total = 0;
+  const ultimas: Array<{ conta: string; recebidas: number; maisRecente: string | null }> = [];
   for (const c of contas) {
     const { count } = await sb.from("transacoes").select("id", { count: "exact", head: true }).eq("conta_id", c.id);
     const nova = (count ?? 0) === 0;
     const janela = nova ? 365 : dias;
     const de = new Date(Date.now() - janela * 86400000).toISOString().slice(0, 10);
     let txs = await p.transacoesDesde(c.id, de);
+    // Diagnóstico: data do lançamento mais recente que a Pluggy entregou para a conta.
+    ultimas.push({ conta: `${c.type === "CREDIT" ? "cartão" : "conta"} ${c.marketingName || c.name}`.slice(0, 40), recebidas: txs.length, maisRecente: txs.reduce((m, t) => (t.date > m ? t.date : m), "").slice(0, 16) || null });
     if (nova && txs.length) txs = await semRepetirContaAntiga(sb, c.id, itemId, txs, de);
     total += await gravarTransacoes(sb, txs);
   }
   const it = ultimoItem.get(itemId);
-  return { itemId, banco: it?.banco ?? null, contas: contas.length, transacoes: total, status: it?.status ?? null, execucao: it?.executionStatus ?? null, bancoAtualizouEm: it?.lastUpdatedAt ?? null };
+  return { itemId, banco: it?.banco ?? null, contas: contas.length, transacoes: total, status: it?.status ?? null, execucao: it?.executionStatus ?? null, bancoAtualizouEm: it?.lastUpdatedAt ?? null, ultimas };
 }
 
 // ---------- Extratos importados (OFX/CSV) ----------

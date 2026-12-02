@@ -390,7 +390,7 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 
 /* 02/12/2026: abertura com barra de 2 s, "Para conferir" e gráficos dos investimentos */
 #splash .carga{width:min(200px,56%);height:4px;border-radius:2px;background:var(--card2);margin-top:18px;overflow:hidden}
-#splash .carga i{display:block;height:100%;width:100%;background:var(--acc);transform-origin:left;animation:carga 2s linear forwards}
+#splash .carga i{display:block;height:100%;width:100%;background:var(--acc);transform-origin:left;animation:carga 3s linear forwards}
 @keyframes carga{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){#splash .carga i{animation:none}}
 .card.conferir{border-color:rgba(255,138,61,.45);background:linear-gradient(var(--acc-soft),var(--acc-soft)),var(--card)}
@@ -505,7 +505,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-02-02";
+const VERSAO = "2026-12-02-03";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -885,8 +885,8 @@ function montarSplash() {
   const pc = paraConferir(), sg = pc.filter((t) => sugestaoHist(t)).length;
   $("sPend").textContent = pc.length ? `${plural(pc.length, "lançamento recente", "lançamentos recentes")} para conferir${sg ? `, ${sg} já com sugestão` : ""}` : n ? `${plural(n, "transação esperando", "transações esperando")} você` : "Tudo conferido. Bom trabalho.";
 }
-// Abertura de 2 segundos em toda abertura do app. Se os dados ainda não chegaram, espera por eles.
-function prontoSplash() { SPLASH.pronto = true; if (SPLASH.fechado) return; montarSplash(); setTimeout(fecharSplash, Math.max(0, 2000 - (Date.now() - INICIO_APP))); }
+// Abertura de 3 segundos em toda abertura do app. Se os dados ainda não chegaram, espera por eles.
+function prontoSplash() { SPLASH.pronto = true; if (SPLASH.fechado) return; montarSplash(); setTimeout(fecharSplash, Math.max(0, 3000 - (Date.now() - INICIO_APP))); }
 function fecharSplash() { if (SPLASH.fechado) return; SPLASH.fechado = true; $("splash").classList.add("sai"); setTimeout(() => $("splash").remove(), 400); }
 
 /* ============================ estado de tela ============================ */
@@ -3056,9 +3056,9 @@ async function exemploApi(acao, c) {
 
 /* ============================ início ============================ */
 // A abertura aparece só na primeira vez que o app abre no dia; nas outras vai direto.
-// Abertura em toda abertura do app (2 segundos). Com dados no aparelho, fecha no tempo mesmo se a
+// Abertura em toda abertura do app (3 segundos). Com dados no aparelho, fecha no tempo mesmo se a
 // atualização ainda estiver rodando. Havendo o que conferir, o app abre no Painel, com isso no topo.
-if (D && configurado() && !CFG.exemplo) { setTimeout(() => { if (!SPLASH.fechado) { montarSplash(); fecharSplash(); } }, 2000); try { if (paraConferir().length && UI.aba !== "fechamento") UI.aba = "inicio"; } catch (e) {} }
+if (D && configurado() && !CFG.exemplo) { setTimeout(() => { if (!SPLASH.fechado) { montarSplash(); fecharSplash(); } }, 3000); try { if (paraConferir().length && UI.aba !== "fechamento") UI.aba = "inicio"; } catch (e) {} }
 // Aberto pelo alerta do fechamento (?tela=fechamento) ou com o app já aberto (mensagem do sw.js).
 (function telaDoEndereco() {
   const q = new URLSearchParams(location.search), t = q.get("tela");
