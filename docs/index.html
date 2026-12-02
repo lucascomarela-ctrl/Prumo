@@ -175,6 +175,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .chip.on{background:var(--tx);border-color:var(--tx);color:var(--bg);font-weight:700}
 .chip.nova{border-style:dashed;border-color:var(--acc);color:var(--acc-tx);background:none;font-weight:600}
 .emojis .chip{font-size:20px;padding:4px 10px;min-width:46px}
+.abc.wal{color:var(--acc-tx);border-color:var(--acc-tx)}
 .abc{display:inline-block;font-style:normal;font-size:11px;font-weight:700;min-width:18px;padding:1px 5px;border-radius:6px;margin-right:6px;vertical-align:2px;text-align:center;border:1px solid var(--line2);color:var(--dim)}
 .abc-A{color:var(--acc);border-color:var(--acc)}
 .abc-B{color:var(--gold-tx);border-color:rgba(242,193,78,.5)}
@@ -505,7 +506,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-02-03";
+const VERSAO = "2026-12-02-04";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -1193,7 +1194,8 @@ function metaLinha(t, comData, abc = "") {
     ? `<span class="mc sem">❔ a revisar</span>`
     : `<span class="mc" style="--h:${matizCat(t.categoria)}">${iconeCat(t.categoria)} <b>${esc(t.categoria)}</b>${t.subcategoria && t.subcategoria !== t.categoria ? ` › ${esc(t.subcategoria)}` : ""}${t.origem_categoria === "ia" ? ` <u>IA</u>` : ""}</span>`;
   const resto = [nomeConta(t.conta_id), comData ? ddmm(t.data) : "", t.parcela || "", t.status === "PENDING" ? "pendente" : "", t.expurgado ? "expurgado" : ""].filter(Boolean).map(esc).join(" · ");
-  return `<small class="meta">${dono}${cat}<span class="mo">${resto}${abc ? " " + abc : ""}</span></small>`;
+  const wal = String(t.id).startsWith("wallet:") ? `<i class="abc wal" title="Avisado pelo Apple Wallet. Some quando o banco entregar o mesmo gasto">Wallet</i>` : "";
+  return `<small class="meta">${dono}${cat}<span class="mo">${resto}${wal ? " " + wal : ""}${abc ? " " + abc : ""}</span></small>`;
 }
 function corpoLinha(t, comData, abc) {
   const { tp } = assinado(t);
@@ -2335,6 +2337,7 @@ function telaPerfil() {
     <details><summary>Como ganhar XP</summary><div class="sub" style="line-height:1.6">Conferir uma transação: +10. Corrigir uma categoria: +15. Definir o dono de uma compra do C6: +5. Zerar a fila no dia: +20. Semana abaixo da média: +50. Acertar com alguém: +30. Um dia no prumo é um dia em que a fila de revisão chegou a zero.</div></details>
   </div>
   ${cartaoAlerta()}
+  ${cartaoWallet()}
   ${cartaoEssencialPerfil()}
   ${cartaoSugestoes()}
   ${cartaoMetasEdicao()}
@@ -2682,6 +2685,29 @@ function cartaoAlerta() {
   return `<div class="card"><h2>Fechamento do dia <small>alerta no celular</small></h2>${corpo}
     ${ult ? `<div class="sub" style="margin-top:10px">Último: ${esc(diaLongo(ult.dia))}, ${plural(ult.total, "lançamento", "lançamentos")}.</div>` : ""}
     <button class="btn sec" onclick="irPara('fechamento')">Ver o que espera validação</button></div>`;
+}
+// Atalho do iPhone que avisa o gasto do Apple Wallet na hora. O token só aparece quando pedido.
+const WALLET = { dados: null };
+async function mostrarWallet(btn) {
+  btn.disabled = true;
+  try { WALLET.dados = await api("wallet_chave"); render(); }
+  catch (e) { avisar(e.message); btn.disabled = false; }
+}
+async function copiarWallet(qual) {
+  try { await navigator.clipboard.writeText(WALLET.dados[qual]); avisar(qual === "token" ? "Token copiado" : "Endereço copiado"); }
+  catch (e) { avisar("Não consegui copiar"); }
+}
+function cartaoWallet() {
+  const d = WALLET.dados, n = (D.transacoes || []).filter((t) => String(t.id).startsWith("wallet:")).length;
+  return `<div class="card"><h2>Apple Wallet <small>gasto na hora</small></h2>
+    <div class="sub">Um atalho no iPhone avisa o Prumo assim que você paga com o Wallet, sem esperar o banco (que demora de 1 a 3 dias). Quando o banco entrega o mesmo gasto, os dois viram um só. Não cobre Pix nem compra online sem o Wallet.${n ? ` Aguardando o banco: ${n}.` : ""}</div>
+    ${d ? `<div class="lado"><button class="btn sec" onclick="copiarWallet('url')">Copiar endereço</button><button class="btn sec" onclick="copiarWallet('token')">Copiar token</button></div>
+    <details open><summary>Montar o atalho (iPhone)</summary><div class="sub" style="line-height:1.7">
+      1. Atalhos, aba Automação, \"+\", <b>Transação</b>. Em Cartão, escolha os cartões. Marque <b>Executar imediatamente</b>.<br>
+      2. Nova ação <b>Obter Conteúdo do URL</b>. URL: cole o endereço. Método <b>POST</b>.<br>
+      3. Cabeçalhos: <b>X-Prumo-Wallet</b> = o token. Corpo da solicitação: <b>JSON</b>, com três campos de Texto: <b>cartao</b> = Entrada dos Atalhos, propriedade Nome do cartão; <b>comerciante</b> = Entrada dos Atalhos, Comerciante; <b>valor</b> = Entrada dos Atalhos, Valor.<br>
+      4. Pague algo pelo Wallet. O gasto aparece aqui com o selo Wallet, em Para conferir.
+    </div></details>` : `<button class="btn sec" onclick="mostrarWallet(this)">Mostrar endereço e token</button>`}</div>`;
 }
 function cartaoEssencialPerfil() {
   const cats = (D.categorias || []).filter((c) => c.tipo === "despesa").map((c) => c.nome);
@@ -3049,6 +3075,7 @@ async function exemploApi(acao, c) {
   if (acao === "meta") return { ok: true };
   if (acao === "pessoa") { D.titulares.push({ nome: c.nome, tipo: c.tipo, ordem: 50 }); return { ok: true }; }
   if (acao === "dia" || acao === "sincronizar" || acao === "uso" || acao === "nova_categoria" || acao === "essencial" || acao === "push_inscrever" || acao === "push_remover") return { ok: true };
+  if (acao === "wallet_chave") return { token: "exemplo-do-token", url: "https://exemplo.supabase.co/functions/v1/wallet" };
   if (acao === "push_teste") return { aparelhos: 1, enviados: 1 };
   if (acao === "sugestoes") return { resumo: "Exemplo: você passa a maior parte do tempo no Detalhamento e reclassifica muito Alimentação.", sugestoes: [{ titulo: "Atalho para A revisar", motivo: "Exemplo: você abriu A revisar em 9 de 10 dias." }, { titulo: "Regra para iFood", motivo: "Exemplo: corrigiu a IA 6 vezes no mesmo estabelecimento." }], uso: { dias: 10, eventos: 240 } };
   throw new Error("Ação indisponível no modo exemplo");

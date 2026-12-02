@@ -6,6 +6,7 @@ import {
   atualizarItem,
   banco,
   categorizarPendentes,
+  conciliarWallet,
   gravarTransacoes,
   json,
   pluggy,
@@ -52,6 +53,7 @@ async function processar(ev: Evento) {
         const txs = await p.paginar(link);
         const n = await gravarTransacoes(sb, txs);
         console.log(`transactions/created: ${n} transações gravadas`);
+        await conciliarWallet(sb).catch((e) => console.error("conciliar wallet", String(e)));
         await categorizarPendentes(sb);
       }
       break;
