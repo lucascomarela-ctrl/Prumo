@@ -71,6 +71,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:13px 14px}
 button.tile{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;display:block}
 button.tile:active{background:var(--card3)}
+.nota-pessoa{margin-top:10px;font-size:13px;color:var(--dim);line-height:1.4}
+.nota-pessoa .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.fluxo svg{width:100%;height:auto;display:block;margin-top:8px}
+.fl-n{font-size:11.5px;font-weight:600;fill:var(--tx);font-family:var(--fd)}
+.fl-v{font-size:10.5px;fill:var(--dim);font-family:var(--fd)}
+.fl-cat{cursor:pointer}
 .tile.larga{grid-column:1/-1}
 .tile span{display:block;color:var(--dim);font-size:12.5px}
 .tile b{display:block;font-family:var(--fd);font-weight:700;font-size:25px;margin-top:2px;letter-spacing:.2px}
@@ -508,7 +514,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-02-06";
+const VERSAO = "2026-12-02-07";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -630,7 +636,8 @@ function prepararDados(d) {
   METAS = Object.fromEntries((d.metas || []).map((m) => [m.categoria, Number(m.teto)]));
   DIARIO = (d.diario || []).slice();
   // Reembolso da empresa e transferência de quem usa o cartão pagam acertos: não são entrada sua.
-  RECEBE = new Set(TITS.filter((x) => x.tipo !== "proprio").map((x) => (x.tipo === "empresa" ? "Reembolso" : `Transferência ${x.nome}`)));
+  // Só o que a empresa devolve fica fora das entradas. O que a pessoa (Lorena) envia entra como entrada e o cartão dela como custo (pedido do Lucas, 02/12).
+  RECEBE = new Set(TITS.filter((x) => x.tipo === "empresa").map(() => "Reembolso"));
   montarRotulos();
 }
 // Banco real, sem o nome do conector ("MeuPluggy"). Se faltar, deduz pelo nome da conta.
@@ -703,7 +710,10 @@ const proprio = () => (TITS.find((x) => x.tipo === "proprio") || { nome: "Lucas"
 const donoFixo = (t) => { if (!temDono(t) || !t.final_cartao) return null; const r = (D.regrasTitular || []).find((x) => x.tipo === "cartao" && x.valor === t.final_cartao); return r && TIT[r.titular] ? r.titular : null; };
 const escolheDono = (t) => temDono(t) && !donoFixo(t);
 const donoDe = (t) => (temDono(t) && t.titular && TIT[t.titular] ? t.titular : donoFixo(t) || proprio());
-const ehMeu = (t) => !temDono(t) || !t.titular || !TIT[t.titular] || TIT[t.titular].tipo === "proprio";
+// Conta nos totais: o que é do Lucas e do cartão da pessoa (Lorena). Só a empresa (reembolsável) fica de fora.
+const ehMeu = (t) => !temDono(t) || !t.titular || !TIT[t.titular] || TIT[t.titular].tipo !== "empresa";
+const compraDePessoa = (t) => !!(temDono(t) && t.titular && TIT[t.titular] && TIT[t.titular].tipo === "pessoa");
+const envioDePessoa = (t) => !!t.categoria && TITS.some((x) => x.tipo === "pessoa" && t.categoria === `Transferência ${x.nome}`);
 const outros = () => TITS.filter((x) => x.tipo !== "proprio");
 const CORES_PESSOA = ["var(--lor)", "#F59FC6", "#9BE3D0", "#E6C27A"];
 function corDono(nome) {
@@ -728,6 +738,7 @@ function totais(txs) {
   for (const t of txs) {
     if (!ehMeu(t)) continue;
     if (!t.categoria) { sem++; continue; }
+    if (envioDePessoa(t)) { ent += t.direcao === "CREDIT" ? t.valor : -t.valor; continue; }
     const { tp, v } = assinado(t);
     if (tp === "despesa") {
       desp += v; cat.set(t.categoria, (cat.get(t.categoria) || 0) + v);
@@ -1019,7 +1030,7 @@ function cartaoContribuicao(ym) {
   }).filter((l) => l.mandou > 0 || l.cartao > 0);
   if (!linhas.length) return "";
   return `<div class="card"><h2>Ajuda na casa <small>o que sobra depois do cartão</small></h2>${linhas.map((l) => `<div class="mrow"><span><i class="dot" style="background:${corDono(l.nome)}"></i>${esc(l.nome)}<small>mandou ${brl(l.mandou)} · cartão dela no mês ${brl(l.cartao)}</small></span><b class="num ${l.casa > 0 ? "up" : ""}">${l.casa > 0 ? "+ " + brl(l.casa) : l.casa < 0 ? "falta " + brl(-l.casa) : brl(0)}</b></div>`).join("")}
-    ${linhas.some((l) => l.casa > 0) ? `<div class="sub">Suas despesas da casa no mês, descontada essa ajuda: <b class="num">${brl(Math.max(0, totais(doMes(ym)).desp - linhas.reduce((s, l) => s + Math.max(0, l.casa), 0)))}</b></div>` : ""}</div>`;
+    ${linhas.some((l) => l.casa > 0) ? `<div class="sub">Suas despesas da casa no mês, descontada essa ajuda: <b class="num">${brl(Math.max(0, totais(doMes(ym)).desp - linhas.reduce((s, l) => s + Math.max(0, l.cartao) + Math.max(0, l.casa), 0)))}</b></div>` : ""}</div>`;
 }
 function cartaoReceber() {
   const linhas = outros().map((o) => ({ nome: o.nome, tipo: o.tipo, v: devido(o.nome), n: pendentesDe(o.nome).length })).filter((x) => x.n);
@@ -1066,6 +1077,54 @@ function cartaoCurva(ym) {
     ${top.length ? `<div class="sub">Na curva A pesam mais: ${top.map((l) => `${esc(l.nome)} (${brl(l.v)})`).join(", ")}.</div>` : ""}</div>`;
 }
 function verCategoria(c, sub = "", per = "") { verNoDetalhe({ tipo: "despesa", cat: c, sub, per }); }
+// Parte de pessoa (Lorena) dentro do período: cartão dela nos custos e o que ela enviou nas entradas.
+function notaPessoa(txs) {
+  let cartao = 0, enviou = 0;
+  for (const t of txs) {
+    if (compraDePessoa(t) && TIPO[t.categoria] === "despesa") cartao += t.direcao === "DEBIT" ? t.valor : -t.valor;
+    if (envioDePessoa(t)) enviou += t.direcao === "CREDIT" ? t.valor : -t.valor;
+  }
+  const nomes = TITS.filter((x) => x.tipo === "pessoa").map((x) => x.nome).join(", ");
+  if (!nomes || (cartao <= 0.005 && enviou <= 0.005)) return "";
+  return `<div class="nota-pessoa"><i class="dot" style="background:var(--lor)"></i> Conta junto: ${esc(nomes)}. Cartão nos custos <b class="num">${brl(cartao)}</b> · enviado nas entradas <b class="num">${brl(enviou)}</b></div>`;
+}
+// Fluxo da renda (Sankey simples em SVG): Renda, Despesas e Sobra, e as categorias das despesas.
+function cartaoFluxo(t, rotulo) {
+  const ent = t.ent, desp = t.desp;
+  const cats = [...t.cat.entries()].filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]);
+  if (ent <= 0.005 || !cats.length) return "";
+  const total = Math.max(ent, desp), top = 14, H = 270, k = H / total;
+  const R = (v) => brl(v), pc = (v, b) => Math.round((v / b) * 100) + "%";
+  const lim = 6, itens = cats.slice(0, lim).map(([c, v]) => ({ c, v }));
+  const resto = cats.slice(lim).reduce((s, [, v]) => s + v, 0);
+  if (resto > 0.005) itens.push({ c: "", nome: "Despesas menores", v: resto });
+  const gap = 5, minH = 28, disp = H - gap * (itens.length - 1);
+  const soma = (kr) => itens.reduce((s, i) => s + Math.max(minH, i.v * kr), 0);
+  let lo = 0, hi = disp / Math.max(desp, 1);
+  for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; soma(m) > disp ? (hi = m) : (lo = m); }
+  const xm = 146, xr = 300, bw = 8;
+  let a = top, b = top;
+  const fluxos = itens.map((i) => {
+    const h = Math.max(minH, i.v * lo), ha = i.v * k, cor = i.c ? `hsl(${matizCat(i.c)} 55% 58%)` : "var(--line2)";
+    const y1 = a, y2 = b; a += ha; b += h + gap;
+    const mid = (y2 + h / 2);
+    const caminho = `M${xm + bw},${y1} C${xm + 80},${y1} ${xr - 80},${y2} ${xr},${y2} L${xr},${y2 + h} C${xr - 80},${y2 + h} ${xm + 80},${y1 + ha} ${xm + bw},${y1 + ha} Z`;
+    const nome = i.c || i.nome;
+    return `<g ${i.c ? `class="fl-cat" data-c="${esc(i.c)}" onclick="verCategoria(this.dataset.c)"` : ""}><path d="${caminho}" fill="${cor}" opacity=".32"/><rect x="${xr}" y="${y2}" width="${bw}" height="${h}" rx="2" fill="${cor}"/>
+      <text x="${xr - 6}" y="${mid - 2}" text-anchor="end" class="fl-n">${esc(nome)}</text><text x="${xr - 6}" y="${mid + 11}" text-anchor="end" class="fl-v">${R(i.v)} · ${pc(i.v, desp)}</text></g>`;
+  }).join("");
+  const hEnt = ent * k, hDesp = desp * k, sobra = ent - desp;
+  const fx = Math.min(ent, desp) * k;
+  const esq = `<path d="M${bw},${top} L${xm},${top} L${xm},${top + fx} L${bw},${top + fx} Z" fill="var(--acc)" opacity=".22"/>` + (sobra > 0.005 ? `<path d="M${bw},${top + hDesp} L${xm},${top + hDesp + 8} L${xm},${top + hDesp + 8 + sobra * k} L${bw},${top + hEnt} Z" fill="var(--green)" opacity=".22"/>` : "");
+  const barras = `<rect x="0" y="${top}" width="${bw}" height="${hEnt}" rx="2" fill="var(--green)"/><rect x="${xm}" y="${top}" width="${bw}" height="${hDesp}" rx="2" fill="var(--acc)"/>` + (sobra > 0.005 ? `<rect x="${xm}" y="${top + hDesp + 8}" width="${bw}" height="${sobra * k}" rx="2" fill="var(--green)"/>` : "");
+  const rotEsq = `<text x="14" y="${top + hEnt / 2 - 2}" class="fl-n">Renda</text><text x="14" y="${top + hEnt / 2 + 11}" class="fl-v">${R(ent)} · 100%</text>`;
+  const rotDesp = `<text x="${xm - 6}" y="${top + hDesp / 2 - 2}" text-anchor="end" class="fl-n">Despesas</text><text x="${xm - 6}" y="${top + hDesp / 2 + 11}" text-anchor="end" class="fl-v">${R(desp)} · ${pc(desp, ent)}</text>`;
+  const rotSobra = sobra > 0.005 ? `<text x="${xm - 6}" y="${top + hDesp + 8 + (sobra * k) / 2 - 2}" text-anchor="end" class="fl-n">Sobra poupada</text><text x="${xm - 6}" y="${top + hDesp + 8 + (sobra * k) / 2 + 11}" text-anchor="end" class="fl-v">${R(sobra)} · ${pc(sobra, ent)}</text>` : "";
+  const fim = Math.max(b - gap, top + H) + 4;
+  return `<div class="card fluxo"><h2>Para onde foi a renda <small>${esc(rotulo)}</small></h2>
+    <svg viewBox="0 0 ${xr + bw + 4} ${fim + 4}" role="img" aria-label="Fluxo da renda em despesas e sobra">${esq}${fluxos}${barras}${rotEsq}${rotDesp}${rotSobra}</svg>
+    <div class="dica">${sobra < -0.005 ? `Despesas passaram a renda em <b class="num down">${R(-sobra)}</b>. ` : ""}Soma só o que conta nas contas (sem extraordinários e sem a empresa). Toque numa categoria para ver as transações.</div></div>`;
+}
 function telaInicio() { return cartaoConferir() + alternar() + (UI.visao === "semana" ? telaSemana() : UI.visao === "ano" ? telaAno() : UI.visao === "hist" ? telaHistorico() : UI.visao === "analise" ? telaRelatorio() : telaMes()); }
 function telaMes() {
   const ym = UI.mes, atual = mesDe(hojeISO());
@@ -1102,6 +1161,8 @@ function telaMes() {
     <button class="tile" onclick="verNoDetalhe({tipo:'despesa'})"><span>Minhas despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, mDesp, false)}</button>
     <button class="tile larga" onclick="verNoDetalhe()"><span>Saldo do mês</span><b class="num ${t.ent - t.desp >= 0 ? "up" : "down"}">${brl(t.ent - t.desp)}</b>${proj}</button>
   </div>
+  ${notaPessoa(doMes(ym))}
+  ${cartaoFluxo(t, nomeMes(ym))}
   ${cartaoReceber()}
   ${cartaoContribuicao(ym)}
   ${cartaoRevisao()}
@@ -1136,6 +1197,8 @@ function telaSemana() {
     <button class="tile" onclick="verNoDetalhe({tipo:'receita'})"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${variacao(t.ent, mEnt, true)}</button>
     <button class="tile" onclick="verNoDetalhe({tipo:'despesa'})"><span>Minhas despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, mDesp, false)}</button>
   </div>
+  ${notaPessoa(txs)}
+  ${cartaoFluxo(t, rotulo)}
   <div class="card"><h2>Gasto por dia <small>toque numa coluna</small></h2>
     <div class="dias">${porDia.map((q, i) => `<button class="dia ${UI.diaSel === q.d ? "sel" : ""}" data-d="${q.d}" onclick="UI.diaSel=UI.diaSel===this.dataset.d?null:this.dataset.d;render()" aria-label="${DIAS[i]} ${brl(q.v)}"><div class="col" style="height:${(q.v / maxDia) * 118}px"></div><small>${DIAS[i]}</small></button>`).join("")}</div>
     <div class="dica">${sel ? `${diaLongo(sel.d)}: <b class="num">${brl(sel.v)}</b>` : `média diária: ${brl(t.desp / 7)}`}</div>
@@ -1238,10 +1301,11 @@ function periodoOk(t, per, c) {
 // (o que não entra no resumo), as compras de outras pessoas e da empresa (reembolsáveis) e as entradas
 // que pagam esses acertos (Reembolso, Transferência da pessoa).
 function comparavel(t) {
+  if (envioDePessoa(t)) return true;
   if (tipoCod(t) === "neutro" || RECEBE.has(t.categoria) || ehExtra(t)) return false;
   if (!temDono(t)) return true;
   const d = TIT[donoDe(t)];
-  return !d || d.tipo === "proprio";
+  return !d || d.tipo !== "empresa";
 }
 function passa(t, sem, c) {
   if (sem !== "dSit" && sem !== "_curva" && UI.dSit === "revisar" && !(precisaCategoria(t) || precisaDono(t))) return false;
@@ -1459,7 +1523,7 @@ function telaExtrato() {
     <button class="chip ${UI.dSit === "revisar" ? "on" : ""}" onclick="UI.dSit='revisar';UI.dPer='tudo';SELECAO.clear();guardarUI();render()">A revisar${nRev ? ` · ${nRev}` : ""}</button>
     <button class="chip comp ${UI.dComp ? "on" : ""}" onclick="UI.dComp=!UI.dComp;registrarUso('filtro',{campo:'dComp',valor:String(UI.dComp)});SELECAO.clear();guardarUI();render()" title="Sem transferências entre contas e sem o que é reembolsável">${UI.dComp ? "✓ " : ""}Comparável</button>
   </div>
-  ${UI.dComp ? `<div class="dica-comp">Comparável: sem transferências entre contas, faturas e investimentos, e sem o que é de ${esc(TITS.filter((x) => x.tipo !== "proprio").map((x) => x.nome).join(", ") || "outros")} (reembolsável)${temExtra() ? `, nem os extraordinários (${esc([...EXTRAORDINARIAS].join(", "))} e gastos expurgados)` : ""}.</div>` : ""}
+  ${UI.dComp ? `<div class="dica-comp">Comparável: sem transferências entre contas, faturas e investimentos, e sem o que é da empresa (reembolsável); o cartão e os envios de ${esc(TITS.filter((x) => x.tipo === "pessoa").map((x) => x.nome).join(", ") || "pessoas")} contam${temExtra() ? `, nem os extraordinários (${esc([...EXTRAORDINARIAS].join(", "))} e gastos expurgados)` : ""}.</div>` : ""}
   <div class="pilulas" data-rolagem="det" onscroll="lembrarRolagem(this)">
     ${pilula("dOrd")}${pilula("dPer")}${pilula("dCat")}${UI.dCat && UI.dCat !== "_sem" && (SUBS[UI.dCat] || []).length ? pilula("dSub") : ""}${pilula("conta")}${comDono ? pilula("dono") : ""}${pilula("dTipo")}
   </div>
@@ -2365,7 +2429,7 @@ function telaPerfil() {
   ${cartaoContas()}
   ${cartaoSigilos()}
   ${telaConexao(true)}
-  <div class="sub" style="text-align:center;margin:16px 0 4px">Versão ${VERSAO}</div>`;
+  <div class="sub" style="text-align:center;margin:16px 0 4px">Versão ${VERSAO} <button class="link" style="padding:0 0 0 8px" onclick="location.href=location.pathname+'?v='+Date.now()">buscar atualização</button></div>`;
 }
 function sigilo(n) { return `<svg class="sig" aria-hidden="true"><use href="#sig-${n}"/></svg>`; }
 const SIGILOS = [
@@ -2500,6 +2564,8 @@ function telaAno() {
     <button class="tile" onclick="verNoDetalhe()"><span>Saldo do ano</span><b class="num ${t.ent - t.desp >= 0 ? "up" : "down"}">${brlCurto(t.ent - t.desp)}</b></button>
     <div class="tile"><span>Despesa por mês</span><b class="num">${brlCurto(t.desp / nMeses)}</b><small>média de ${plural(nMeses, "mês", "meses")}</small></div>
   </div>
+  ${notaPessoa(txs)}
+  ${cartaoFluxo(t, String(a))}
   <div class="card"><h2>Mês a mês <small>toque para abrir o mês</small></h2>
     <div class="meses12">${porMes.map((x) => `<button class="dia" data-m="${x.ym}" ${x.ym > mesDe(hoje) ? "disabled" : ""} onclick="UI.mes=this.dataset.m;UI.visao='mes';guardarUI();render();$('app').scrollTop=0" aria-label="${x.m} ${brl(x.v)}"><div style="display:flex;gap:1px;align-items:flex-end;width:100%;justify-content:center;height:118px">${temAnt ? `<div class="col ant" style="height:${(x.ant / maxM) * 118}px;width:40%"></div>` : ""}<div class="col" style="height:${(x.v / maxM) * 118}px;width:${temAnt ? "55%" : "100%"}"></div></div><small>${x.m.slice(0, 1).toUpperCase()}</small></button>`).join("")}</div>
     ${temAnt ? `<div class="legenda"><span><i class="q"></i>${a}</span><span><i class="q" style="background:var(--card3)"></i>${a - 1}</span></div>` : ""}
