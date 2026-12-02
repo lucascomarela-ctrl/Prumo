@@ -792,7 +792,20 @@ export async function acertar(sb: SupabaseClient, ids: string[], desfazer = fals
 }
 
 // Tira (ou devolve) gastos das análises: reembolso pela empresa ou outra situação fora do comum.
+// A parte de pessoa (compras no cartão dela e "Transferência <nome>") nunca é expurgada.
 export async function expurgar(sb: SupabaseClient, ids: string[], valor: boolean) {
+  if (valor) {
+    const pessoas = (verificar(await sb.from("titulares").select("nome").eq("tipo", "pessoa"), "titulares de pessoa") as Array<{ nome: string }>).map((x) => x.nome);
+    if (pessoas.length) {
+      const cats = pessoas.map((n) => `Transferência ${n}`);
+      const bloqueadas = new Set<string>();
+      for (let i = 0; i < ids.length; i += 200) {
+        const r = verificar(await sb.from("transacoes").select("id, titular, categoria").in("id", ids.slice(i, i + 200)), "ler para expurgar") as Array<{ id: string; titular: string | null; categoria: string | null }>;
+        for (const t of r) if ((t.titular && pessoas.includes(t.titular)) || (t.categoria && cats.includes(t.categoria))) bloqueadas.add(t.id);
+      }
+      ids = ids.filter((x) => !bloqueadas.has(x));
+    }
+  }
   for (let i = 0; i < ids.length; i += 200) {
     verificar(await sb.from("transacoes").update({ expurgado: valor }).in("id", ids.slice(i, i + 200)), "expurgar");
   }
