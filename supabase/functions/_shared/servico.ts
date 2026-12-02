@@ -8,6 +8,7 @@ import { categorizarComIA, type ItemParaIA, type SugestaoIA } from "./ia.ts";
 import { linhaConta, linhaTransacao, Pluggy, PluggyTransacao } from "./pluggy.ts";
 import { contaComTitular, RegraTitular, sugerirTitular } from "./titular.ts";
 import { hojeBrasilia } from "./datas.ts";
+import { filtrarDuplicadas, type TxComparavel } from "./duplicadas.ts";
 
 export function env(nome: string, obrigatoria = true): string {
   const v = Deno.env.get(nome) ?? "";
@@ -136,6 +137,31 @@ export async function gravarTransacoes(sb: SupabaseClient, txs: PluggyTransacao[
   return linhas.length;
 }
 
+// Conexão refeita (ids novos): tira da primeira importação o que já existe na conta antiga
+// do mesmo banco e tipo, de outra conexão.
+async function semRepetirContaAntiga(sb: SupabaseClient, contaId: string, itemId: string, txs: PluggyTransacao[], de: string) {
+  const { data: conta } = await sb.from("contas").select("instituicao, tipo").eq("id", contaId).maybeSingle();
+  if (!conta) return txs;
+  const irmas = verificar(
+    await sb.from("contas").select("id").eq("instituicao", conta.instituicao).eq("tipo", conta.tipo).neq("id", contaId).neq("item_id", itemId),
+    "listar contas antigas",
+  ) as Array<{ id: string }>;
+  if (!irmas.length) return txs;
+  const existentes: TxComparavel[] = [];
+  for (let i = 0; i < 20000; i += 1000) {
+    const pagina = verificar(
+      await sb.from("transacoes").select("data, valor, direcao, descricao").in("conta_id", irmas.map((x) => x.id)).gte("data", de).order("id").range(i, i + 999),
+      "ler transações antigas",
+    ) as TxComparavel[];
+    existentes.push(...pagina);
+    if (pagina.length < 1000) break;
+  }
+  const comLinha = txs.map((t) => ({ t, ...linhaTransacao(t) }));
+  const ficam = filtrarDuplicadas(comLinha, existentes).map((x) => x.t);
+  console.log(`Conta nova ${contaId}: ${txs.length - ficam.length} já existiam na conexão antiga`);
+  return ficam;
+}
+
 // Sincroniza um item: contas e transações dos últimos `dias` dias.
 // Na primeira vez (conta sem transações) busca 365 dias.
 export async function sincronizarItem(sb: SupabaseClient, p: Pluggy, itemId: string, dias = 10) {
@@ -143,9 +169,12 @@ export async function sincronizarItem(sb: SupabaseClient, p: Pluggy, itemId: str
   let total = 0;
   for (const c of contas) {
     const { count } = await sb.from("transacoes").select("id", { count: "exact", head: true }).eq("conta_id", c.id);
-    const janela = (count ?? 0) === 0 ? 365 : dias;
+    const nova = (count ?? 0) === 0;
+    const janela = nova ? 365 : dias;
     const de = new Date(Date.now() - janela * 86400000).toISOString().slice(0, 10);
-    total += await gravarTransacoes(sb, await p.transacoesDesde(c.id, de));
+    let txs = await p.transacoesDesde(c.id, de);
+    if (nova && txs.length) txs = await semRepetirContaAntiga(sb, c.id, itemId, txs, de);
+    total += await gravarTransacoes(sb, txs);
   }
   const it = ultimoItem.get(itemId);
   return { itemId, banco: it?.banco ?? null, contas: contas.length, transacoes: total, status: it?.status ?? null, execucao: it?.executionStatus ?? null, bancoAtualizouEm: it?.lastUpdatedAt ?? null };
