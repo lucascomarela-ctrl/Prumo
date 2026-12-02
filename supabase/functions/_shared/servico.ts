@@ -9,6 +9,8 @@ import { linhaConta, linhaTransacao, Pluggy, PluggyTransacao } from "./pluggy.ts
 import { contaComTitular, RegraTitular, sugerirTitular } from "./titular.ts";
 import { hojeBrasilia } from "./datas.ts";
 import { filtrarDuplicadas, type TxComparavel } from "./duplicadas.ts";
+import { conciliar as conciliarCom, escolherConta, lerValor } from "./wallet.ts";
+import { nomeCurtoConta, type ContaFechamento } from "./fechamento.ts";
 
 export function env(nome: string, obrigatoria = true): string {
   const v = Deno.env.get(nome) ?? "";
@@ -627,12 +629,14 @@ export async function sincronizarTudo(sb: SupabaseClient) {
       }
     }
   }
+  // Gastos do Wallet que o banco já entregou passam suas marcas para o lançamento do banco.
+  const wallet = await conciliarWallet(sb).catch((e) => { console.error("conciliar wallet", String(e)); return null; });
   // O dono vem antes da categorização, que pode demorar (IA) e não deve impedir esta etapa.
   const titulares = await atribuirTitulares(sb);
   const categorizacao = await categorizarPendentes(sb);
   // Etiquetas só quando a IA da categorização usou pouco do tempo da função.
   const etiquetas = categorizacao.ia < 100 ? await completarEtiquetas(sb, 200) : null;
-  return { itens: resultados, categorizacao, etiquetas, titulares };
+  return { itens: resultados, wallet, categorizacao, etiquetas, titulares };
 }
 
 // ---------- Titular das compras do cartão, acertos, metas e diário ----------
@@ -869,4 +873,88 @@ export async function definirEssencial(sb: SupabaseClient, categoria: string, su
     verificar(await sb.from("categorias").update({ essencial: valor }).eq("nome", categoria), "gravar essencial da categoria");
   }
   return { ok: true };
+}
+
+// ---------- Apple Wallet ----------
+// Gasto avisado na hora pelo atalho do iPhone. Fica como pendente (id "wallet:...") até o banco
+// entregar o mesmo lançamento pelo Open Finance; aí a conciliação passa as marcas para o do banco e apaga este.
+
+export const CONTA_WALLET = "manual-wallet";
+
+export async function tokenWalletValido(sb: SupabaseClient, recebido: string | null): Promise<boolean> {
+  if (!recebido || recebido.length < 20) return false;
+  const { data } = await sb.from("config").select("valor").eq("chave", "wallet").maybeSingle();
+  const esperado = data?.valor?.token;
+  if (typeof esperado !== "string" || esperado.length !== recebido.length) return false;
+  let dif = 0;
+  for (let i = 0; i < esperado.length; i++) dif |= esperado.charCodeAt(i) ^ recebido.charCodeAt(i);
+  return dif === 0;
+}
+
+export async function registrarWallet(sb: SupabaseClient, c: Record<string, unknown>) {
+  const valor = lerValor(c.valor);
+  if (!valor) return { erro: "Valor ausente ou zero. Confira o campo Valor do atalho" };
+  const limpo = (v: unknown, n: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+  const comerciante = limpo(c.comerciante, 200), cartao = limpo(c.cartao, 80);
+  if (!comerciante) return { erro: "Comerciante ausente. Confira o campo Comerciante do atalho" };
+
+  const contas = verificar(await sb.from("contas").select("id, tipo, nome, instituicao"), "listar contas") as ContaFechamento[];
+  const conta = escolherConta(cartao, contas) ?? CONTA_WALLET;
+  const dia = hojeBrasilia();
+
+  // O atalho pode disparar duas vezes: o mesmo gasto nos últimos 3 minutos não entra de novo.
+  const antes = new Date(Date.now() - 3 * 60e3).toISOString();
+  const repetido = verificar(
+    await sb.from("transacoes").select("id").like("id", "wallet:%").eq("valor", valor).eq("descricao", comerciante).gte("criado_em", antes).limit(1),
+    "conferir repetido",
+  ) as Array<{ id: string }>;
+  if (repetido.length) return { ok: true, repetido: true, id: repetido[0].id };
+
+  const id = `wallet:${crypto.randomUUID()}`;
+  verificar(
+    await sb.from("transacoes").insert({ id, conta_id: conta, data: dia, descricao: comerciante, valor, direcao: "DEBIT", status: "PENDING" }),
+    "gravar gasto do Wallet",
+  );
+  return { ok: true, id, conta, valor, comerciante };
+}
+
+// Passa as marcas do gasto do Wallet (categoria, dono, revisão) para o lançamento do banco que chegou
+// e apaga o do Wallet. Roda antes da categorização, para o do banco herdar o que já estava classificado.
+export async function conciliarWallet(sb: SupabaseClient): Promise<{ conciliados: number; pendentes: number }> {
+  const w = verificar(
+    await sb.from("transacoes").select("id, conta_id, data, valor, descricao").like("id", "wallet:%").order("data").limit(500),
+    "listar gastos do Wallet",
+  ) as Array<{ id: string; conta_id: string; data: string; valor: number; descricao: string }>;
+  if (!w.length) return { conciliados: 0, pendentes: 0 };
+  const menor = w[0].data, maior = w[w.length - 1].data;
+  const de = new Date(Date.parse(menor + "T12:00:00Z") - 86400000).toISOString().slice(0, 10);
+  const ate = new Date(Date.parse(maior + "T12:00:00Z") + 7 * 86400000).toISOString().slice(0, 10);
+  const candidatas = verificar(
+    await sb.from("transacoes").select("id, conta_id, data, valor, descricao").eq("direcao", "DEBIT").not("id", "like", "wallet:%").not("id", "like", "planilha:%").gte("data", de).lte("data", ate).limit(5000),
+    "listar lançamentos do banco",
+  ) as Array<{ id: string; conta_id: string; data: string; valor: number; descricao: string }>;
+  const contas = verificar(await sb.from("contas").select("id, tipo, nome, instituicao"), "listar contas") as ContaFechamento[];
+  const porConta = new Map(contas.map((c) => [c.id, c]));
+  const bancoDe = (id: string) => { const c = porConta.get(id); return c ? nomeCurtoConta(c).replace(/\s+(cartão|conta|investimentos|manual)$/, "") : null; };
+  const pares = conciliarCom(w, candidatas, bancoDe, CONTA_WALLET);
+  let n = 0;
+  for (const p of pares) {
+    const [antiga, nova] = await Promise.all([
+      sb.from("transacoes").select("categoria, subcategoria, essencial, grupo, origem_categoria, titular, origem_titular, revisado_em, expurgado, acertado_em, etiquetado_em").eq("id", p.wallet).maybeSingle(),
+      sb.from("transacoes").select("categoria, titular").eq("id", p.banco).maybeSingle(),
+    ]);
+    const a = antiga.data, b = nova.data;
+    if (a && b) {
+      const campos: Record<string, unknown> = {};
+      if (!b.categoria && a.categoria) Object.assign(campos, { categoria: a.categoria, subcategoria: a.subcategoria, essencial: a.essencial, grupo: a.grupo, origem_categoria: a.origem_categoria, etiquetado_em: a.etiquetado_em });
+      if (!b.titular && a.titular) Object.assign(campos, { titular: a.titular, origem_titular: a.origem_titular });
+      if (a.revisado_em) campos.revisado_em = a.revisado_em;
+      if (a.expurgado) campos.expurgado = true;
+      if (a.acertado_em) campos.acertado_em = a.acertado_em;
+      if (Object.keys(campos).length) verificar(await sb.from("transacoes").update(campos).eq("id", p.banco), "passar marcas do Wallet");
+    }
+    verificar(await sb.from("transacoes").delete().eq("id", p.wallet).like("id", "wallet:%"), "apagar gasto conciliado");
+    n++;
+  }
+  return { conciliados: n, pendentes: w.length - n };
 }

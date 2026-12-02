@@ -22,6 +22,7 @@
 //   POST /functions/v1/api  { "acao": "push_inscrever", "sub": { "endpoint": "...", "keys": { ... } } }
 //   POST /functions/v1/api  { "acao": "push_remover", "endpoint": "..." }
 //   POST /functions/v1/api  { "acao": "push_teste" }  -> manda agora o fechamento do dia (sem gravar)
+//   POST /functions/v1/api  { "acao": "wallet_chave" }  -> endereço e token do atalho do Apple Wallet
 //   POST /functions/v1/api  { "acao": "sincronizar" }
 //   POST /functions/v1/api  { "acao": "historico_remover", "ids": ["planilha:..."] }  (só ids da planilha)
 //   POST /functions/v1/api  { "acao": "historico", "linhas": [{ "id": "planilha:...", "conta": "...", "data": "2025-01-31", ... }] }
@@ -275,6 +276,12 @@ async function executar(c: any) {
       const r = await enviarPush(sb, { titulo: "Prumo: alerta ligado", corpo: "É assim que o fechamento do dia vai chegar, por volta das 19h30.", url: "./?tela=fechamento", tag: "teste" });
       exigir(r.aparelhos, "Nenhum aparelho inscrito. Ative o alerta primeiro");
       return r;
+    }
+
+    case "wallet_chave": {
+      const { data } = await sb.from("config").select("valor").eq("chave", "wallet").maybeSingle();
+      exigir(data?.valor?.token, "Token do Wallet ainda não criado. Publique as migrações");
+      return { token: data!.valor.token, url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/wallet` };
     }
 
     case "sincronizar":
