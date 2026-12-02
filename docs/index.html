@@ -394,17 +394,20 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 @keyframes carga{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){#splash .carga i{animation:none}}
 .card.conferir{border-color:rgba(255,138,61,.45);background:linear-gradient(var(--acc-soft),var(--acc-soft)),var(--card)}
-.cf{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.cf{display:grid;grid-template-columns:minmax(0,1fr) 52px;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
 .cf:last-of-type{border-bottom:0}
-.cf-tx{flex:1;min-width:0;display:block;text-align:left;background:none;border:0;padding:10px 2px}
-.cf-tx .l1{display:flex;justify-content:space-between;gap:10px}
-.cf-tx .nm{flex:1;min-width:0;font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.cf-tx .l1 b{font-family:var(--fd);font-size:16px;white-space:nowrap}
+.cf-tx{min-width:0;display:block;text-align:left;background:none;border:0;padding:11px 0;overflow:hidden}
+.cf-tx .l1{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;min-width:0}
+.cf-tx .nm{flex:1;min-width:0;font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.cf-tx .l1 b{flex:none;font-family:var(--fd);font-size:16px;white-space:nowrap}
 .cf-tx .l1 b.ent{color:var(--up)}
-.cf-tx .meta{display:flex;flex-wrap:wrap;gap:3px 8px;margin-top:4px;font-size:12px;color:var(--faint)}
+.cf-tx .meta{display:flex;flex-wrap:wrap;gap:3px 8px;margin-top:4px;font-size:12px;line-height:1.35;color:var(--faint);min-width:0}
+.cf-tx .meta>span{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cf-tx .meta .mc b{font-weight:600;color:hsl(var(--h) 70% 74%)}
 .cf-tx .meta .mc u{text-decoration:none;font-size:10px;font-weight:700;color:var(--gold-tx)}
-.cf-ok{flex:none;width:44px;height:44px;border-radius:14px;border:1px solid rgba(95,208,138,.4);background:var(--green-soft);color:var(--up);font:700 20px/1 var(--fd)}
+.cf-ok{width:52px;height:38px;border-radius:12px;border:1px solid rgba(95,208,138,.45);background:var(--green-soft);color:var(--up);font:700 15px/1 var(--fd);letter-spacing:.4px}
+.cf-ok.vazio{border:0;background:none}
+.cf-ver{display:block;width:100%;text-align:center;padding:12px 0 2px}
 .graf{position:relative;margin-top:10px;touch-action:pan-y}
 .graf svg{display:block;overflow:visible}
 .dica-graf{min-height:20px;font-size:13px;color:var(--tx2);text-align:center;margin-top:2px}
@@ -502,7 +505,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-02-01";
+const VERSAO = "2026-12-02-02";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -686,7 +689,8 @@ const daOrigem = (t, v) => {
   if (v.startsWith("d:")) { const [id, d] = v.slice(2).split("|"); return t.conta_id === id && temDono(t) && donoDe(t) === d; }
   return t.conta_id === v;
 };
-const nomeConta = (id) => ROTULO[id] || (CONTA[id] ? CONTA[id].nome : "Conta");
+// Sempre curto: se o rótulo faltar ou vier com o nome técnico longo da instituição, usa banco + tipo.
+const nomeConta = (id) => { const r = ROTULO[id] || (CONTA[id] ? CONTA[id].nome : "Conta"); return r.length > 26 && CONTA[id] && CONTA[id].tipo !== "MANUAL" ? `${bancoCurto(CONTA[id]).slice(0, 14)} ${tipoConta(CONTA[id])}` : r; };
 
 /* ---------- titulares (dono das compras do cartão do C6) ---------- */
 const contaComDono = (c) => !!c && c.tipo === "CREDIT" && /\bc6\b/i.test(`${bancoDe(c)} ${c.nome || ""}`);
@@ -2909,14 +2913,15 @@ function sugestaoHist(t) {
 function cartaoConferir() {
   const lst = paraConferir(); if (!lst.length) return "";
   const mostra = lst.slice(0, 5), comSug = lst.filter((t) => sugestaoHist(t));
-  return `<div class="card conferir"><h2>Para conferir <small>${plural(lst.length, "lançamento recente", "lançamentos recentes")}</small></h2>
+  return `<div class="card conferir"><h2>Para conferir <small>${plural(lst.length, "recente", "recentes")}</small></h2>
     ${mostra.map((t) => {
       const s = sugestaoHist(t), d = temDono(t) && precisaDono(t) ? sugestaoDono(t).nome : null;
       return `<div class="cf"><button class="cf-tx" data-id="${esc(t.id)}" onclick="abrirTx(this.dataset.id)"><div class="l1"><div class="nm">${esc(caixaNormal(nomeLimpo(t.descricao)))}</div><b class="num ${t.direcao === "CREDIT" ? "ent" : ""}">${t.direcao === "CREDIT" ? "+" : "−"} ${brl(t.valor)}</b></div>
-        <small class="meta"><span class="mo">${esc(nomeConta(t.conta_id))} · ${ddmm(t.data)}</span>${s ? `<span class="mc" style="--h:${matizCat(s.cat)}">${t.categoria ? "" : "sugestão: "}${iconeCat(s.cat)} <b>${esc(s.cat)}</b>${s.sub && s.sub !== s.cat ? ` › ${esc(s.sub)}` : ""}${s.de === "IA" ? " <u>IA</u>" : ""}</span>` : `<span class="mc sem">❔ sem sugestão, toque para escolher</span>`}${d ? `<span class="mo">dono: ${esc(d)}?</span>` : ""}</small></button>
-        ${s ? `<button class="cf-ok" data-id="${esc(t.id)}" onclick="aceitarSugestao([this.dataset.id])" aria-label="Aceitar ${esc(s.cat)}">✓</button>` : ""}</div>`;
+        <small class="meta"><span class="cf-orig">${esc(nomeConta(t.conta_id))} · ${ddmm(t.data)}</span>${s ? `<span class="mc" style="--h:${matizCat(s.cat)}">${t.categoria ? "" : "sugestão: "}${iconeCat(s.cat)} <b>${esc(s.cat)}</b>${s.sub && s.sub !== s.cat ? ` › ${esc(s.sub)}` : ""}${s.de === "IA" ? " <u>IA</u>" : ""}</span>` : `<span class="mc sem">❔ sem sugestão, toque para escolher</span>`}${d ? `<span class="mo">dono: ${esc(d)}?</span>` : ""}</small></button>
+        ${s ? `<button class="cf-ok" data-id="${esc(t.id)}" onclick="aceitarSugestao([this.dataset.id])" aria-label="OK, ${esc(s.cat)} está certo">OK</button>` : `<span class="cf-ok vazio" aria-hidden="true"></span>`}</div>`;
     }).join("")}
-    <div class="lado">${comSug.length ? `<button class="btn" onclick="aceitarSugestao(null)">Aceitar ${comSug.length === 1 ? "a sugestão" : `as ${comSug.length} sugestões`}</button>` : ""}${lst.length > mostra.length || !comSug.length ? `<button class="btn sec" onclick="irPara('fechamento')">Ver ${lst.length > mostra.length ? `todos os ${lst.length}` : "na lista"}</button>` : ""}</div></div>`;
+    ${comSug.length ? `<button class="btn" onclick="aceitarSugestao(null)">${comSug.length === 1 ? "Concluir" : `Concluir todos (${comSug.length})`}</button>` : ""}
+    ${lst.length > mostra.length || !comSug.length ? `<button class="link cf-ver" onclick="irPara('fechamento')">Ver ${lst.length > mostra.length ? `todos os ${lst.length}` : "na lista"} ›</button>` : ""}</div>`;
 }
 // Aceita a sugestão: categoria (se faltava), dono sugerido e validação, tudo pela fila de envio.
 function aceitarSugestao(ids) {
