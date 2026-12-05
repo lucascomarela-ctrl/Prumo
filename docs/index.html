@@ -522,7 +522,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-05-05";
+const VERSAO = "2026-12-05-06";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -2887,7 +2887,8 @@ function cartaoWallet() {
   const d = WALLET.dados, n = (D.transacoes || []).filter((t) => String(t.id).startsWith("wallet:")).length;
   return `<div class="card"><h2>Apple Wallet <small>gasto na hora</small></h2>
     <div class="sub">Um atalho no iPhone avisa o Próspero assim que você paga com o Wallet, sem esperar o banco (que demora de 1 a 3 dias). Quando o banco entrega o mesmo gasto, os dois viram um só. Não cobre Pix nem compra online sem o Wallet.${n ? ` Aguardando o banco: ${n}.` : ""}</div>
-    ${d ? `<div class="lado"><button class="btn sec" onclick="copiarWallet('url')">Copiar endereço</button><button class="btn sec" onclick="copiarWallet('token')">Copiar token</button></div>
+    ${d ? `<div class="sub" style="margin-top:8px"><b>Últimos avisos recebidos:</b> ${(d.tentativas || []).length ? (d.tentativas || []).slice(0, 5).map((x) => `<br>${esc(new Date(x.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }))} · ${esc(x.resultado)}${x.valor ? " · " + esc(x.valor) : ""}`).join("") : "nenhum ainda. Se você já pagou, o atalho não chegou ao servidor."}</div>
+    <div class="lado"><button class="btn sec" onclick="copiarWallet('url')">Copiar endereço</button><button class="btn sec" onclick="copiarWallet('token')">Copiar token</button></div>
     <details open><summary>Montar o atalho (iPhone)</summary><div class="sub" style="line-height:1.7">
       1. Atalhos, aba Automação, \"+\", <b>Transação</b>. Em Cartão, escolha os cartões. Marque <b>Executar imediatamente</b>.<br>
       2. Nova ação <b>Obter Conteúdo do URL</b>. URL: cole o endereço. Método <b>POST</b>.<br>
@@ -3278,7 +3279,7 @@ async function exemploApi(acao, c) {
   if (acao === "meta") return { ok: true };
   if (acao === "pessoa") { D.titulares.push({ nome: c.nome, tipo: c.tipo, ordem: 50 }); return { ok: true }; }
   if (acao === "dia" || acao === "sincronizar" || acao === "uso" || acao === "nova_categoria" || acao === "essencial" || acao === "push_inscrever" || acao === "push_remover") return { ok: true };
-  if (acao === "wallet_chave") return { token: "exemplo-do-token", url: "https://exemplo.supabase.co/functions/v1/wallet" };
+  if (acao === "wallet_chave") return { token: "exemplo-do-token", tentativas: [], url: "https://exemplo.supabase.co/functions/v1/wallet" };
   if (acao === "push_teste") return { aparelhos: 1, enviados: 1 };
   if (acao === "sugestoes") return { resumo: "Exemplo: você passa a maior parte do tempo no Detalhamento e reclassifica muito Alimentação.", sugestoes: [{ titulo: "Atalho para A revisar", motivo: "Exemplo: você abriu A revisar em 9 de 10 dias." }, { titulo: "Regra para iFood", motivo: "Exemplo: corrigiu a IA 6 vezes no mesmo estabelecimento." }], uso: { dias: 10, eventos: 240 } };
   throw new Error("Ação indisponível no modo exemplo");

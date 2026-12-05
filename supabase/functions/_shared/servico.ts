@@ -971,3 +971,15 @@ export async function conciliarWallet(sb: SupabaseClient): Promise<{ conciliados
   }
   return { conciliados: n, pendentes: w.length - n };
 }
+
+// Últimas tentativas do atalho (também as recusadas), para o Perfil mostrar se o aviso chegou ao servidor.
+export async function anotarTentativaWallet(sb: SupabaseClient, resultado: string, corpo?: Record<string, unknown>) {
+  try {
+    const { data } = await sb.from("config").select("valor").eq("chave", "wallet_log").maybeSingle();
+    const antes = Array.isArray(data?.valor?.itens) ? data!.valor.itens : [];
+    const item = { em: new Date().toISOString(), resultado, cartao: String(corpo?.cartao ?? "").slice(0, 40) || null, valor: String(corpo?.valor ?? "").slice(0, 20) || null };
+    await sb.from("config").upsert({ chave: "wallet_log", valor: { itens: [item, ...antes].slice(0, 8) }, atualizado_em: new Date().toISOString() });
+  } catch (e) {
+    console.error("anotar tentativa wallet", String(e));
+  }
+}
