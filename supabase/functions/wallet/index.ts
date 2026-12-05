@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
 
   try {
     const r = await registrarWallet(sb, c);
-    if ("erro" in r) { await anotarTentativaWallet(sb, r.erro, c); return json(r, 422); }
+    if ("erro" in r) { await anotarTentativaWallet(sb, r.erro ?? "erro", c); return json(r, 422); }
     await anotarTentativaWallet(sb, "repetido" in r ? "repetido" : "gravado", c);
     // Categoria pelas regras e pelo histórico logo depois de responder, sem segurar o atalho.
     // deno-lint-ignore no-explicit-any
