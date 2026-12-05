@@ -55,3 +55,14 @@ test("um lançamento do banco serve a um só gasto", () => {
   const cand = [{ id: "p1", conta_id: "nu", data: "2026-12-02", valor: 10, descricao: "CAFE" }];
   assert.equal(conciliar(wallet, cand, () => null, "man").length, 1);
 });
+
+import { repetidosWallet } from "../supabase/functions/_shared/wallet.ts";
+test("aviso repetido do mesmo pagamento vira um só", () => {
+  const l = [
+    { id: "a", conta_id: "manual-wallet", data: "2026-12-05", valor: 5.59, criado_em: "2026-12-05T18:20:10Z" },
+    { id: "b", conta_id: "c6c", data: "2026-12-05", valor: "5.59", criado_em: "2026-12-05T18:20:12Z" },
+    { id: "c", conta_id: "c6c", data: "2026-12-05", valor: 5.59, criado_em: "2026-12-05T19:30:00Z" }, // outra compra, 1h depois
+    { id: "d", conta_id: "c6c", data: "2026-12-05", valor: 9, criado_em: "2026-12-05T18:20:12Z" },
+  ];
+  assert.deepEqual(repetidosWallet(l, "manual-wallet"), ["a"]);
+});
