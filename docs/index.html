@@ -518,7 +518,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-05-01";
+const VERSAO = "2026-12-05-02";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -3075,17 +3075,34 @@ function telaConexao(dentro) {
   ${dentro ? "" : `<div style="text-align:center;margin-top:18px">${prumi("feliz", 70)}<div class="sub">Conecte o Prumo ao seu servidor para começar.</div></div>`}
   <div class="card"><h2>Conexão com o servidor</h2>
     <div class="sub">Os dados ficam no seu projeto do Supabase. Informe o código do projeto e a chave do app (o segredo PRUMO_CHAVE_APP).</div>
-    <label class="campo">Código do projeto (Project ref)<input id="cRef" value="${esc(CFG.ref || "")}" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="abcdefghijklmnop"></label>
-    <label class="campo">Chave do app<input id="cChave" type="password" value="${esc(CFG.chave || "")}" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+    ${dentro ? "" : `<label class="campo">Link de acesso (copiado no Perfil de outro aparelho)<input id="cLink" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="cole aqui o link, se tiver"></label>`}
+    <label class="campo">Código do projeto (Project ref)<input id="cRef" value="${esc(CFG.ref || "")}" autocapitalize="off" autocomplete="username" spellcheck="false" placeholder="abcdefghijklmnop"></label>
+    <label class="campo">Chave do app<input id="cChave" type="password" value="${esc(CFG.chave || "")}" autocapitalize="off" autocomplete="current-password" spellcheck="false"></label>
     <button class="btn" onclick="salvarCfg(this)">Salvar e conectar</button>
     <button class="btn sec" onclick="usarExemplo()">${CFG.exemplo ? "Já está no modo exemplo" : "Ver com dados de exemplo"}</button>
   </div>
   <div class="card"><h2>Instalar no celular</h2>
     <div class="sub">iPhone: abra no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". Android: no Chrome, menu e "Instalar app".</div>
   </div>
+  ${configurado() && !CFG.exemplo ? `<div class="card"><h2>Levar para outro aparelho</h2>
+    <div class="sub">Copia um link com o código do projeto e a chave do app. Guarde só com você (por exemplo nas Notas do iPhone, com cadeado). Ao reinstalar o app ou usar outro aparelho, cole o link no campo "Link de acesso" da tela de conexão.</div>
+    <button class="btn sec" onclick="copiarLinkAcesso()">Copiar link de acesso</button></div>` : ""}
   ${configurado() ? `<div class="card"><h2>Neste aparelho</h2><button class="btn perigo" onclick="sair(this)">${CFG.exemplo ? "Sair do modo exemplo" : "Desconectar e apagar dados locais"}</button></div>` : ""}`;
 }
+// Lê "ref" e "chave" de um link de acesso colado (…#ref=xxxx&chave=yyyy).
+function lerLinkAcesso(txt) {
+  const i = (txt || "").indexOf("ref=");
+  if (i < 0) return null;
+  const q = new URLSearchParams(txt.slice(i).replace(/^[#?]/, ""));
+  return q.get("ref") && q.get("chave") ? { ref: q.get("ref").trim(), chave: q.get("chave").trim() } : null;
+}
+async function copiarLinkAcesso() {
+  const link = location.origin + location.pathname + "#ref=" + encodeURIComponent(CFG.ref) + "&chave=" + encodeURIComponent(CFG.chave);
+  try { await navigator.clipboard.writeText(link); avisar("Link copiado. Guarde só com você."); } catch (e) { avisar("Não consegui copiar"); }
+}
 async function salvarCfg(btn) {
+  const doLink = lerLinkAcesso($("cLink")?.value) || lerLinkAcesso($("cChave").value) || lerLinkAcesso($("cRef").value);
+  if (doLink) { $("cRef").value = doLink.ref; $("cChave").value = doLink.chave; }
   const ref = $("cRef").value.trim().replace(/^https?:\/\//, "").replace(/\.supabase\.co.*$/, ""), chave = $("cChave").value.trim();
   if (!/^[a-z0-9]{10,40}$/.test(ref)) { avisar("Código do projeto inválido"); return; }
   if (chave.length < 16) { avisar("Chave muito curta"); return; }
