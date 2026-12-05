@@ -6,27 +6,28 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Prumo">
-<meta name="theme-color" content="#2A2D27">
-<title>Prumo · Lucas</title>
+<meta name="apple-mobile-web-app-title" content="Próspero">
+<meta name="theme-color" content="#173A2F">
+<title>Próspero · Lucas</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icone-180.png?v=2">
-<link rel="icon" type="image/svg+xml" href="icone.svg">
-<link rel="icon" type="image/png" sizes="32x32" href="icone-32.png">
+<link rel="apple-touch-icon" href="icone-180.png?v=3">
+<link rel="icon" type="image/svg+xml" href="icone.svg?v=3">
+<link rel="icon" type="image/png" sizes="32x32" href="icone-32.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Marcellus&display=swap" rel="stylesheet">
 <style>
-/* ===================== sistema visual "Brasa" (mesmo do app Treino) =====================
-   Grafite quente, mais claro desde nov/2026 a pedido do Lucas. Laranja = ação e gasto · verde = entrada e melhora ·
-   coral = acima da média e apagar · dourado = aviso.                                     */
+/* ===================== sistema visual "Próspero" (05/12/2026) =====================
+   Marca Próspero com o sigilo da Afortunada. Fundo verde-esmeralda; laranja do manto = ação e gasto ·
+   menta = entrada e melhora · coral = acima da média e apagar · ouro = aviso, conquistas e sigilos.   */
 :root{
-  --bg:#2A2D27; --card:#34382F; --card2:#3E4339; --card3:#494E43; --line:#474C42; --line2:#585E52;
-  --tx:#F5F3EC; --tx2:#E0DED6; --dim:#C6C4BA; --faint:#A4A298;
-  --acc:#FF8A3D; --acc-tx:#FFAA70; --acc-soft:rgba(255,138,61,.14); --on-acc:#1B1006;
-  --green:#5FD08A; --up:#7BE0A2; --green-soft:rgba(95,208,138,.14);
-  --red:#FF6B5E; --down:#FF8A80; --red-soft:rgba(255,107,94,.14);
-  --gold:#F2C14E; --gold-tx:#F7D27A; --gold-soft:rgba(242,193,78,.13);
+  --bg:#173A2F; --card:#1F4639; --card2:#285244; --card3:#315E4F; --line:#2F5A4A; --line2:#3F6D5B;
+  --tx:#F4ECD6; --tx2:#E3DCC6; --dim:#C8C9B3; --faint:#A6B19E;
+  --acc:#F0843A; --acc-tx:#F7A469; --acc-soft:rgba(240,132,58,.15); --on-acc:#1B1006;
+  --green:#6EE3A0; --up:#8CEDB5; --green-soft:rgba(110,227,160,.14);
+  --red:#FF7A66; --down:#FF9A8A; --red-soft:rgba(255,122,102,.14);
+  --gold:#E8B93F; --gold-tx:#F3CF6A; --gold-soft:rgba(232,185,63,.14);
+  --fm:"Marcellus",Georgia,serif;
   --fd:"Barlow Semi Condensed",-apple-system,"SF Pro Display",system-ui,sans-serif;
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
 }
@@ -44,7 +45,7 @@ html,body{width:100%;height:100%;overflow:hidden}
 html.ios-app,html.ios-app body{height:auto;min-height:min(100lvh, calc(100% + env(safe-area-inset-top,0px)))}
 @media (display-mode:standalone){html{min-height:min(100lvh, calc(100% + env(safe-area-inset-top,0px)))}}
 #topo{flex:0 0 auto;padding:calc(var(--safe-t) + 10px) 18px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px}
-#topo h1{font-family:var(--fd);font-weight:700;font-size:26px;letter-spacing:.2px}
+#topo h1{font-family:var(--fm);font-weight:400;font-size:26px;letter-spacing:.3px;color:var(--tx)}
 #topo h1 span{color:var(--acc)}
 #app{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 14px 32px}
 #abas{flex:0 0 auto;display:flex;border-top:1px solid var(--line);background:var(--card);padding:4px 6px max(8px, var(--safe-b))}
@@ -247,7 +248,7 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 .rev{margin-top:12px}
 .rev .alvo{font-family:var(--fd);font-weight:700;font-size:22px;line-height:1.2;word-break:break-word}
 .rev .val{font-family:var(--fd);font-weight:700;font-size:30px;margin-top:6px}
-.rev .sug{margin-top:14px;background:var(--acc-soft);border:1px solid rgba(255,138,61,.35);border-radius:16px;padding:12px 14px}
+.rev .sug{margin-top:14px;background:var(--acc-soft);border:1px solid rgba(240,132,58,.35);border-radius:16px;padding:12px 14px}
 .rev .sug span{display:block;font-size:12.5px;color:var(--dim)}
 .rev .sug b{font-family:var(--fd);font-size:20px;color:var(--acc-tx)}
 .rev button.sug{display:block;width:100%;text-align:left;color:inherit}
@@ -297,12 +298,12 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 .fala{display:flex;gap:10px;align-items:center;margin-top:10px}
 .fala svg{flex:0 0 auto}
 .fala p{background:var(--card);border:1px solid var(--line2);border-radius:16px 16px 16px 4px;padding:9px 12px;font-size:14px;color:var(--tx2)}
-.prumi-bal{transform-origin:50% 0;animation:bal 2.6s ease-in-out infinite}
-@keyframes bal{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
-#splash{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 38%,rgba(255,138,61,.2),transparent 62%),var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .35s}
+.prumi-bal{animation:bal 3s ease-in-out infinite}
+@keyframes bal{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+#splash{position:fixed;inset:0;z-index:50;background:linear-gradient(180deg,rgba(79,143,174,.34),transparent 46%),radial-gradient(circle at 50% 30%,rgba(232,185,63,.22),transparent 58%),var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .35s}
 #splash.sai{opacity:0;pointer-events:none}
-#splash .marca{font:700 40px/1 var(--fd);margin-top:10px}
-#splash .marca span{color:var(--acc)}
+#splash .marca{font:400 42px/1 var(--fm);letter-spacing:.5px;margin-top:10px}
+#splash .frase{color:var(--gold-tx);font-size:15px;font-style:italic;margin-top:6px}
 #splash .ola{color:var(--tx2);font-size:16px;margin-top:6px}
 #splash .pills{display:flex;gap:7px;justify-content:center;margin-top:18px;min-height:32px}
 #splash .barra-xp{width:min(260px,72%);margin-top:14px}
@@ -352,8 +353,8 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 #marcaDagua .m2{left:-60px;top:46%;transform:rotate(-10deg)}
 #marcaDagua .m3{right:-30px;bottom:60px;width:170px;height:170px;transform:rotate(-4deg)}
 #shell{z-index:1} /* folha, fundo escuro e aviso ficam acima (z-index 30+) */
-#splash .s-sig{display:flex;align-items:center;gap:18px}
-#splash .s-sig svg:not(.prumi-bal){width:42px;height:42px;color:var(--gold);opacity:.55}
+#splash .s-sig{display:flex;flex-direction:column;align-items:center;gap:4px}
+#splash .s-sig .afort{width:96px;height:96px;color:var(--gold);filter:drop-shadow(0 0 12px rgba(232,185,63,.55))}
 .sig{display:inline-block;width:20px;height:20px;color:var(--gold);opacity:.8;vertical-align:-4px;margin-right:6px}
 .sigilos{display:grid;gap:10px;margin-top:10px}
 .sigilos div{display:flex;gap:12px;align-items:center;background:var(--card2);border:1px solid var(--line2);border-radius:14px;padding:10px 12px;font-size:13px;color:var(--dim)}
@@ -403,10 +404,10 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 
 /* 02/12/2026: abertura com barra de 2 s, "Para conferir" e gráficos dos investimentos */
 #splash .carga{width:min(200px,56%);height:4px;border-radius:2px;background:var(--card2);margin-top:18px;overflow:hidden}
-#splash .carga i{display:block;height:100%;width:100%;background:var(--acc);transform-origin:left;animation:carga 3s linear forwards}
+#splash .carga i{display:block;height:100%;width:100%;background:var(--gold);transform-origin:left;animation:carga 3s linear forwards}
 @keyframes carga{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){#splash .carga i{animation:none}}
-.card.conferir{border-color:rgba(255,138,61,.45);background:linear-gradient(var(--acc-soft),var(--acc-soft)),var(--card)}
+.card.conferir{border-color:rgba(240,132,58,.45);background:linear-gradient(var(--acc-soft),var(--acc-soft)),var(--card)}
 .cf{display:grid;grid-template-columns:minmax(0,1fr) 52px;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
 .cf:last-of-type{border-bottom:0}
 .cf-tx{min-width:0;display:block;text-align:left;background:none;border:0;padding:11px 0;overflow:hidden}
@@ -438,42 +439,44 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <linearGradient id="prumiCorpo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB27A"/><stop offset=".55" stop-color="#FF8A3D"/><stop offset="1" stop-color="#C9561C"/></linearGradient>
+    <!-- Sigilo da Afortunada (The Fortunate, dos 40 servidores de Tommie Kelly), redesenhado em vetor: ícone e abertura do Próspero. -->
+    <symbol id="sig-afortunada" viewBox="0 0 100 100"><path fill="currentColor" d="M1.6 23.4Q6.73 35.71 18.2 42.5Q13.07 30.19 1.6 23.4ZM46.6 11.7Q44.26 27.39 49.1 42.5Q51.44 26.81 46.6 11.7ZM98.9 18.7Q84.87 26.89 76.8 41Q90.83 32.81 98.9 18.7ZM0 58.4C20 56.4 70 55.4 92 55.2Q97 55.6 100 57Q96 58.6 92 59.6C70 59.8 25 60.2 0 58.4ZM12.6 61.2C10.4 66 12 71.5 18 77C27 85 39 88.6 51 88.4C66 88 82 79 89.6 62.4L88.2 60.6C80 74 67 83.2 51 83.8C39 84.2 28 81 20.5 74.6C15.6 70.4 13.6 66.4 13.8 62Z"/></symbol>
+    <!-- Pró, o magozinho do Próspero (as funções e ids ainda se chamam prumi por compatibilidade). -->
     <g id="prumiBase">
-      <line x1="60" y1="0" x2="60" y2="34" stroke="#D9D7CF" stroke-width="2.5"/>
-      <rect x="47" y="32" width="26" height="15" rx="5" fill="#8E8D84"/><rect x="47" y="38" width="26" height="3" fill="#5C5B55"/>
-      <path d="M60 164L27 84C22 64 38 46 60 46C82 46 98 64 93 84Z" fill="url(#prumiCorpo)"/>
-      <path d="M36 70Q40 56 52 52" stroke="#FFF" stroke-width="5" stroke-linecap="round" fill="none" opacity=".3"/>
-      <path d="M33 112Q60 120 87 112" stroke="#9E4515" stroke-width="3" fill="none" opacity=".55"/>
+      <path d="M24 168Q22 122 60 116Q98 122 96 168Z" fill="#2F7A5C"/>
+      <path d="M26 163Q60 171 94 163" stroke="#E8B93F" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path d="M88 142Q104 134 107 114L115 117Q113 141 93 150Z" fill="#B5762A"/><ellipse cx="111" cy="115.5" rx="4.6" ry="2.4" fill="#E8B93F" transform="rotate(20 111 115.5)"/>
+      <circle cx="112" cy="104" r="3" fill="#FFF3C4"/><circle cx="104" cy="97" r="2" fill="#E8B93F"/><circle cx="116" cy="93" r="1.6" fill="#E8B93F"/>
+      <circle cx="60" cy="96" r="24" fill="#F1D2B0"/>
+      <path d="M30 80L57 8Q60 2 63 8L90 80Z" fill="#123A2E" stroke="#E8B93F" stroke-width="2" stroke-linejoin="round"/>
+      <ellipse cx="60" cy="80" rx="40" ry="8" fill="#E8B93F"/>
+      <use href="#sig-afortunada" x="47" y="40" width="26" height="26" style="color:#E8B93F"/>
     </g>
     <symbol id="prumi-feliz" viewBox="0 0 120 170">
       <use href="#prumiBase"/>
-      <circle cx="47" cy="76" r="8" fill="#FFF"/><circle cx="73" cy="76" r="8" fill="#FFF"/>
-      <circle cx="48.5" cy="77.5" r="4.2" fill="#1B1006"/><circle cx="74.5" cy="77.5" r="4.2" fill="#1B1006"/>
-      <circle cx="50" cy="75.5" r="1.4" fill="#FFF"/><circle cx="76" cy="75.5" r="1.4" fill="#FFF"/>
-      <circle cx="38" cy="92" r="5" fill="#FF6B5E" opacity=".45"/><circle cx="82" cy="92" r="5" fill="#FF6B5E" opacity=".45"/>
-      <path d="M50 94Q60 103 70 94" fill="none" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="51" cy="94" r="7" fill="#FFF"/><circle cx="52" cy="95" r="3.8" fill="#1B1006"/><circle cx="69" cy="94" r="7" fill="#FFF"/><circle cx="70" cy="95" r="3.8" fill="#1B1006"/>
+      <circle cx="43" cy="104" r="4.5" fill="#FF6B5E" opacity=".4"/><circle cx="77" cy="104" r="4.5" fill="#FF6B5E" opacity=".4"/>
+      <path d="M53 106Q60 113 67 106" fill="none" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
     </symbol>
     <symbol id="prumi-preoc" viewBox="0 0 120 170">
       <use href="#prumiBase"/>
-      <circle cx="47" cy="78" r="7" fill="#FFF"/><circle cx="73" cy="78" r="7" fill="#FFF"/>
-      <circle cx="47" cy="80" r="3.8" fill="#1B1006"/><circle cx="73" cy="80" r="3.8" fill="#1B1006"/>
-      <path d="M39 66l14 4M81 66l-14 4" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
-      <path d="M51 100Q60 93 69 100" fill="none" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="51" cy="96" r="6" fill="#FFF"/><circle cx="52" cy="97" r="3.4" fill="#1B1006"/><circle cx="69" cy="96" r="6" fill="#FFF"/><circle cx="70" cy="97" r="3.4" fill="#1B1006"/>
+      <path d="M43 86l12 4M77 86l-12 4" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
+      <path d="M53 110Q60 104 67 110" fill="none" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
     </symbol>
     <symbol id="prumi-festa" viewBox="0 0 120 170">
       <use href="#prumiBase"/>
-      <path d="M40 78q7 -8 14 0M66 78q7 -8 14 0" fill="none" stroke="#1B1006" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M46 92Q60 110 74 92Z" fill="#1B1006"/>
-      <circle cx="14" cy="40" r="4" fill="#F2C14E"/><circle cx="106" cy="52" r="4" fill="#7BE0A2"/>
-      <rect x="100" y="24" width="7" height="7" fill="#6FC3FF" transform="rotate(20 103 27)"/><rect x="10" y="70" width="7" height="7" fill="#C9A3FF" transform="rotate(-15 13 73)"/>
+      <path d="M45 96q6-7 12 0M63 96q6-7 12 0" fill="none" stroke="#1B1006" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M52 104Q60 117 68 104Z" fill="#1B1006"/>
+      <circle cx="12" cy="40" r="4" fill="#E8B93F"/><circle cx="104" cy="40" r="4" fill="#8CEDB5"/>
+      <rect x="96" y="18" width="7" height="7" fill="#6FC3FF" transform="rotate(20 99 21)"/><rect x="8" y="70" width="7" height="7" fill="#C9A3FF" transform="rotate(-15 11 73)"/>
     </symbol>
     <symbol id="prumi-dorme" viewBox="0 0 120 170">
       <use href="#prumiBase"/>
-      <path d="M40 79q7 5 14 0M66 79q7 5 14 0" fill="none" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
-      <path d="M53 96h14" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
+      <path d="M45 96q6 4 12 0M63 96q6 4 12 0" fill="none" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
+      <path d="M55 108h10" stroke="#1B1006" stroke-width="3" stroke-linecap="round"/>
     </symbol>
-    <!-- Sigilos do Prumo: desenhos originais pelo método de Austin Spare (frase de intenção, tirar as letras repetidas, fundir o resto num glifo). -->
+    <!-- Sigilos do Próspero: desenhos originais pelo método de Austin Spare (frase de intenção, tirar as letras repetidas, fundir o resto num glifo). -->
     <symbol id="sig-riqueza" viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
       <path d="M50 6V62"/><path d="M42 14L50 6L58 14"/><path d="M26 40L36 22L50 38L64 22L74 40"/>
       <path d="M32 52H68"/><path d="M32 46V58M68 46V58"/><circle cx="50" cy="76" r="15"/><path d="M58 70Q50 64 44 70Q40 76 50 78Q60 80 56 86Q50 90 42 84"/><circle cx="50" cy="96" r="2" fill="currentColor"/></g></symbol>
@@ -485,9 +488,10 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
       <path d="M36 64A14 14 0 1 1 64 64"/><path d="M22 92H78"/><circle cx="50" cy="64" r="3" fill="currentColor"/></g></symbol>
   </defs>
 </svg>
-<div id="splash" onclick="fecharSplash()" role="dialog" aria-label="Abertura do Prumo">
-  <div class="s-sig"><svg aria-hidden="true"><use href="#sig-justica"/></svg><svg class="prumi-bal" width="120" height="170" role="img" aria-label="Prumi, o mascote do Prumo"><use href="#prumi-feliz"/></svg><svg aria-hidden="true"><use href="#sig-riqueza"/></svg></div>
-  <div class="marca">Prumo<span>.</span></div>
+<div id="splash" onclick="fecharSplash()" role="dialog" aria-label="Abertura do Próspero">
+  <div class="s-sig"><svg class="afort" aria-hidden="true"><use href="#sig-afortunada"/></svg><svg class="prumi-bal" width="96" height="136" role="img" aria-label="Pró, o mascote do Próspero"><use href="#prumi-feliz"/></svg></div>
+  <div class="marca">Próspero</div>
+  <div class="frase">A fortuna favorece quem confere.</div>
   <div class="ola" id="sOla"></div>
   <div class="pills" id="sPills"></div>
   <div class="barra-xp" id="sXp"></div>
@@ -495,10 +499,10 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
   <div class="carga"><i></i></div>
   <div class="toque">toque para entrar</div>
 </div>
-<div id="marcaDagua" aria-hidden="true"><svg class="m1"><use href="#sig-riqueza"/></svg><svg class="m2"><use href="#sig-justica"/></svg><svg class="m3"><use href="#sig-caixa"/></svg></div>
+<div id="marcaDagua" aria-hidden="true"><svg class="m1"><use href="#sig-afortunada"/></svg><svg class="m2"><use href="#sig-justica"/></svg><svg class="m3"><use href="#sig-caixa"/></svg></div>
 <div id="shell">
   <header id="topo">
-    <h1>Prumo<span>.</span></h1>
+    <h1>Próspero</h1>
     <div style="display:flex;gap:7px;align-items:center">
       <span id="topoJogo" style="display:flex;gap:6px"></span>
       <button class="icone" id="bSync" aria-label="Atualizar" onclick="atualizar(true)"></button>
@@ -518,7 +522,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-05-02";
+const VERSAO = "2026-12-05-03";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -539,7 +543,7 @@ const IC = {
   revisar:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M8.2 12.4l2.6 2.6 5-5.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
   relatorio:'<path d="M4 20h16M7 16v-5M12 16V7M17 16v-8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
   acertos:'<path d="M4 8h13l-3-3M20 16H7l3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
-  perfil:'<path d="M12 3v3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M12 21l-5.5-9.5C5.4 9 7.6 6.5 12 6.5s6.6 2.5 5.5 5z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>',
+  perfil:'<path d="M12 2.8L6.6 17.2h10.8z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M3.8 18.6c2.4 1.6 14 1.6 16.4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="11.4" r="1.4" fill="currentColor"/>',
   sync:'<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
   esq:'<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   dir:'<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
@@ -812,7 +816,7 @@ const precisaDono = (t) => escolheDono(t) && !t.origem_titular && t.data >= soma
 const fila = () => D.transacoes.filter((t) => !REVISADAS.has(t.id) && (precisaCategoria(t) || precisaDono(t)));
 
 /* ============================ jogo ============================ */
-const NIVEIS = [["Fundação", 0], ["Alvenaria", 100], ["Estrutura", 250], ["Encarregado", 500], ["Mestre de obras", 900], ["Engenheiro", 1500], ["Coordenador", 2500]];
+const NIVEIS = [["Aprendiz", 0], ["Iniciado", 100], ["Adepto", 250], ["Alquimista", 500], ["Mago", 900], ["Mestre", 1500], ["Arquimago", 2500]];
 function sequencia() {
   const z = new Set(DIARIO.filter((d) => d.zerou).map((d) => d.dia));
   let dia = z.has(hojeISO()) ? hojeISO() : somarDias(hojeISO(), -1), n = 0;
@@ -849,12 +853,12 @@ function jogo() {
   const conquistas = [
     ["primeira", "Primeira conferida", "conferir 1 transação", revisadas >= 1],
     ["caixa", "Caixa zerada", "zerar a fila de revisão", zerados >= 1],
-    ["semana", "Semana no prumo", "fechar semana abaixo da média", semanas >= 1],
+    ["semana", "Semana de fortuna", "fechar semana abaixo da média", semanas >= 1],
     ["acerto", "Contas acertadas", "acertar com alguém ou com a empresa", acertos >= 1],
-    ["sete", "Sete dias", "7 dias seguidos no prumo", seq.melhor >= 7],
+    ["sete", "Sete dias", "7 dias seguidos de fortuna", seq.melhor >= 7],
     ["meta", "Dentro da meta", "fechar o mês sem estourar teto", dentroDasMetas(somarMeses(mesDe(hojeISO()), -1))],
-    ["olho", "Olho de engenheiro", `100 conferidas (${Math.min(revisadas, 100)}/100)`, revisadas >= 100],
-    ["trinta", "Trinta dias", "30 dias seguidos no prumo", seq.melhor >= 30],
+    ["olho", "Olho do mago", `100 conferidas (${Math.min(revisadas, 100)}/100)`, revisadas >= 100],
+    ["trinta", "Trinta dias", "30 dias seguidos de fortuna", seq.melhor >= 30],
   ].map(([id, nome, desc, ok]) => ({ id, nome, desc, ok }));
   return { xp, nivel: i + 1, nomeNivel: NIVEIS[i][0], base: NIVEIS[i][1], prox, seq, revisadas, conquistas };
 }
@@ -901,7 +905,7 @@ function montarSplash() {
   $("sOla").textContent = `${saudacao()}, ${D ? proprio() : "Lucas"}`;
   if (!D) { $("sPills").innerHTML = ""; $("sXp").innerHTML = ""; $("sPend").textContent = configurado() ? "Buscando suas contas…" : ""; return; }
   const j = jogo(), n = fila().length;
-  $("sPills").innerHTML = `<span class="pill fogo">${ic("fogo", 15)}${plural(j.seq.atual, "dia", "dias")} no prumo</span><span class="pill nv">${ic("estrela", 15)}Nível ${j.nivel}</span>`;
+  $("sPills").innerHTML = `<span class="pill fogo">${ic("fogo", 15)}${plural(j.seq.atual, "dia", "dias")} de fortuna</span><span class="pill nv">${ic("estrela", 15)}Nível ${j.nivel}</span>`;
   $("sXp").innerHTML = barraNivel(j);
   const pc = paraConferir(), sg = pc.filter((t) => sugestaoHist(t)).length;
   $("sPend").textContent = pc.length ? `${plural(pc.length, "lançamento recente", "lançamentos recentes")} para conferir${sg ? `, ${sg} já com sugestão` : ""}` : n ? `${plural(n, "transação esperando", "transações esperando")} você` : "Tudo conferido. Bom trabalho.";
@@ -1162,7 +1166,7 @@ function telaMes() {
   if (mDesp > 0 && ref > 0) {
     const p = Math.round(((ref - mDesp) / mDesp) * 100);
     if (p > 10) { humor = "preoc"; texto = `${ym === atual ? "No ritmo atual, o mês fecha" : "O mês fechou"} ${p}% acima da média. Vale olhar as categorias.`; }
-    else if (p < -3) texto = `${ym === atual ? "Mês" : "Fechou"} ${-p}% abaixo da média. Tá no prumo.`;
+    else if (p < -3) texto = `${ym === atual ? "Mês" : "Fechou"} ${-p}% abaixo da média. Bons tempos.`;
     else texto = `Gastos alinhados com a média dos últimos meses.`;
   }
   const nf = fila().length;
@@ -1544,7 +1548,7 @@ function telaExtrato() {
   </div>
   <div class="resumo-det"><span>${plural(txs.length, "transação", "transações")}${saidas ? ` · <button class="link num tot" onclick="abrirComposicao()">− ${brl(saidas)}</button>` : ""}${entradas ? ` · <b class="num up">+ ${brl(entradas)}</b>` : ""}${UI.dCurva && c.totSaidas && UI.dSit !== "revisar" ? ` · ${Math.round((saidas / c.totSaidas) * 100)}% das saídas` : ""}</span>
     <span>${ativos ? `<button class="link" onclick="limparFiltros()">Limpar filtros</button>` : ""}${mostrar.length ? `<button class="link" onclick="marcarTodas(${todasMarcadas ? 0 : 1})">${todasMarcadas ? "Desmarcar" : "Marcar todas"}</button>` : ""}</span></div>
-  <div class="card" style="padding-top:4px">${html || `<div class="vazio">${UI.dSit === "revisar" ? `${prumi("festa", 60)}<div>Nada para revisar. Tá no prumo.</div>` : "Nada com esses filtros."}</div>`}</div>
+  <div class="card" style="padding-top:4px">${html || `<div class="vazio">${UI.dSit === "revisar" ? `${prumi("festa", 60)}<div>Nada para revisar. Bons tempos.</div>` : "Nada com esses filtros."}</div>`}</div>
   ${txs.length > 300 ? `<div class="sub" style="text-align:center;margin-top:10px">Mostrando 300 de ${txs.length}. Use os filtros para achar o resto.</div>` : ""}
   ${SELECAO.size ? `<div class="barra-sel"><span><b>${SELECAO.size}</b><i class="pal"> ${SELECAO.size === 1 ? "marcada" : "marcadas"}</i></span><button class="btn" onclick="confirmarSelecao(this)">Confirmar</button><button class="btn sec" onclick="reclassificarSelecao()">Reclassificar</button><button class="btn sec" onclick="expurgarSelecao()">${selecionadas().every((t) => t.expurgado) ? "Devolver" : "Expurgar"}</button><button class="x" aria-label="Desmarcar" onclick="SELECAO.clear();render()">✕</button></div>` : ""}`;
 }
@@ -1886,7 +1890,7 @@ function telaRevisar() {
   const f = fila();
   if (!f.length) {
     const j = jogo();
-    return `<div class="card rev" style="text-align:center">${prumi("festa", 90)}<div class="alvo" style="margin-top:6px">Caixa zerada</div><div class="sub">Nada esperando confirmação. ${plural(j.seq.atual, "dia seguido", "dias seguidos")} no prumo.</div><button class="btn" onclick="irPara('inicio')">Ver o início</button></div>`;
+    return `<div class="card rev" style="text-align:center">${prumi("festa", 90)}<div class="alvo" style="margin-top:6px">Caixa zerada</div><div class="sub">Nada esperando confirmação. ${plural(j.seq.atual, "dia seguido", "dias seguidos")} de fortuna.</div><button class="btn" onclick="irPara('inicio')">Ver o início</button></div>`;
   }
   const desde = somarDias(hojeISO(), -6);
   const feitas = D.transacoes.filter((x) => x.revisado_em && String(x.revisado_em).slice(0, 10) >= desde).length;
@@ -2269,7 +2273,7 @@ function resumoParaIA(a) {
 let ANALISE = null;
 try { ANALISE = JSON.parse(localStorage.getItem(ANALISE_KEY) || "null"); } catch (e) {}
 async function pedirAnalise(btn) {
-  btn.disabled = true; btn.textContent = "O Prumi está analisando…";
+  btn.disabled = true; btn.textContent = "O Pró está analisando…";
   try {
     const r = await api("analise", { resumo: resumoParaIA(analisarFinancas()) });
     ANALISE = { em: new Date().toISOString(), ...r };
@@ -2297,11 +2301,11 @@ function telaRelatorio() {
   <div class="card"><h2><span>${sigilo("riqueza")}Plano para economizar</span> <small>maior impacto primeiro</small></h2>
     ${ds.length ? ds.map((d, i) => `<div class="mrow" style="align-items:flex-start"><span><b class="fd" style="font-size:16px;color:var(--tx)">${i + 1}. ${esc(d.t)}</b><small style="margin-top:3px;line-height:1.45">${esc(d.d)}</small></span><b class="num up">${brl(d.e)}<small style="text-align:right">por mês</small></b></div>`).join("") : `<div class="sub">Nada fora do padrão. Continue assim.</div>`}
   </div>
-  <div class="card"><h2>Análise do Prumi <small>com IA</small></h2>
+  <div class="card"><h2>Análise do Pró <small>com IA</small></h2>
     ${ANALISE ? `<div class="sub">Gerada em ${new Date(ANALISE.em).toLocaleDateString("pt-BR")}</div><p style="margin-top:8px;color:var(--tx2);font-size:14.5px">${esc(ANALISE.diagnostico)}</p>
       ${(ANALISE.acoes || []).map((x) => `<div class="mrow" style="align-items:flex-start"><span><b class="fd" style="font-size:15.5px;color:var(--tx)">${esc(x.titulo)}</b><small style="margin-top:3px;line-height:1.45">${esc(x.detalhe)}</small></span><b class="num up">${brl(Number(x.economia_mensal) || 0)}</b></div>`).join("")}
-      ${ANALISE.alerta ? `<div class="aviso">${esc(ANALISE.alerta)}</div>` : ""}` : `<div class="sub">O Prumi lê o resumo dos seus números (sem nomes de pessoas) e sugere onde cortar.</div>`}
-    <button class="btn ${ANALISE ? "sec" : ""}" onclick="pedirAnalise(this)">${ANALISE ? "Atualizar análise" : "Pedir análise ao Prumi"}</button>
+      ${ANALISE.alerta ? `<div class="aviso">${esc(ANALISE.alerta)}</div>` : ""}` : `<div class="sub">O Pró lê o resumo dos seus números (sem nomes de pessoas) e sugere onde cortar.</div>`}
+    <button class="btn ${ANALISE ? "sec" : ""}" onclick="pedirAnalise(this)">${ANALISE ? "Atualizar análise" : "Pedir análise ao Pró"}</button>
   </div>
   <div class="card"><h2>Quanto sobrou por mês <small>% das entradas</small></h2>
     <div class="hist">${poupMes.map((m) => { const p = m.p ?? 0, h = Math.min(100, Math.abs(p) * 200); return `<div class="hcol"><div class="hbar">${p >= 0 ? `<i style="height:${h}%;background:var(--green)"></i>` : `<i style="height:${h}%;background:var(--red)"></i>`}</div><small>${MESES[Number(m.ym.slice(5)) - 1].slice(0, 3)}<br>${m.p === null ? "" : Math.round(p * 100) + "%"}</small></div>`; }).join("")}</div>
@@ -2412,7 +2416,7 @@ function cartaoSugestoes() {
   const s = lerSugestoes();
   const velha = !s || Date.now() - Date.parse(s.em) > 7 * 864e5;
   if (velha && !SUG_CARREGANDO && !CFG.exemplo && !window._sugTentou) { window._sugTentou = true; setTimeout(() => pedirSugestoes(), 800); }
-  return `<div class="card"><h2>Sugestões do Prumi <small>${s ? `pelo seu uso, ${ddmm(s.em.slice(0, 10))}` : "pelo seu uso do app"}</small></h2>
+  return `<div class="card"><h2>Sugestões do Pró <small>${s ? `pelo seu uso, ${ddmm(s.em.slice(0, 10))}` : "pelo seu uso do app"}</small></h2>
     ${s ? `${falaPrumi("feliz", esc(s.resumo))}${(s.sugestoes || []).map((x) => `<div class="mrow" style="display:block"><b>${esc(x.titulo)}</b><div class="sub" style="margin-top:2px">${esc(x.motivo)}</div></div>`).join("")}
       <div class="sub">Gostou de alguma? Me peça no chat que eu coloco no app.</div>`
       : `<div class="sub">${SUG_CARREGANDO ? "Analisando seu uso..." : "Vou registrando como você usa o app (telas, filtros e correções, só no seu banco) e sugiro melhorias."}</div>`}
@@ -2426,14 +2430,14 @@ function telaPerfil() {
     <div class="fd" style="font-size:24px;font-weight:700;margin-top:4px">Nível ${j.nivel}: ${esc(j.nomeNivel)}</div>
     ${barraNivel(j)}
     <div class="tiles" style="margin-top:14px;text-align:left">
-      <div class="tile"><span>Dias no prumo</span><b class="num" style="color:var(--acc-tx)">${j.seq.atual}</b><small class="faint" style="color:var(--faint)">melhor: ${j.seq.melhor}</small></div>
+      <div class="tile"><span>Dias de fortuna</span><b class="num" style="color:var(--acc-tx)">${j.seq.atual}</b><small class="faint" style="color:var(--faint)">melhor: ${j.seq.melhor}</small></div>
       <div class="tile"><span>Conferidas</span><b class="num">${j.revisadas}</b><small class="faint" style="color:var(--faint)">no último ano</small></div>
     </div>
     <div class="niveis" style="justify-content:center">${NIVEIS.map(([n], i) => `<span class="${i + 1 === j.nivel ? "atual" : i + 1 < j.nivel ? "feito" : ""}">${i + 1} ${esc(n)}</span>`).join("")}</div>
   </div>
   <div class="card"><h2>Conquistas <small>${j.conquistas.filter((c) => c.ok).length} de ${j.conquistas.length}</small></h2>
     <div class="conqs">${j.conquistas.map((c) => `<div class="conq ${c.ok ? "" : "trancada"}"><b>${esc(c.nome)}</b>${esc(c.desc)}</div>`).join("")}</div>
-    <details><summary>Como ganhar XP</summary><div class="sub" style="line-height:1.6">Conferir uma transação: +10. Corrigir uma categoria: +15. Definir o dono de uma compra do C6: +5. Zerar a fila no dia: +20. Semana abaixo da média: +50. Acertar com alguém: +30. Um dia no prumo é um dia em que a fila de revisão chegou a zero.</div></details>
+    <details><summary>Como ganhar XP</summary><div class="sub" style="line-height:1.6">Conferir uma transação: +10. Corrigir uma categoria: +15. Definir o dono de uma compra do C6: +5. Zerar a fila no dia: +20. Semana abaixo da média: +50. Acertar com alguém: +30. Um dia de fortuna é um dia em que a fila de revisão chegou a zero.</div></details>
   </div>
   ${cartaoAlerta()}
   ${cartaoWallet()}
@@ -2448,19 +2452,20 @@ function telaPerfil() {
 }
 function sigilo(n) { return `<svg class="sig" aria-hidden="true"><use href="#sig-${n}"/></svg>`; }
 const SIGILOS = [
+  ["afortunada", "A Afortunada", "Sigilo da The Fortunate, dos 40 servidores de Tommie Kelly, redesenhado para o ícone do app. Pode ser lido como o horizonte, uma taça aberta para receber e o sol que nasce."],
   ["riqueza", "Meu dinheiro cresce", "Sem vogais nem repetidas: M D N H R C S. O eixo do prumo sobe, o M vira a linha de crescimento e a moeda com o S fica na base."],
   ["justica", "A justiça está comigo", "Sem vogais nem repetidas: J S T C M G. O travessão com dois pratos é o T, o eixo termina no gancho do J e o arco aberto é o G."],
   ["caixa", "O caixa sempre cheio", "Sem vogais nem repetidas: C X S M P R H. O laço do P no alto, o X cruzando o eixo e o arco do C sobre a linha de base."],
 ];
 function cartaoSigilos() {
-  return `<div class="card"><h2>Sigilos do Prumo <small>magia do caos</small></h2>
-    <div class="sub">Três sigilos desenhados para o app pelo método de Austin Spare: escrever a intenção, tirar as vogais e as letras repetidas e fundir o resto num símbolo só. Na magia do caos, um sigilo carregado com um propósito é a semente de um servidor. Aqui eles são decoração e lembrete da intenção, sem promessa de efeito.</div>
+  return `<div class="card"><h2>Sigilos do Próspero <small>magia do caos</small></h2>
+    <div class="sub">O primeiro é o da Afortunada, a servidora da prosperidade que dá o ícone ao app. Os outros três foram desenhados para o app pelo método de Austin Spare: escrever a intenção, tirar as vogais e as letras repetidas e fundir o resto num símbolo só. Na magia do caos, um sigilo carregado com um propósito é a semente de um servidor. Aqui eles são decoração e lembrete da intenção, sem promessa de efeito.</div>
     <div class="sigilos">${SIGILOS.map(([id, frase, desc]) => `<div><svg aria-hidden="true"><use href="#sig-${id}"/></svg><span><b>${esc(frase)}</b>${esc(desc)}</span></div>`).join("")}</div></div>`;
 }
 function cartaoMetasEdicao() {
   const cats = Object.keys(METAS);
   return `<div class="card"><h2>Metas <small>teto por mês</small></h2>
-    ${cats.length ? cats.map((c) => `<button class="tx" data-c="${esc(c)}" onclick="abrirMeta(this.dataset.c)"><div class="d"><div>${esc(c)}</div></div><b class="num">${brl(METAS[c])}</b></button>`).join("") : `<div class="sub">Nenhuma meta ainda. Escolha uma categoria e um teto mensal; o Prumi avisa quando chegar perto.</div>`}
+    ${cats.length ? cats.map((c) => `<button class="tx" data-c="${esc(c)}" onclick="abrirMeta(this.dataset.c)"><div class="d"><div>${esc(c)}</div></div><b class="num">${brl(METAS[c])}</b></button>`).join("") : `<div class="sub">Nenhuma meta ainda. Escolha uma categoria e um teto mensal; o Pró avisa quando chegar perto.</div>`}
     <button class="btn sec" onclick="abrirMeta('')">Nova meta</button></div>`;
 }
 let META_CAT = "";
@@ -2568,7 +2573,7 @@ function telaAno() {
   const p = temAnt && tAnt.desp > 0 ? Math.round(((t.desp - tAnt.desp) / tAnt.desp) * 100) : null;
   const fala = p === null ? falaPrumi("feliz", `${a} sem ano anterior para comparar.`) : p > 5
     ? falaPrumi("preoc", `${atual ? "Até hoje, " : ""}${a} gastou ${p}% a mais que ${a - 1}${atual ? " no mesmo período" : ""}.`)
-    : falaPrumi("feliz", p < -3 ? `${atual ? "Até hoje, " : ""}${a} gastou ${-p}% a menos que ${a - 1}${atual ? " no mesmo período" : ""}. Tá no prumo.` : `${a} alinhado com ${a - 1}.`);
+    : falaPrumi("feliz", p < -3 ? `${atual ? "Até hoje, " : ""}${a} gastou ${-p}% a menos que ${a - 1}${atual ? " no mesmo período" : ""}. Bons tempos.` : `${a} alinhado com ${a - 1}.`);
   const rotAnt = atual ? `${a - 1} até ${ddmm(hoje)}` : String(a - 1);
   return `
   ${fala}
@@ -2775,8 +2780,8 @@ function cartaoAlerta() {
   const corpo = {
     "?": `<div class="sub">Conferindo este aparelho...</div>`,
     sem: `<div class="sub">Este navegador não recebe notificações. No celular, use o app instalado na tela de início.</div>`,
-    instalar: `<div class="sub">No iPhone o alerta só funciona com o Prumo na tela de início: abra no Safari, toque em Compartilhar e em "Adicionar à Tela de Início". Depois abra pelo ícone e volte aqui. Precisa do iOS 16.4 ou mais novo.</div>`,
-    negado: `<div class="sub">As notificações do Prumo estão bloqueadas. Libere nos Ajustes do aparelho (Notificações, Prumo) e volte aqui.</div>`,
+    instalar: `<div class="sub">No iPhone o alerta só funciona com o Próspero na tela de início: abra no Safari, toque em Compartilhar e em "Adicionar à Tela de Início". Depois abra pelo ícone e volte aqui. Precisa do iOS 16.4 ou mais novo.</div>`,
+    negado: `<div class="sub">As notificações do Próspero estão bloqueadas. Libere nos Ajustes do aparelho (Notificações, Próspero) e volte aqui.</div>`,
     off: `<div class="sub">Todo dia, por volta das 19h30, chega uma notificação com os lançamentos novos de cada cartão e conta, já pré-classificados, para você validar.</div>
       <button class="btn" onclick="ativarAlerta(this)">Ativar alerta neste aparelho</button>`,
     on: `<div class="alerta-ok">${ic("revisar", 18)} Ligado neste aparelho. Chega por volta das 19h30.</div>
@@ -2801,7 +2806,7 @@ async function copiarWallet(qual) {
 function cartaoWallet() {
   const d = WALLET.dados, n = (D.transacoes || []).filter((t) => String(t.id).startsWith("wallet:")).length;
   return `<div class="card"><h2>Apple Wallet <small>gasto na hora</small></h2>
-    <div class="sub">Um atalho no iPhone avisa o Prumo assim que você paga com o Wallet, sem esperar o banco (que demora de 1 a 3 dias). Quando o banco entrega o mesmo gasto, os dois viram um só. Não cobre Pix nem compra online sem o Wallet.${n ? ` Aguardando o banco: ${n}.` : ""}</div>
+    <div class="sub">Um atalho no iPhone avisa o Próspero assim que você paga com o Wallet, sem esperar o banco (que demora de 1 a 3 dias). Quando o banco entrega o mesmo gasto, os dois viram um só. Não cobre Pix nem compra online sem o Wallet.${n ? ` Aguardando o banco: ${n}.` : ""}</div>
     ${d ? `<div class="lado"><button class="btn sec" onclick="copiarWallet('url')">Copiar endereço</button><button class="btn sec" onclick="copiarWallet('token')">Copiar token</button></div>
     <details open><summary>Montar o atalho (iPhone)</summary><div class="sub" style="line-height:1.7">
       1. Atalhos, aba Automação, \"+\", <b>Transação</b>. Em Cartão, escolha os cartões. Marque <b>Executar imediatamente</b>.<br>
@@ -3072,7 +3077,7 @@ function aceitarSugestao(ids) {
 /* ============================ Conexão ============================ */
 function telaConexao(dentro) {
   return `
-  ${dentro ? "" : `<div style="text-align:center;margin-top:18px">${prumi("feliz", 70)}<div class="sub">Conecte o Prumo ao seu servidor para começar.</div></div>`}
+  ${dentro ? "" : `<div style="text-align:center;margin-top:18px">${prumi("feliz", 70)}<div class="sub">Conecte o Próspero ao seu servidor para começar.</div></div>`}
   <div class="card"><h2>Conexão com o servidor</h2>
     <div class="sub">Os dados ficam no seu projeto do Supabase. Informe o código do projeto e a chave do app (o segredo PRUMO_CHAVE_APP).</div>
     ${dentro ? "" : `<label class="campo">Link de acesso (copiado no Perfil de outro aparelho)<input id="cLink" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="cole aqui o link, se tiver"></label>`}

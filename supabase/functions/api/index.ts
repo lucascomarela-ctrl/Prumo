@@ -273,7 +273,7 @@ async function executar(c: any) {
 
     case "push_teste": {
       // Mostra como ficaria o fechamento agora, sem marcar o dia como fechado.
-      const r = await enviarPush(sb, { titulo: "Prumo: alerta ligado", corpo: "É assim que o fechamento do dia vai chegar, por volta das 19h30.", url: "./?tela=fechamento", tag: "teste" });
+      const r = await enviarPush(sb, { titulo: "Próspero: alerta ligado", corpo: "É assim que o fechamento do dia vai chegar, por volta das 19h30.", url: "./?tela=fechamento", tag: "teste" });
       exigir(r.aparelhos, "Nenhum aparelho inscrito. Ative o alerta primeiro");
       return r;
     }
