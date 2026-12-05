@@ -1,15 +1,15 @@
-// Prumo: só para o alerta do fechamento do dia (Web Push). Não guarda nada em cache.
+// Próspero: só para o alerta do fechamento do dia (Web Push). Não guarda nada em cache.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.title || "Prumo", {
+  e.waitUntil(self.registration.showNotification(d.title || "Próspero", {
     body: d.body || "",
     tag: d.tag || "prumo",
-    icon: "icone-192.png",
-    badge: "icone-192.png",
+    icon: "icone-192.png?v=3",
+    badge: "icone-192.png?v=3",
     data: { url: d.url || "./" },
   }));
 });
