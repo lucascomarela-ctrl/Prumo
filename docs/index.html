@@ -243,6 +243,22 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 .ess i{display:block;height:100%}
 .ess .e1{background:var(--acc)} .ess .e2{background:var(--gold)}
 .essleg{display:flex;justify-content:space-between;gap:10px;margin-top:8px;font-size:13px;color:var(--tx2)}
+.ess-lados{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ess-lado{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border-radius:14px;background:var(--card2);border:1px solid var(--line);text-align:left;color:var(--tx2);font-size:13px}
+.ess-lado.n{align-items:flex-end;text-align:right}
+.ess-lado span{display:flex;align-items:center;gap:6px}
+.ess-lado span i{display:inline-block;width:9px;height:9px;border-radius:50%}
+.ess-lado em{font-style:normal;color:var(--faint)}
+.ess-lado b{font:600 18px/1.1 var(--fd);color:var(--tx)}
+.ess-lado small{font-size:11.5px}
+.ess-det{margin:10px 2px 0}
+.ess-det .ess{margin-top:0;height:8px}
+.ess-btns{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px}
+.ess-btns .link{padding:2px 0;font-size:12.5px;color:var(--tx2);display:flex;align-items:center;gap:5px}
+.ess-btns i{display:inline-block;width:8px;height:8px;border-radius:50%}
+.ess-btns em{font-style:normal;color:var(--faint)}
+.abc.ess-e{color:var(--acc-tx);border-color:color-mix(in srgb,var(--acc) 55%,transparent);font-weight:600}
+.abc.ess-n{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 55%,transparent);font-weight:600}
 .essleg b{font-family:var(--fd);font-weight:600;font-size:16px;display:block}
 .essleg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
 .rev{margin-top:12px}
@@ -522,7 +538,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-05-07";
+const VERSAO = "2026-12-05-08";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -770,7 +786,7 @@ const ehExtra = (t) => !daPessoa(t) && (EXTRAORDINARIAS.has(t.categoria) || t.ex
 const temExtra = () => D && D.transacoes.some(ehExtra);
 const contaExtra = (t) => UI.pExtra || !ehExtra(t);
 // Filtro de origem do Painel (todas as contas ou uma só) e os extraordinários.
-const noPainel = (t) => daOrigem(t, UI.pConta) && contaExtra(t);
+const noPainel = (t) => daOrigem(t, UI.pConta) && contaExtra(t) && essNoPainel(t);
 const entre = (de, ate) => D.transacoes.filter((t) => t.data >= de && t.data <= ate && noPainel(t));
 const doMes = (ym) => D.transacoes.filter((t) => mesDe(t.data) === ym && noPainel(t));
 
@@ -917,9 +933,9 @@ function prontoSplash() { SPLASH.pronto = true; if (SPLASH.fechado) return; mont
 function fecharSplash() { if (SPLASH.fechado) return; SPLASH.fechado = true; $("splash").classList.add("sai"); setTimeout(() => $("splash").remove(), 400); }
 
 /* ============================ estado de tela ============================ */
-let UI = { aba: "inicio", visao: "mes", ano: Number(hojeISO().slice(0, 4)), mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), conta: "", dono: "", busca: "", diaSel: null, acerto: "", histCat: "", histMes: null, dPer: "3m", dTipo: "", dCat: "", dSub: "", dSit: "", pConta: "" };
+let UI = { aba: "inicio", visao: "mes", ano: Number(hojeISO().slice(0, 4)), mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), conta: "", dono: "", busca: "", diaSel: null, acerto: "", histCat: "", histMes: null, dPer: "3m", dTipo: "", dCat: "", dSub: "", dSit: "", pConta: "", dEss: "", pEss: "" };
 try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), ano: Number(hojeISO().slice(0, 4)), diaSel: null, dCurva: "" }); } catch (e) {}
-const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ ...Object.fromEntries(Object.entries(UI).filter(([k]) => k.startsWith("rol_"))), histCat: UI.histCat, aba: ["inicio", "extrato", "invest", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dCurva: UI.dCurva, dSit: UI.dSit, dComp: UI.dComp, pExtra: UI.pExtra, pConta: UI.pConta })); } catch (e) {} };
+const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ ...Object.fromEntries(Object.entries(UI).filter(([k]) => k.startsWith("rol_"))), histCat: UI.histCat, aba: ["inicio", "extrato", "invest", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dCurva: UI.dCurva, dSit: UI.dSit, dComp: UI.dComp, pExtra: UI.pExtra, pConta: UI.pConta, dEss: UI.dEss, pEss: UI.pEss })); } catch (e) {} };
 function lembrarRolagem(b) { UI["rol_" + b.dataset.rolagem] = Math.round(b.scrollLeft); clearTimeout(window._tr); window._tr = setTimeout(guardarUI, 300); }
 
 // Três abas (29/11/2026): Painel gerencial, Detalhamento (com a revisão) e Perfil.
@@ -1014,7 +1030,7 @@ function marcaDono(t) {
 function alternar() {
   const vis = [["mes", "Mês"], ["semana", "Semana"], ["ano", "Ano"], ["hist", "Histórico"], ["analise", "Análise"]];
   return `<div class="seg topo">${vis.map(([v, n]) => `<button class="${UI.visao === v ? "on" : ""}" onclick="UI.visao='${v}';registrarUso('tela',{tela:'painel '+'${v}'});guardarUI();render()">${n}</button>`).join("")}</div>
-  <div class="pilulas" data-rolagem="painel" onscroll="lembrarRolagem(this)">${pilula("pConta")}${pilulaExtra()}</div>`;
+  <div class="pilulas" data-rolagem="painel" onscroll="lembrarRolagem(this)">${pilula("pEss")}${pilula("pConta")}${pilulaExtra()}</div>${UI.pEss ? `<div class="dica-comp">Custos só ${esc(valoresDe(UI.pEss).map((v) => NOME_ESS[v].toLowerCase()).join(" e "))}. Entradas e o resto continuam iguais, então o saldo e a sobra ficam maiores. <button class="link" style="padding:0" onclick="UI.pEss='';guardarUI();render()">Ver todos</button></div>` : ""}`;
 }
 // Liga e desliga os custos extraordinários no Painel e no Relatório (padrão: fora).
 function pilulaExtra() {
@@ -1022,14 +1038,21 @@ function pilulaExtra() {
   return `<button class="pil ${UI.pExtra ? "" : "on"}" onclick="UI.pExtra=!UI.pExtra;registrarUso('filtro',{campo:'pExtra',valor:String(UI.pExtra)});guardarUI();render()" title="${esc([...EXTRAORDINARIAS].join(", "))} e gastos expurgados"><small>Extraordinários</small><b>${UI.pExtra ? "Incluídos" : "Fora das contas"}</b></button>`;
 }
 function falaPrumi(humor, texto) { return `<div class="fala">${prumi(humor, 36)}<p>${texto}</p></div>`; }
-function cartaoEssencial(txs) {
-  let e = 0, n = 0;
-  let sem = 0;
-  for (const t of txs) { if (!ehMeu(t) || !t.categoria || TIPO[t.categoria] !== "despesa") continue; const v = assinado(t).v, es = essencialDe(t); if (es === true) e += v; else if (es === false) n += v; else sem += v; }
+// Roda sem o filtro Essencial do Painel (para o cartão que compara os dois lados).
+// Nome do total de custos no Painel, conforme o filtro Essencial.
+const rotDesp = () => { const v = valoresDe(UI.pEss); return v.length === 1 ? { e: "Despesas essenciais", n: "Despesas não essenciais", _sem: "Despesas sem definição" }[v[0]] : v.length ? "Despesas filtradas" : "Minhas despesas"; };
+const semFiltroEss = (f) => { const v = UI.pEss; UI.pEss = ""; try { return f(); } finally { UI.pEss = v; } };
+// Cartão Essencial e não essencial: barra, totais tocáveis (abrem o Detalhamento) e comparação opcional
+// com uma referência ({ e, n, rot, dia } da média ou do ano anterior).
+function cartaoEssencial(txs, ref) {
+  const { e, n, sem } = essTotais(txs);
   const tot = e + n; if (tot <= 0) return "";
+  const pc = (v) => Math.round((v / tot) * 100);
+  const vr = (v, r) => (ref && r > 0 ? (ref.ano ? variacaoAno(v, r, false) : variacao(v, r, false, ref.dia || 0)) : "");
+  const lado = (cod, v, r) => `<button class="ess-lado ${cod}" onclick="verNoDetalhe({tipo:'despesa',ess:'${cod}'})"><span><i style="background:${COR_ESS[cod]}"></i>${NOME_ESS[cod]} <em class="num">${pc(v)}%</em></span><b class="num">${brl(v)}</b>${vr(v, r)}</button>`;
   return `<div class="card"><h2>Essencial e não essencial <button class="link" style="padding:0" onclick="irPara('essencial')">definir ›</button></h2>
     <div class="ess"><i class="e1" style="width:${(e / tot) * 100}%"></i><i class="e2" style="width:${(n / tot) * 100}%"></i></div>
-    <div class="essleg"><div><i style="background:var(--acc)"></i>Essencial<b class="num">${brl(e)}</b></div><div style="text-align:right"><i style="background:var(--gold)"></i>Não essencial<b class="num">${brl(n)}</b></div></div>${sem > 0.5 ? `<div class="sub">${brl(sem)} sem definição.</div>` : ""}</div>`;
+    <div class="ess-lados">${lado("e", e, ref && ref.e)}${lado("n", n, ref && ref.n)}</div>${sem > 0.5 ? `<button class="link sub" style="padding:0" onclick="verNoDetalhe({tipo:'despesa',ess:'_sem'})">${brl(sem)} sem definição ›</button>` : ""}${ref && ref.rot ? `<div class="sub">Comparação com ${esc(ref.rot)}. Toque para ver as transações.</div>` : ""}</div>`;
 }
 // O que cada pessoa mandou no mês primeiro paga o cartão dela; o que sobra é ajuda nas despesas da casa.
 function cartaoContribuicao(ym) {
@@ -1210,19 +1233,30 @@ function telaMes() {
   ${seletor(nomeMes(ym), "mudarMes(-1)", "mudarMes(1)", ym < atual, "escolherPeriodo('mes')")}
   <div class="tiles">
     <button class="tile" onclick="verNoDetalhe({tipo:'receita'})"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${variacao(t.ent, emCurso ? mEntAte : mEnt, true, emCurso ? dia : 0)}</button>
-    <button class="tile" onclick="verNoDetalhe({tipo:'despesa'})"><span>Minhas despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, emCurso ? mDespAte : mDesp, false, emCurso ? dia : 0)}</button>
+    <button class="tile" onclick="verNoDetalhe({tipo:'despesa'})"><span>${rotDesp()}</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, emCurso ? mDespAte : mDesp, false, emCurso ? dia : 0)}</button>
     <button class="tile larga" onclick="verNoDetalhe()"><span>Saldo do mês</span><b class="num ${t.ent - t.desp >= 0 ? "up" : "down"}">${brl(t.ent - t.desp)}</b>${proj}</button>
   </div>
   ${notaPessoa(doMes(ym))}
   ${cartaoFluxo(t, nomeMes(ym))}
+  ${semFiltroEss(() => cartaoEssencial(doMes(ym), refEssMes(ym, emCurso ? dia : 0)))}
   ${cartaoReceber()}
   ${cartaoContribuicao(ym)}
   ${cartaoRevisao()}
   ${cartaoInvestir(ym)}
   ${cartaoMetas(t, ym)}
   <div class="card"><h2>Por categoria <small>vs média 3 meses</small></h2>${notaSalario(ym)}${barrasCategorias(t.cat, media, "média 3 meses", salarioRef(ym).v, t.sub, "m" + ym)}</div>
-  ${cartaoCurva(ym)}
-  ${cartaoEssencial(doMes(ym))}`;
+  ${cartaoCurva(ym)}`;
+}
+// Média de essencial e não essencial nos 3 meses anteriores com dados; no mês em andamento, só até o mesmo dia.
+function refEssMes(ym, dia) {
+  const ms = [1, 2, 3].map((k) => somarMeses(ym, -k)).filter((m) => { const x = totais(doMes(m)); return x.desp > 0 || x.ent > 0; });
+  if (!ms.length) return null;
+  const ts = ms.map((m) => {
+    if (!dia) return essTotais(doMes(m));
+    const ult = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate(), lim = `${m}-${String(Math.min(dia, ult)).padStart(2, "0")}`;
+    return essTotais(doMes(m).filter((x) => x.data.slice(0, 10) <= lim));
+  });
+  return { e: ts.reduce((s, x) => s + x.e, 0) / ms.length, n: ts.reduce((s, x) => s + x.n, 0) / ms.length, dia, rot: dia ? `a média até o dia ${dia} de ${plural(ms.length, "mês anterior", "meses anteriores")}` : `a média de ${plural(ms.length, "mês anterior", "meses anteriores")}` };
 }
 function mudarMes(n) { const ym = somarMeses(UI.mes, n); if (ym <= mesDe(hojeISO())) { UI.mes = ym; render(); } }
 
@@ -1248,7 +1282,7 @@ function telaSemana() {
   ${seletor(rotulo, "mudarSemana(-1)", "mudarSemana(1)", ini < atual, "PER_SEL.mes=null;escolherPeriodo('semana')")}
   <div class="tiles">
     <button class="tile" onclick="verNoDetalhe({tipo:'receita'})"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${variacao(t.ent, mEnt, true)}</button>
-    <button class="tile" onclick="verNoDetalhe({tipo:'despesa'})"><span>Minhas despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, mDesp, false)}</button>
+    <button class="tile" onclick="verNoDetalhe({tipo:'despesa'})"><span>${rotDesp()}</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, mDesp, false)}</button>
   </div>
   ${notaPessoa(txs)}
   ${cartaoFluxo(t, rotulo)}
@@ -1257,7 +1291,7 @@ function telaSemana() {
     <div class="dica">${sel ? `${diaLongo(sel.d)}: <b class="num">${brl(sel.v)}</b>` : `média diária: ${brl(t.desp / 7)}`}</div>
   </div>
   <div class="card"><h2>Por categoria <small>vs média 4 semanas</small></h2>${notaSalario(mesDe(ini))}${barrasCategorias(t.cat, media, "média 4 semanas", salarioRef(mesDe(ini)).v, t.sub, "s" + ini)}</div>
-  ${cartaoEssencial(txs)}
+  ${semFiltroEss(() => { const ants = [1, 2, 3, 4].map((k) => essTotais(entre(somarDias(ini, -7 * k), somarDias(ini, -7 * k + 6)))); return cartaoEssencial(entre(ini, fim), { e: ants.reduce((s, x) => s + x.e, 0) / 4, n: ants.reduce((s, x) => s + x.n, 0) / 4, rot: "a média de 4 semanas" }); })}
   ${maiores.length ? `<div class="card"><h2>Maiores gastos</h2>${maiores.map(linhaTx).join("")}</div>` : ""}`;
 }
 function mudarSemana(n) { const s = somarDias(UI.semana, 7 * n); if (s <= inicioSemana(hojeISO())) { UI.semana = s; UI.diaSel = null; render(); } }
@@ -1313,8 +1347,9 @@ function metaLinha(t, comData, abc = "") {
     ? `<span class="mc sem">❔ a revisar</span>`
     : `<span class="mc" style="--h:${matizCat(t.categoria)}">${iconeCat(t.categoria)} <b>${esc(t.categoria)}</b>${t.subcategoria && t.subcategoria !== t.categoria ? ` › ${esc(t.subcategoria)}` : ""}${t.origem_categoria === "ia" ? ` <u>IA</u>` : ""}</span>`;
   const resto = [nomeConta(t.conta_id), comData ? ddmm(t.data) : "", t.parcela || "", t.status === "PENDING" ? "pendente" : "", t.expurgado && !daPessoa(t) ? "expurgado" : ""].filter(Boolean).map(esc).join(" · ");
+  const ek = essCod(t), ess = ek === "e" || ek === "n" ? `<i class="abc ess-${ek}" title="${NOME_ESS[ek]}">${ek === "e" ? "essencial" : "não essencial"}</i>` : "";
   const wal = String(t.id).startsWith("wallet:") ? `<i class="abc wal" title="Avisado pelo Apple Wallet. Some quando o banco entregar o mesmo gasto">Wallet</i>` : "";
-  return `<small class="meta">${dono}${cat}<span class="mo">${resto}${wal ? " " + wal : ""}${abc ? " " + abc : ""}</span></small>`;
+  return `<small class="meta">${dono}${cat}<span class="mo">${resto}${ess ? " " + ess : ""}${wal ? " " + wal : ""}${abc ? " " + abc : ""}</span></small>`;
 }
 function corpoLinha(t, comData, abc) {
   const { tp } = assinado(t);
@@ -1367,6 +1402,7 @@ function passa(t, sem, c) {
   if (sem !== "conta" && !daOrigem(t, UI.conta)) return false;
   if (sem !== "dono" && UI.dono && !(temDono(t) && valoresDe(UI.dono).includes(donoDe(t)))) return false;
   if (sem !== "dTipo" && UI.dTipo && !valoresDe(UI.dTipo).includes(tipoCod(t))) return false;
+  if (sem !== "dEss" && UI.dEss && !valoresDe(UI.dEss).includes(essCod(t))) return false;
   if (sem !== "dCat" && UI.dCat && !valoresDe(UI.dCat).includes(t.categoria || "_sem")) return false;
   if (sem !== "dSub" && UI.dSub && !valoresDe(UI.dSub).includes(t.subcategoria || "_sem")) return false;
   if (c.q && !(t.descricao.toLowerCase().includes(c.q) || String(t.valor).includes(c.q.replace(",", ".")))) return false;
@@ -1430,7 +1466,7 @@ function itensOrigem(ts, atual) {
   }
   return out;
 }
-const ROTULO_FILTRO = { dPer: "Período", conta: "Origem", pConta: "Origem", dono: "Dono", dTipo: "Tipo", dCat: "Categoria", dSub: "Subcategoria", dCurva: "Curva ABC", dOrd: "Ordem" };
+const ROTULO_FILTRO = { dPer: "Período", conta: "Origem", pConta: "Origem", dono: "Dono", dTipo: "Tipo", dCat: "Categoria", dSub: "Subcategoria", dCurva: "Curva ABC", dOrd: "Ordem", dEss: "Essencial", pEss: "Essencial" };
 const PADRAO_FILTRO = { dPer: "3m", dOrd: "data" };
 function nomePeriodo(v) {
   if (v.startsWith("m:")) return nomeMes(v.slice(2));
@@ -1440,12 +1476,15 @@ function nomePeriodo(v) {
 }
 const periodoDoPainel = () => UI.visao === "semana" ? "s:" + UI.semana : UI.visao === "ano" ? "a:" + UI.ano : UI.visao === "hist" ? (UI.histMes ? "m:" + UI.histMes : "12m") : "m:" + UI.mes;
 // Toque no Painel abre o Detalhamento já filtrado: período e origem do Painel, só o que o Painel soma (sem extraordinários, de outros donos e transferências), mais o tipo, a categoria e a subcategoria tocados.
-function verNoDetalhe({ tipo = "", cat = "", sub = "", per = "" } = {}) {
-  Object.assign(UI, { dPer: per || periodoDoPainel(), dTipo: tipo, dCat: cat, dSub: sub || "", dSit: "", dono: "", dCurva: "", busca: "", dOrd: "data", conta: UI.pConta || "", dComp: !UI.pExtra });
+// O filtro Essencial do Painel vai junto quando o toque é em custos (tipo despesa ou categoria de custo).
+function verNoDetalhe({ tipo = "", cat = "", sub = "", per = "", ess = null } = {}) {
+  const dEss = ess !== null ? ess : tipo === "despesa" || (cat && TIPO[cat] === "despesa") ? UI.pEss || "" : "";
+  Object.assign(UI, { dPer: per || periodoDoPainel(), dTipo: tipo, dCat: cat, dSub: sub || "", dSit: "", dono: "", dCurva: "", dEss, busca: "", dOrd: "data", conta: UI.pConta || "", dComp: !UI.pExtra });
   SELECAO.clear(); guardarUI(); irPara("extrato");
 }
 function itensFiltro(campo) {
   if (campo === "pConta") return itensOrigem(D.transacoes, UI.pConta || "").map((x) => ({ ...x, n: null }));
+  if (campo === "pEss") return [{ v: "", txt: "Todos os custos" }, ...["e", "n", "_sem"].map((v) => ({ v, txt: NOME_ESS[v], cor: COR_ESS[v] }))];
   const c = contextoDetalhe(), pt = (a, b) => String(a).localeCompare(String(b), "pt-BR");
   const conta = (chave, ordem) => opcoesContadas(campo, c, chave, ordem);
   const total = filtrarDetalhe(campo, c).length;
@@ -1457,6 +1496,7 @@ function itensFiltro(campo) {
     case "dCat": return [{ v: "", txt: "Todas", n: total }, ...conta((t) => t.categoria || "_sem", (a, b) => (a === "_sem" ? -1 : b === "_sem" ? 1 : pt(a, b))).map(([v, n]) => ({ v, txt: v === "_sem" ? "Sem categoria" : v, n, ico: v === "_sem" ? "❔" : iconeCat(v) }))];
     case "dSub": return [{ v: "", txt: "Todas", n: total }, ...conta((t) => t.subcategoria || "_sem", (a, b) => (a === "_sem" ? 1 : b === "_sem" ? -1 : pt(a, b))).map(([v, n]) => ({ v, txt: v === "_sem" ? "Sem subcategoria" : v, n }))];
     case "dCurva": return [{ v: "", txt: "Todas", n: total }, ...conta((t) => c.curva.get(t.id) ?? null, pt).map(([v, n]) => ({ v, txt: NOME_CURVA[v], n, ico: `<i class="abc abc-${v}">${v}</i>` }))];
+    case "dEss": return [{ v: "", txt: "Todos", n: total }, ...conta(essCod, (a, b) => ["e", "n", "_sem"].indexOf(a) - ["e", "n", "_sem"].indexOf(b)).map(([v, n]) => ({ v, txt: NOME_ESS[v], n, cor: COR_ESS[v] }))];
     case "dOrd": return [["data", "Mais recentes"], ["maior", "Maior valor"], ["menor", "Menor valor"]].map(([v, txt]) => ({ v, txt }));
   }
   return [];
@@ -1479,6 +1519,7 @@ function rotuloUm(campo, v) {
     case "dCat": return v === "_sem" ? "Sem categoria" : `${iconeCat(v)} ${v}`;
     case "dSub": return v === "_sem" ? "Sem subcategoria" : v;
     case "dCurva": return `Curva ${v}`;
+    case "dEss": case "pEss": return NOME_ESS[v] || v;
     case "dOrd": return { data: "Mais recentes", maior: "Maior valor", menor: "Menor valor" }[v] || v;
   }
   return v;
@@ -1488,7 +1529,7 @@ function pilula(campo) {
   return `<button class="pil ${ativo ? "on" : ""}" data-campo="${campo}" onclick="abrirFiltro(this.dataset.campo)"><small>${ROTULO_FILTRO[campo]}</small><b>${esc(rotuloValor(campo))}</b><i>▾</i></button>`;
 }
 // Filtros que aceitam vários valores: tocar marca ou desmarca e a folha fica aberta; "Todas" limpa.
-const MULTI = new Set(["conta", "pConta", "dono", "dTipo", "dCat", "dSub", "dCurva"]);
+const MULTI = new Set(["conta", "pConta", "dono", "dTipo", "dCat", "dSub", "dCurva", "dEss", "pEss"]);
 let FILTRO_ABERTO = null;
 function abrirFiltro(campo, manterRolagem = false) {
   FILTRO_ABERTO = campo;
@@ -1523,7 +1564,8 @@ function abrirComposicao() {
   }
   const linhas = [...m].sort((a, b) => b[1] - a[1]);
   // Cada categoria aberta mostra as subcategorias logo abaixo; tocar filtra a lista.
-  $("painelC").innerHTML = `<h3 class="tit-filtro">Do que são as saídas</h3><div class="sub">Sem transferências entre contas, faturas e investimentos. Toque para filtrar.</div><div class="opfs">${linhas.map(([k, v]) => {
+  const essC = { e: 0, n: 0, _sem: 0 }; for (const t of ts) { const k = essCod(t); if (k) essC[k] += t.valor; }
+  $("painelC").innerHTML = `<h3 class="tit-filtro">Do que são as saídas</h3><div class="sub">Sem transferências entre contas, faturas e investimentos. Toque para filtrar.</div>${essC.e + essC.n > 0.5 ? `<div class="ess-btns" style="margin:8px 0 4px">${["e", "n", "_sem"].filter((k) => essC[k] > 0.5).map((k) => `<button class="link" data-v="${k}" onclick="UI.dEss=this.dataset.v;SELECAO.clear();guardarUI();fecharPainel();render()"><i style="background:${COR_ESS[k]}"></i>${NOME_ESS[k]} <b class="num">${brl(essC[k])}</b> <em class="num">${Math.round((essC[k] / tot) * 100)}%</em></button>`).join("")}</div>` : ""}<div class="opfs">${linhas.map(([k, v]) => {
     const cv = k === "Sem categoria" ? "_sem" : k;
     const subs = [...(sm.get(k) || new Map())].sort((a, b) => b[1] - a[1]);
     const mostraSubs = subs.length > 1 || (subs.length === 1 && subs[0][0] !== "_sem" && subs[0][0] !== k);
@@ -1552,7 +1594,7 @@ function mudarFiltro(el) {
   if (el.dataset.campo === "dCat") UI.dSub = "";
   SELECAO.clear(); guardarUI(); render();
 }
-function limparFiltros() { Object.assign(UI, { dSit: "", dPer: "3m", conta: "", dono: "", dTipo: "", dCat: "", dSub: "", dCurva: "", busca: "", dComp: false }); SELECAO.clear(); guardarUI(); render(); }
+function limparFiltros() { Object.assign(UI, { dSit: "", dPer: "3m", conta: "", dono: "", dTipo: "", dCat: "", dSub: "", dCurva: "", dEss: "", busca: "", dComp: false }); SELECAO.clear(); guardarUI(); render(); }
 const NOME_TIPO = { despesa: "Custos", receita: "Receitas", neutro: "Não entram" };
 const NOME_CURVA = { A: "A (80% do valor)", B: "B (15% do valor)", C: "C (5% do valor)" };
 function telaExtrato() {
@@ -1562,7 +1604,11 @@ function telaExtrato() {
   const mostrar = txs.slice(0, 300), nRev = fila().length;
   // Totais separados e sem os neutros (pagamento de fatura, transferência entre contas), que anulavam os gastos do cartão.
   let saidas = 0, entradas = 0; for (const t of txs) { if (tipoCod(t) === "neutro") continue; if (t.direcao === "CREDIT") entradas += t.valor; else saidas += t.valor; }
-  const ativos = ["dSit", "conta", "dono", "dTipo", "dCat", "dSub", "dCurva", "busca"].some((k) => UI[k]) || (UI.dPer || "3m") !== "3m";
+  // Custos da lista separados em essencial e não essencial; tocar filtra.
+  const essL = { e: 0, n: 0, _sem: 0 }; for (const t of txs) { const k = essCod(t); if (k) essL[k] += t.direcao === "CREDIT" ? -t.valor : t.valor; }
+  const essUm = valoresDe(UI.dEss).length === 1, essTot = essL.e + essL.n + essL._sem;
+  const barraEss = !essUm && essTot > 0.5 && (essL.e > 0.5 || essL.n > 0.5) ? `<div class="ess-det"><div class="ess"><i class="e1" style="width:${Math.max(0, essL.e / essTot) * 100}%"></i><i class="e2" style="width:${Math.max(0, essL.n / essTot) * 100}%"></i></div><div class="ess-btns">${["e", "n", "_sem"].filter((k) => Math.abs(essL[k]) > 0.5).map((k) => `<button class="link" data-v="${k}" onclick="UI.dEss=this.dataset.v;registrarUso('filtro',{campo:'dEss',valor:this.dataset.v,via:'barra'});SELECAO.clear();guardarUI();render()"><i style="background:${COR_ESS[k]}"></i>${NOME_ESS[k]} <b class="num">${brl(essL[k])}</b> <em class="num">${Math.round((essL[k] / essTot) * 100)}%</em></button>`).join("")}</div></div>` : "";
+  const ativos = ["dSit", "conta", "dono", "dTipo", "dCat", "dSub", "dCurva", "dEss", "busca"].some((k) => UI[k]) || (UI.dPer || "3m") !== "3m";
   let html = "", dia = "";
   for (const t of mostrar) {
     if (ord === "data" && t.data !== dia) { dia = t.data; html += `<div class="grupo"><span>${diaLongo(dia)}</span></div>`; }
@@ -1578,10 +1624,11 @@ function telaExtrato() {
   </div>
   ${UI.dComp ? `<div class="dica-comp">Comparável: sem transferências entre contas, faturas e investimentos, e sem o que é da empresa (reembolsável); o cartão e os envios de ${esc(TITS.filter((x) => x.tipo === "pessoa").map((x) => x.nome).join(", ") || "pessoas")} contam${temExtra() ? `, nem os extraordinários (${esc([...EXTRAORDINARIAS].join(", "))} e gastos expurgados)` : ""}.</div>` : ""}
   <div class="pilulas" data-rolagem="det" onscroll="lembrarRolagem(this)">
-    ${pilula("dOrd")}${pilula("dPer")}${pilula("dCat")}${UI.dCat && UI.dCat !== "_sem" && (SUBS[UI.dCat] || []).length ? pilula("dSub") : ""}${pilula("conta")}${comDono ? pilula("dono") : ""}${pilula("dTipo")}
+    ${pilula("dEss")}${pilula("dPer")}${pilula("dCat")}${UI.dCat && UI.dCat !== "_sem" && (SUBS[UI.dCat] || []).length ? pilula("dSub") : ""}${pilula("conta")}${comDono ? pilula("dono") : ""}${pilula("dTipo")}
   </div>
   <div class="resumo-det"><span>${plural(txs.length, "transação", "transações")}${saidas ? ` · <button class="link num tot" onclick="abrirComposicao()">− ${brl(saidas)}</button>` : ""}${entradas ? ` · <b class="num up">+ ${brl(entradas)}</b>` : ""}${UI.dCurva && c.totSaidas && UI.dSit !== "revisar" ? ` · ${Math.round((saidas / c.totSaidas) * 100)}% das saídas` : ""}</span>
     <span>${ativos ? `<button class="link" onclick="limparFiltros()">Limpar filtros</button>` : ""}${mostrar.length ? `<button class="link" onclick="marcarTodas(${todasMarcadas ? 0 : 1})">${todasMarcadas ? "Desmarcar" : "Marcar todas"}</button>` : ""}</span></div>
+  ${barraEss}
   <div class="card" style="padding-top:4px">${html || `<div class="vazio">${UI.dSit === "revisar" ? `${prumi("festa", 60)}<div>Nada para revisar. Bons tempos.</div>` : "Nada com esses filtros."}</div>`}</div>
   ${txs.length > 300 ? `<div class="sub" style="text-align:center;margin-top:10px">Mostrando 300 de ${txs.length}. Use os filtros para achar o resto.</div>` : ""}
   ${SELECAO.size ? `<div class="barra-sel"><span><b>${SELECAO.size}</b><i class="pal"> ${SELECAO.size === 1 ? "marcada" : "marcadas"}</i></span><button class="btn" onclick="confirmarSelecao(this)">Confirmar</button><button class="btn sec" onclick="reclassificarSelecao()">Reclassificar</button><button class="btn sec" onclick="expurgarSelecao()">${selecionadas().every((t) => t.expurgado) ? "Devolver" : "Expurgar"}</button><button class="x" aria-label="Desmarcar" onclick="SELECAO.clear();render()">✕</button></div>` : ""}`;
@@ -2671,7 +2718,7 @@ function telaAno() {
   ${seletor(String(a), "mudarAno(-1)", "mudarAno(1)", a < anoAt, "escolherPeriodo('ano')")}
   <div class="tiles">
     <button class="tile" onclick="verNoDetalhe({tipo:'receita'})"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${temAnt ? variacaoAno(t.ent, tAnt.ent, true) : ""}</button>
-    <button class="tile" onclick="verNoDetalhe({tipo:'despesa'})"><span>Minhas despesas</span><b class="num">${brlCurto(t.desp)}</b>${temAnt ? variacaoAno(t.desp, tAnt.desp, false) : ""}</button>
+    <button class="tile" onclick="verNoDetalhe({tipo:'despesa'})"><span>${rotDesp()}</span><b class="num">${brlCurto(t.desp)}</b>${temAnt ? variacaoAno(t.desp, tAnt.desp, false) : ""}</button>
     <button class="tile" onclick="verNoDetalhe()"><span>Saldo do ano</span><b class="num ${t.ent - t.desp >= 0 ? "up" : "down"}">${brlCurto(t.ent - t.desp)}</b></button>
     <div class="tile"><span>Despesa por mês</span><b class="num">${brlCurto(t.desp / nMeses)}</b><small>média de ${plural(nMeses, "mês", "meses")}</small></div>
   </div>
@@ -2682,7 +2729,7 @@ function telaAno() {
     ${temAnt ? `<div class="legenda"><span><i class="q"></i>${a}</span><span><i class="q" style="background:var(--card3)"></i>${a - 1}</span></div>` : ""}
   </div>
   <div class="card"><h2>Por categoria <small>vs ${esc(rotAnt)}</small></h2>${barrasCategorias(t.cat, tAnt.cat, rotAnt, 0, t.sub, "a" + a)}</div>
-  ${cartaoEssencial(txs)}
+  ${semFiltroEss(() => { const r = essTotais(entre(`${a - 1}-01-01`, `${a - 1}-${ate}`)); return cartaoEssencial(entre(`${a}-01-01`, `${a}-${ate}`), temAnt ? { ...r, ano: true, rot: rotAnt } : null); })}
   ${maiores.length ? `<div class="card"><h2>Maiores gastos do ano</h2>${maiores.map((x) => corpoLinha(x, true, "")).join("")}</div>` : ""}`;
 }
 function variacaoAno(atual, ref, maiorEhBom) {
@@ -2702,6 +2749,22 @@ function essencialDe(t) {
   if (t.subcategoria && typeof ESS_SUB[chaveSub(t.categoria, t.subcategoria)] === "boolean") return ESS_SUB[chaveSub(t.categoria, t.subcategoria)];
   if (typeof ESS_CAT[t.categoria] === "boolean") return ESS_CAT[t.categoria];
   return typeof t.essencial === "boolean" ? t.essencial : null;
+}
+// Código do essencial para os filtros: só custos têm ("e" essencial, "n" não essencial, "_sem" sem definição).
+function essCod(t) {
+  if (tipoCod(t) !== "despesa") return null;
+  const es = essencialDe(t);
+  return es === true ? "e" : es === false ? "n" : "_sem";
+}
+const NOME_ESS = { e: "Essencial", n: "Não essencial", _sem: "Sem definição" };
+const COR_ESS = { e: "var(--acc)", n: "var(--gold)", _sem: "var(--faint)" };
+// Filtro Essencial do Painel: vale só para os custos; entradas e o que não entra no resumo seguem iguais.
+const essNoPainel = (t) => !UI.pEss || tipoCod(t) !== "despesa" || valoresDe(UI.pEss).includes(essCod(t));
+// Soma dos custos (com estornos descontando) por essencial, não essencial e sem definição.
+function essTotais(txs) {
+  let e = 0, n = 0, sem = 0;
+  for (const t of txs) { if (!ehMeu(t) || !t.categoria || TIPO[t.categoria] !== "despesa") continue; const v = assinado(t).v, es = essencialDe(t); if (es === true) e += v; else if (es === false) n += v; else sem += v; }
+  return { e, n, sem };
 }
 // Definido pelo Lucas para a categoria (ou subcategoria); null se não definiu.
 function essencialDefinido(cat, sub) {
