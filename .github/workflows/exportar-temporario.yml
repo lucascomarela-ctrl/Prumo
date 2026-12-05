@@ -1,0 +1,47 @@
+name: Exportar dados (temporário, cifrado)
+
+# Temporário, pedido do Lucas em 05/12/2026: lê os dados do app e guarda só cifrados
+# com uma chave pública de uso único. Nada em texto aberto no log. Removido depois do uso.
+
+on:
+  push:
+    branches: [claude/project-thread-1cjqt9]
+    paths: [.github/workflows/exportar-temporario.yml]
+
+jobs:
+  exportar:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      CHAVE: ${{ secrets.PRUMO_CHAVE_APP }}
+    steps:
+      - name: Ler e cifrar
+        run: |
+          cat > pub.pem <<'FIM'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAjo6/FNBw9io8vlzcQ3N3
+          g2RCSeQ4H78iDTUjqYyYQbN4g91SLIBtBFCHVNZDV69jCN+4PoLTZ+0KhZbQ0Xn3
+          bUQBiL4N6bvHm6qKuFC3KuKu4sJcOvxKyWX8YZVlOzpq8H1qmuA1lyRavzrVS/s2
+          XxtWh1DGBJuwLG4KT/I3EgB8rlAAZBD1qwzKobiJopFYj2S1dptdfeHBFMgScag5
+          dEMcPqY69mh3MhtYaDc6i6z4r8XJWBw1VM+Cu6pW1ZAYjehl0/WWuuzrjylz82hH
+          GeeAQckg2ABPZoLVqsJVxgNgx2Q8NpV43omw6CCD/NJmB4F9epZrGymvWAJFyKZO
+          n/12tcBZY1vECN+N8ahAYgifFO2LGkKtb3l/XOW67XtWmnvtthmnkjzaZapeL8JV
+          SwU0T+H5G+KpY1nypf/E6Hlp7RS53Dw+AqhwhSO3cFRFH/kQ5IFsAIL2RZAJLzQD
+          hvYWuEXFahApSKFrSP8A2fdk0Kv8AdNKcmy0614zkJKbAgMBAAE=
+          -----END PUBLIC KEY-----
+          FIM
+          curl --fail -sS -X POST "https://${PROJECT_REF}.supabase.co/functions/v1/api" \
+            -H "Content-Type: application/json" -H "X-Prumo-Chave: $CHAVE" \
+            --max-time 140 -d '{"acao":"dados","meses":36}' -o d.json
+          echo "Tamanho: $(wc -c < d.json) bytes"
+          openssl rand -hex 32 > k.txt
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in d.json -out d.enc -pass file:k.txt
+          openssl pkeyutl -encrypt -pubin -inkey pub.pem -in k.txt -out k.enc
+          rm d.json k.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dados-cifrados
+          path: |
+            d.enc
+            k.enc
+          retention-days: 1
