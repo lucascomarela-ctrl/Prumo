@@ -87,3 +87,32 @@ export function conciliar(
   }
   return pares;
 }
+
+export interface WalletCriado { id: string; conta_id: string; data: string; valor: number | string; criado_em: string }
+
+// O Atalhos às vezes avisa o mesmo pagamento duas vezes, com nomes diferentes do comerciante.
+// Gastos do Wallet com o mesmo valor e dia, avisados com até 10 minutos de diferença, são um só:
+// fica o que tem conta de banco reconhecida (depois o mais antigo) e os outros são devolvidos para apagar.
+export function repetidosWallet(lista: WalletCriado[], contaManual: string): string[] {
+  const grupos = new Map<string, WalletCriado[]>();
+  for (const w of lista) {
+    const k = `${w.data}|${Math.round(Number(w.valor) * 100)}`;
+    grupos.set(k, [...(grupos.get(k) ?? []), w]);
+  }
+  const apagar: string[] = [];
+  for (const g of grupos.values()) {
+    const ord = [...g].sort((a, b) => Date.parse(a.criado_em) - Date.parse(b.criado_em));
+    const cachos: WalletCriado[][] = [];
+    for (const w of ord) {
+      const c = cachos[cachos.length - 1];
+      if (c && Date.parse(w.criado_em) - Date.parse(c[c.length - 1].criado_em) <= 10 * 60e3) c.push(w);
+      else cachos.push([w]);
+    }
+    for (const c of cachos) {
+      if (c.length < 2) continue;
+      const fica = c.find((w) => w.conta_id !== contaManual) ?? c[0];
+      for (const w of c) if (w !== fica) apagar.push(w.id);
+    }
+  }
+  return apagar;
+}

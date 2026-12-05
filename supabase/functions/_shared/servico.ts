@@ -9,7 +9,7 @@ import { linhaConta, linhaTransacao, Pluggy, PluggyTransacao } from "./pluggy.ts
 import { contaComTitular, RegraTitular, sugerirTitular } from "./titular.ts";
 import { hojeBrasilia } from "./datas.ts";
 import { filtrarDuplicadas, type TxComparavel } from "./duplicadas.ts";
-import { conciliar as conciliarCom, escolherConta, lerValor } from "./wallet.ts";
+import { conciliar as conciliarCom, escolherConta, lerValor, repetidosWallet } from "./wallet.ts";
 import { nomeCurtoConta, type ContaFechamento } from "./fechamento.ts";
 
 export function env(nome: string, obrigatoria = true): string {
@@ -915,10 +915,10 @@ export async function registrarWallet(sb: SupabaseClient, c: Record<string, unkn
   const conta = escolherConta(cartao, contas) ?? CONTA_WALLET;
   const dia = hojeBrasilia();
 
-  // O atalho pode disparar duas vezes: o mesmo gasto nos últimos 3 minutos não entra de novo.
-  const antes = new Date(Date.now() - 3 * 60e3).toISOString();
+  // O atalho pode disparar duas vezes, às vezes com outro nome de comerciante: o mesmo valor nos últimos 10 minutos não entra de novo.
+  const antes = new Date(Date.now() - 10 * 60e3).toISOString();
   const repetido = verificar(
-    await sb.from("transacoes").select("id").like("id", "wallet:%").eq("valor", valor).eq("descricao", comerciante).gte("criado_em", antes).limit(1),
+    await sb.from("transacoes").select("id").like("id", "wallet:%").eq("valor", valor).gte("criado_em", antes).limit(1),
     "conferir repetido",
   ) as Array<{ id: string }>;
   if (repetido.length) return { ok: true, repetido: true, id: repetido[0].id };
@@ -934,10 +934,14 @@ export async function registrarWallet(sb: SupabaseClient, c: Record<string, unkn
 // Passa as marcas do gasto do Wallet (categoria, dono, revisão) para o lançamento do banco que chegou
 // e apaga o do Wallet. Roda antes da categorização, para o do banco herdar o que já estava classificado.
 export async function conciliarWallet(sb: SupabaseClient): Promise<{ conciliados: number; pendentes: number }> {
-  const w = verificar(
-    await sb.from("transacoes").select("id, conta_id, data, valor, descricao").like("id", "wallet:%").order("data").limit(500),
+  const todos = verificar(
+    await sb.from("transacoes").select("id, conta_id, data, valor, descricao, criado_em").like("id", "wallet:%").order("data").limit(500),
     "listar gastos do Wallet",
-  ) as Array<{ id: string; conta_id: string; data: string; valor: number; descricao: string }>;
+  ) as Array<{ id: string; conta_id: string; data: string; valor: number; descricao: string; criado_em: string }>;
+  // Avisos repetidos do mesmo pagamento viram um só antes de conciliar com o banco.
+  const repetidos = new Set(repetidosWallet(todos, CONTA_WALLET));
+  if (repetidos.size) verificar(await sb.from("transacoes").delete().in("id", [...repetidos]).like("id", "wallet:%"), "apagar avisos repetidos do Wallet");
+  const w = todos.filter((x) => !repetidos.has(x.id));
   if (!w.length) return { conciliados: 0, pendentes: 0 };
   const menor = w[0].data, maior = w[w.length - 1].data;
   const de = new Date(Date.parse(menor + "T12:00:00Z") - 86400000).toISOString().slice(0, 10);
