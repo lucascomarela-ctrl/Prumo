@@ -254,6 +254,7 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 .rev button.sug{display:block;width:100%;text-align:left;color:inherit}
 .acoes{display:flex;gap:8px;margin-top:14px}
 .acoes .btn{margin-top:0;flex:1}
+.btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .acoes .btn.curto{flex:0 0 auto;width:auto;padding:0 20px}
 .mais{display:block;width:100%;background:none;border:0;color:var(--acc-tx);font:600 14px var(--fd);padding:10px 0 2px}
 .seg-rev button{font-size:14px;padding:0 4px}
@@ -522,7 +523,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-05-08";
+const VERSAO = "2026-12-05-09";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -648,7 +649,7 @@ async function contaEntrou(sessao, ref) {
   if (CFG.ref && CFG.chave) {
     const r = await api("conta_ligar", { sessao: conta.access });
     CFG.contaEmail = r.email || conta.email; gravarCfg();
-    avisar("Conta ligada"); render(); return;
+    avisar("Conta liberada"); render(); return;
   }
   if (!/^[a-z0-9]{10,40}$/.test(ref || "")) throw new Error("Informe o código do projeto");
   const antes = CFG; CFG = { ref, conta };
@@ -659,30 +660,40 @@ async function contaEntrou(sessao, ref) {
     avisar("Conectado"); irPara("inicio"); registrarDia();
   } catch (e) { CFG = antes; throw e; }
 }
-const refDaTela = () => ($("cRef")?.value || CFG.ref || "").trim().replace(/^https?:\/\//, "").replace(/\.supabase\.co.*$/, "");
+const refDaTela = () => ($("ctRef")?.value || $("cRef")?.value || CFG.ref || "").trim().replace(/^https?:\/\//, "").replace(/\.supabase\.co.*$/, "");
+// Mensagem dentro do cartão da conta (o aviso do rodapé some rápido e fica longe do formulário).
+function msgConta(texto) { const m = $("ctMsg"); if (m) { m.textContent = texto || ""; m.style.display = texto ? "block" : "none"; } else if (texto) avisar(texto); }
+const fraseConta = (e) => {
+  const t = String(e?.message || e || "");
+  if (/não tem acesso/.test(t)) return "Esta conta ainda não foi liberada para o Próspero. No aparelho que já funciona, abra Perfil, cartão Minha conta de acesso, e toque em Liberar minha conta. Depois entre aqui de novo.";
+  if (/incorretos|confirme o e-mail|código do projeto|outra conta|chave do app/i.test(t)) return t[0].toUpperCase() + t.slice(1) + (/[.!]$/.test(t) ? "" : ".");
+  return t === "Failed to fetch" ? "Não achei o servidor. Confira o código do projeto e a internet." : "Não foi possível agora. Tente de novo em instantes.";
+};
 async function entrarConta(btn) {
   const email = $("ctEmail").value.trim(), senha = $("ctSenha").value, ref = refDaTela();
-  if (!CFG.chave && !/^[a-z0-9]{10,40}$/.test(ref)) { avisar("Informe o código do projeto"); return; }
-  if (!email || !senha) { avisar("Informe e-mail e senha"); return; }
-  btn.disabled = true;
+  if (!CFG.chave && !/^[a-z0-9]{10,40}$/.test(ref)) { msgConta("Informe o código do projeto."); $("ctRef")?.focus(); return; }
+  if (!email || !senha) { msgConta("Informe e-mail e senha."); return; }
+  const rotulo = btn.textContent;
+  document.activeElement?.blur?.();
+  btn.disabled = true; btn.textContent = "Entrando…"; msgConta("");
   try { const j = await contasPost("conta/entrar", { email, senha }); await contaEntrou(j.sessao, ref); }
-  catch (e) { btn.disabled = false; avisar(e.message === "Failed to fetch" ? "Sem conexão com o servidor" : e.message); }
+  catch (e) { btn.disabled = false; btn.textContent = rotulo; msgConta(fraseConta(e)); }
 }
 async function entrarGoogle(btn) {
   const ref = refDaTela();
-  if (!CFG.chave && !/^[a-z0-9]{10,40}$/.test(ref)) { avisar("Informe o código do projeto"); return; }
+  if (!CFG.chave && !/^[a-z0-9]{10,40}$/.test(ref)) { msgConta("Informe o código do projeto."); $("ctRef")?.focus(); return; }
   btn.disabled = true;
   try {
     const o = await contasPost("conta/opcoes", {});
-    if (!o.google || !o.auth) throw new Error("A entrada com Google ainda não está ligada");
+    if (!o.google || !o.auth) throw new Error("x");
     sessionStorage.setItem(REF_PENDENTE, ref);
     location.href = `${o.auth}/authorize?provider=google&redirect_to=${encodeURIComponent(location.origin + location.pathname)}`;
-  } catch (e) { btn.disabled = false; avisar(e.message); }
+  } catch (e) { btn.disabled = false; msgConta("A entrada com Google não está disponível agora."); }
 }
 async function desligarConta(btn) {
   if (!doisToques(btn)) return;
-  try { await api("conta_desligar"); delete CFG.contaEmail; gravarCfg(); avisar("Conta desligada"); render(); }
-  catch (e) { avisar(e.message); }
+  try { await api("conta_desligar"); delete CFG.contaEmail; gravarCfg(); avisar("Acesso da conta removido"); render(); }
+  catch (e) { avisar(fraseConta(e)); }
 }
 // Mostra o botão do Google só quando o provedor está ligado no servidor de contas.
 let GOOGLE_LIGADO = null;
@@ -693,21 +704,24 @@ function conferirGoogle() {
 }
 function cartaoConta(dentro) {
   if (CFG.exemplo) return "";
-  const campos = `<label class="campo">E-mail<input id="ctEmail" type="email" inputmode="email" autocapitalize="off" autocomplete="username" spellcheck="false"></label>
-    <label class="campo">Senha<input id="ctSenha" type="password" autocomplete="current-password"></label>`;
-  const google = `<button class="btn sec" id="ctGoogle" style="${GOOGLE_LIGADO ? "" : "display:none"}" onclick="entrarGoogle(this)">Entrar com Google</button>`;
+  const campos = `<label class="campo">E-mail<input id="ctEmail" name="email" type="email" inputmode="email" autocapitalize="off" autocomplete="email" spellcheck="false" enterkeyhint="next"></label>
+    <label class="campo">Senha<input id="ctSenha" name="senha" type="password" autocomplete="current-password" enterkeyhint="go"></label>
+    <div id="ctMsg" class="aviso" role="alert" style="display:none"></div>`;
+  const google = (rotulo) => `<button type="button" class="btn sec" id="ctGoogle" style="${GOOGLE_LIGADO ? "" : "display:none"}" onclick="entrarGoogle(this)">${rotulo}</button>`;
+  const form = (h) => `<form onsubmit="entrarConta(this.querySelector('button[type=submit]'));return false">${h}</form>`;
   if (!configurado()) { conferirGoogle(); return `<div class="card"><h2>Entrar com a conta</h2>
-    <div class="sub">Se a sua conta já foi ligada a este app em outro aparelho, informe o código do projeto acima e entre com ela. Não precisa da chave.</div>
-    ${campos}<button class="btn" onclick="entrarConta(this)">Entrar com a conta</button>${google}</div>`; }
+    <div class="sub">Se você já liberou a sua conta em outro aparelho, informe o código do projeto e entre com ela. Não precisa da chave.</div>
+    ${form(`<label class="campo">Código do projeto<input id="ctRef" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="abcdefghijklmnop" enterkeyhint="next"></label>
+    ${campos}<button type="submit" class="btn">Entrar</button>${google("Entrar com Google")}`)}</div>`; }
   if (!dentro) return "";
-  if (CFG.conta && !CFG.chave) return `<div class="card"><h2>Conta</h2><div class="sub">Este aparelho está conectado com a conta <b>${esc(CFG.conta.email || "")}</b>.</div></div>`;
-  if (CFG.contaEmail) return `<div class="card"><h2>Conta</h2>
-    <div class="sub">Conta ligada: <b>${esc(CFG.contaEmail)}</b>. Em outro aparelho, entre com ela na tela de conexão, sem precisar da chave.</div>
-    <button class="btn sec" onclick="desligarConta(this)">Desligar a conta</button></div>`;
+  if (CFG.conta && !CFG.chave) return `<div class="card"><h2>Minha conta de acesso</h2><div class="sub">Este aparelho está conectado com a conta <b>${esc(CFG.conta.email || "")}</b>.</div></div>`;
+  if (CFG.contaEmail) return `<div class="card"><h2>Minha conta de acesso</h2>
+    <div class="sub">Conta com acesso: <b>${esc(CFG.contaEmail)}</b>. Em outro aparelho, entre com ela na tela de conexão, sem a chave.</div>
+    <button class="btn sec" onclick="desligarConta(this)">Remover o acesso da conta</button></div>`;
   conferirGoogle();
-  return `<div class="card"><h2>Conta</h2>
-    <div class="sub">Ligue a sua conta (a mesma do Jardim Digital e do Treino) para entrar em outros aparelhos sem a chave do app. Só a conta ligada aqui tem acesso.</div>
-    ${campos}<button class="btn sec" onclick="entrarConta(this)">Ligar minha conta</button>${google}</div>`;
+  return `<div class="card"><h2>Minha conta de acesso</h2>
+    <div class="sub">Libere a sua conta (a mesma do Jardim Digital e do Treino) para entrar em outros aparelhos sem a chave do app. Só a conta liberada aqui tem acesso.</div>
+    ${form(`${campos}<button type="submit" class="btn">Liberar minha conta</button>${google("Liberar com Google")}`)}</div>`;
 }
 // Volta do Google: a sessão chega no fim do endereço (#access_token=...). Lê, limpa o endereço e segue.
 setTimeout(async () => {
@@ -715,11 +729,11 @@ setTimeout(async () => {
   if (!h.get("access_token") && !h.get("error_description")) return;
   history.replaceState(null, "", location.pathname);
   const ref = sessionStorage.getItem(REF_PENDENTE) || ""; sessionStorage.removeItem(REF_PENDENTE);
-  if (!h.get("access_token") || !h.get("refresh_token")) { avisar("Não foi possível entrar: " + (h.get("error_description") || "erro")); return; }
+  if (!h.get("access_token") || !h.get("refresh_token")) { avisar("Não foi possível entrar com o Google"); return; }
   try {
     const eu = await contasPost("conta/sessao", {}, h.get("access_token"));
     await contaEntrou({ access: h.get("access_token"), refresh: h.get("refresh_token"), expira: Number(h.get("expires_at")) || 0, email: eu.email }, ref);
-  } catch (e) { avisar(e.message); }
+  } catch (e) { render(); msgConta(fraseConta(e)); }
 }, 0);
 
 /* ============================ dados ============================ */
@@ -3277,15 +3291,16 @@ function aceitarSugestao(ids) {
 function telaConexao(dentro) {
   return `
   ${dentro ? "" : `<div style="text-align:center;margin-top:18px">${prumi("feliz", 70)}<div class="sub">Conecte o Próspero ao seu servidor para começar.</div></div>`}
+  ${dentro ? "" : cartaoConta(false)}
   <div class="card"><h2>Conexão com o servidor</h2>
     <div class="sub">Os dados ficam no seu projeto do Supabase. Informe o código do projeto e a chave do app (o segredo PRUMO_CHAVE_APP).</div>
     ${dentro ? "" : `<label class="campo">Link de acesso (copiado no Perfil de outro aparelho)<input id="cLink" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="cole aqui o link, se tiver"></label>`}
-    <label class="campo">Código do projeto (Project ref)<input id="cRef" value="${esc(CFG.ref || "")}" autocapitalize="off" autocomplete="username" spellcheck="false" placeholder="abcdefghijklmnop"></label>
+    <label class="campo">Código do projeto (Project ref)<input id="cRef" value="${esc(CFG.ref || "")}" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="abcdefghijklmnop"></label>
     <label class="campo">Chave do app<input id="cChave" type="password" value="${esc(CFG.chave || "")}" autocapitalize="off" autocomplete="current-password" spellcheck="false"></label>
     <button class="btn" onclick="salvarCfg(this)">Salvar e conectar</button>
     <button class="btn sec" onclick="usarExemplo()">${CFG.exemplo ? "Já está no modo exemplo" : "Ver com dados de exemplo"}</button>
   </div>
-  ${cartaoConta(dentro)}
+  ${dentro ? cartaoConta(true) : ""}
   <div class="card"><h2>Instalar no celular</h2>
     <div class="sub">iPhone: abra no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". Android: no Chrome, menu e "Instalar app".</div>
   </div>

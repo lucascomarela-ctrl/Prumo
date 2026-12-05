@@ -23,7 +23,7 @@ test("entra com a chave, ou com a sessão da conta ligada", async () => {
 
 test("ligar a conta exige a chave e não troca a conta já ligada", async () => {
   assert.match((await ligarConta(false, "a.b.c", null, conferir)).erro!, /chave do app/);
-  assert.match((await ligarConta(true, "n.a.o", null, conferir)).erro!, /inválida/);
+  assert.match((await ligarConta(true, "n.a.o", null, conferir)).erro!, /venceu/);
   assert.deepEqual(await ligarConta(true, "a.b.c", null, conferir), { gravar: { uid: "u1", email: "dono@exemplo.com" } });
   assert.deepEqual(await ligarConta(true, "a.b.c", { uid: "u1" }, conferir), { gravar: { uid: "u1", email: "dono@exemplo.com" } });
   assert.match((await ligarConta(true, "x.y.z", { uid: "u1" }, conferir)).erro!, /outra conta/);

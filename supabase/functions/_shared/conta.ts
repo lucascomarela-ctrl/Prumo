@@ -50,9 +50,9 @@ export async function podeEntrar(chaveOk: boolean, sessao: string, ligada: () =>
 
 // Liga a conta ao app. Devolve o que gravar ou o erro para mostrar.
 export async function ligarConta(chaveOk: boolean, sessao: string, atual: ContaLigada | null, conferir: Conferir): Promise<{ gravar?: ContaLigada; erro?: string }> {
-  if (!chaveOk) return { erro: "Para ligar a conta, conecte este aparelho com a chave do app primeiro." };
+  if (!chaveOk) return { erro: "Para liberar a conta, conecte este aparelho com a chave do app primeiro." };
   const u = await conferir(sessao).catch(() => null);
-  if (!u) return { erro: "Sessão da conta inválida ou expirada. Entre de novo." };
-  if (atual && atual.uid !== u.uid) return { erro: "Já existe outra conta ligada. Desligue a atual antes de ligar esta." };
+  if (!u) return { erro: "Sua entrada venceu. Entre de novo." };
+  if (atual && atual.uid !== u.uid) return { erro: "Já existe outra conta com acesso. Remova o acesso dela antes de liberar esta." };
   return { gravar: { uid: u.uid, email: u.email } };
 }
