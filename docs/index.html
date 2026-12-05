@@ -2485,7 +2485,8 @@ function cartaoMetasEdicao() {
   return `<div class="card"><h2>Metas <small>teto por mês</small></h2>
     ${cats.length ? cats.map((c) => `<button class="tx" data-c="${esc(c)}" onclick="abrirMeta(this.dataset.c)"><div class="d"><div>${esc(c)}</div></div><b class="num">${brl(METAS[c])}</b></button>`).join("") : `<div class="sub">Nenhuma meta ainda. Escolha uma categoria e um teto mensal; o Prumi avisa quando chegar perto.</div>`}
     <button class="tx" onclick="abrirMetaInv()"><div class="d"><div>Investir do salário</div><small>aportes menos resgates na categoria Investimentos</small></div><b class="num">${META_INV ? pctBR(META_INV, 0) : "definir"}</b></button>
-    <button class="btn sec" onclick="abrirMeta('')">Nova meta</button></div>`;
+    <button class="btn sec" onclick="abrirMeta('')">Nova meta</button>
+    <button class="btn sec" onclick="abrirColarMetas()">Colar várias metas</button></div>`;
 }
 let META_CAT = "";
 function abrirMeta(c) {
@@ -2517,6 +2518,42 @@ async function salvarMetaInv(btn, tirar = false) {
     META_INV = pct || 0;
     fecharPainel(); render(); avisar(pct ? `Meta: investir ${pctBR(pct, 0)} do salário` : "Meta removida");
   } catch (e) { btn.disabled = false; avisar(e.message); }
+}
+// Várias metas de uma vez: uma por linha, "Categoria valor" (ex.: "Moradia 5000"). "Investimentos 25" = percentual do salário.
+function lerMetasColadas(txt) {
+  const nomes = new Map((D.categorias || []).map((c) => [c.nome.toLocaleLowerCase("pt-BR"), c.nome]));
+  const ok = [], ruins = [];
+  for (const linha of String(txt).split(/\n/).map((l) => l.trim()).filter(Boolean)) {
+    const m = linha.match(/^(.+?)[\s:=;\-]+(?:R\$\s*)?([\d.,]+)\s*%?$/);
+    const cat = m && nomes.get(m[1].trim().toLocaleLowerCase("pt-BR")), v = m && lerValorBR(/^\d{1,3}(\.\d{3})+$/.test(m[2]) ? m[2].replace(/\./g, "") : m[2]);
+    if (cat && v && (cat !== "Investimentos" || v <= 100) && (TIPO[cat] === "despesa" || cat === "Investimentos")) ok.push({ cat, v }); else ruins.push(linha);
+  }
+  return { ok, ruins };
+}
+function abrirColarMetas() {
+  $("painelC").innerHTML = `<h3>Colar várias metas</h3>
+    <div class="sub">Uma por linha, com o nome da categoria e o teto do mês, por exemplo "Moradia 5000". "Investimentos 25" define o percentual do salário a investir. As metas que já existem são substituídas; as outras continuam.</div>
+    <label class="campo">Metas<textarea id="mCola" rows="10" oninput="previaMetas()" autocomplete="off" style="width:100%;font:inherit"></textarea></label>
+    <div class="sub" id="mPrevia"></div>
+    <button class="btn" id="mColaBtn" onclick="salvarMetasColadas(this)" disabled>Salvar metas</button>
+    <button class="btn sec" onclick="fecharPainel()">Fechar</button>`;
+  abrirPainel();
+}
+function previaMetas() {
+  const r = lerMetasColadas($("mCola").value), tetos = r.ok.filter((x) => x.cat !== "Investimentos").reduce((s, x) => s + x.v, 0);
+  $("mPrevia").innerHTML = r.ok.length ? `${plural(r.ok.length, "meta reconhecida", "metas reconhecidas")}${tetos ? `, tetos somando <b class="num">${brl(tetos)}</b>` : ""}.${r.ruins.length ? ` Não entendi: ${r.ruins.map(esc).join("; ")}.` : ""}` : r.ruins.length ? `Não entendi: ${r.ruins.map(esc).join("; ")}.` : "";
+  $("mColaBtn").disabled = !r.ok.length;
+}
+async function salvarMetasColadas(btn) {
+  const r = lerMetasColadas($("mCola").value); if (!r.ok.length) return;
+  btn.disabled = true;
+  try {
+    for (const x of r.ok) {
+      await api("meta", { categoria: x.cat, teto: x.v });
+      if (x.cat === "Investimentos") META_INV = x.v; else METAS[x.cat] = x.v;
+    }
+    fecharPainel(); render(); avisar(`${plural(r.ok.length, "meta salva", "metas salvas")}`);
+  } catch (e) { btn.disabled = false; avisar(e.message); render(); }
 }
 function lerValorBR(s) {
   s = String(s).replace(/R\$|\s/g, "");
