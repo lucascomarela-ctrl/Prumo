@@ -522,7 +522,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-05-05";
+const VERSAO = "2026-12-05-06";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -997,12 +997,12 @@ function barrasCategorias(cat, media, rotuloMedia, salario = 0, subs = null, cha
   const tabela = `<details><summary>Ver como tabela</summary><table class="tab"><tr><th>Categoria</th><th>Período</th><th>${rotuloMedia}</th></tr>${linhas.map(([c, v]) => `<tr><td>${esc(c)}</td><td class="num">${brl(v)}</td><td class="num">${brl(media.get(c) || 0)}</td></tr>`).join("")}</table></details>`;
   return `<div class="barras">${html}</div><div class="legenda"><span><i class="q"></i>gasto</span><span><i class="t"></i>${rotuloMedia}</span>${subs ? `<span>toque para abrir as subcategorias</span>` : ""}</div>${tabela}`;
 }
-function variacao(atual, ref, maiorEhBom) {
+function variacao(atual, ref, maiorEhBom, dia) {
   if (!ref) return "";
-  const p = Math.round(((atual - ref) / ref) * 100);
-  if (p === 0) return `<small>igual à média</small>`;
+  const p = Math.round(((atual - ref) / ref) * 100), sufixo = dia ? ` até dia ${dia}` : "";
+  if (p === 0) return `<small>igual à média${sufixo}</small>`;
   const bom = maiorEhBom ? p > 0 : p < 0;
-  return `<small class="${bom ? "up" : "down"}">${p > 0 ? "+" : ""}${p}% vs média</small>`;
+  return `<small class="${bom ? "up" : "down"}">${p > 0 ? "+" : ""}${p}% vs média${sufixo}</small>`;
 }
 function marcaDono(t) {
   if (!temDono(t)) return "";
@@ -1177,19 +1177,30 @@ function telaMes() {
   for (const a of comHist) for (const [c, v] of a.cat) media.set(c, (media.get(c) || 0) + v / n);
   const mDesp = comHist.reduce((s, a) => s + a.desp, 0) / n, mEnt = comHist.reduce((s, a) => s + a.ent, 0) / n;
 
-  let proj = "", ritmo = null;
+  let proj = "", dia = 0, mDespAte = 0, mEntAte = 0;
   if (ym === atual) {
-    const dia = Number(hojeISO().slice(8)), diasMes = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5), 0)).getUTCDate();
-    if (dia >= 5 && t.desp > 0) { ritmo = (t.desp / dia) * diasMes; proj = `<small>no ritmo atual: ${brl(ritmo)} no mês</small>`; }
+    // Mês em andamento: compara o acumulado até hoje com a média do acumulado até o mesmo dia
+    // nos 3 meses anteriores, porque muitas contas são pagas no começo do mês.
+    dia = Number(hojeISO().slice(8));
+    const ateDia = (m) => { const ult = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).getUTCDate(); const lim = `${m}-${String(Math.min(dia, ult)).padStart(2, "0")}`; return totais(doMes(m).filter((x) => x.data.slice(0, 10) <= lim)); };
+    const antAte = [1, 2, 3].map((k) => somarMeses(ym, -k)).filter((m, i) => ant[i].desp > 0 || ant[i].ent > 0).map(ateDia);
+    if (antAte.length) {
+      mDespAte = antAte.reduce((s, a) => s + a.desp, 0) / antAte.length;
+      mEntAte = antAte.reduce((s, a) => s + a.ent, 0) / antAte.length;
+      // Projeção: o que já saiu mais o que costuma sair do dia seguinte até o fim do mês.
+      if (t.desp > 0 && mDesp > 0) proj = `<small>estimativa do mês: ${brl(t.desp + Math.max(0, mDesp - mDespAte))}</small>`;
+    }
   }
-  // O Prumi compara a projeção (ou o total do mês fechado) com a média dos 3 meses anteriores.
-  const ref = ritmo ?? t.desp, nomeM = MESES[Number(ym.slice(5)) - 1];
+  // O Pró compara o mês em andamento com a média até o mesmo dia; o mês fechado, com a média dos 3 meses anteriores.
+  const emCurso = ym === atual && dia > 0;
+  const ref = t.desp, base = emCurso ? mDespAte : mDesp, nomeM = MESES[Number(ym.slice(5)) - 1];
   let humor = "feliz", texto = `${nomeM[0].toUpperCase()}${nomeM.slice(1)} ainda sem comparação. Confira as transações e eu acompanho.`;
-  if (mDesp > 0 && ref > 0) {
-    const p = Math.round(((ref - mDesp) / mDesp) * 100);
-    if (p > 10) { humor = "preoc"; texto = `${ym === atual ? "No ritmo atual, o mês fecha" : "O mês fechou"} ${p}% acima da média. Vale olhar as categorias.`; }
-    else if (p < -3) texto = `${ym === atual ? "Mês" : "Fechou"} ${-p}% abaixo da média. Bons tempos.`;
-    else texto = `Gastos alinhados com a média dos últimos meses.`;
+  if (base > 0 && ref > 0) {
+    const p = Math.round(((ref - base) / base) * 100);
+    const ate = `Até o dia ${dia}`;
+    if (p > 10) { humor = "preoc"; texto = emCurso ? `${ate}, você gastou ${p}% acima da média dos últimos meses até o mesmo dia. Vale olhar as categorias.` : `O mês fechou ${p}% acima da média. Vale olhar as categorias.`; }
+    else if (p < -3) texto = emCurso ? `${ate}, gastos ${-p}% abaixo da média dos últimos meses até o mesmo dia. Bons tempos.` : `Fechou ${-p}% abaixo da média. Bons tempos.`;
+    else texto = emCurso ? `${ate}, gastos alinhados com a média dos últimos meses até o mesmo dia.` : `Gastos alinhados com a média dos últimos meses.`;
   }
   const nf = fila().length;
   if (ym === atual && nf) texto += ` ${plural(nf, "transação espera", "transações esperam")} revisão.`;
@@ -1198,8 +1209,8 @@ function telaMes() {
   ${falaPrumi(humor, esc(texto))}
   ${seletor(nomeMes(ym), "mudarMes(-1)", "mudarMes(1)", ym < atual, "escolherPeriodo('mes')")}
   <div class="tiles">
-    <button class="tile" onclick="verNoDetalhe({tipo:'receita'})"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${variacao(t.ent, mEnt, true)}</button>
-    <button class="tile" onclick="verNoDetalhe({tipo:'despesa'})"><span>Minhas despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, mDesp, false)}</button>
+    <button class="tile" onclick="verNoDetalhe({tipo:'receita'})"><span>Entradas</span><b class="num up">${brlCurto(t.ent)}</b>${variacao(t.ent, emCurso ? mEntAte : mEnt, true, emCurso ? dia : 0)}</button>
+    <button class="tile" onclick="verNoDetalhe({tipo:'despesa'})"><span>Minhas despesas</span><b class="num">${brlCurto(t.desp)}</b>${variacao(t.desp, emCurso ? mDespAte : mDesp, false, emCurso ? dia : 0)}</button>
     <button class="tile larga" onclick="verNoDetalhe()"><span>Saldo do mês</span><b class="num ${t.ent - t.desp >= 0 ? "up" : "down"}">${brl(t.ent - t.desp)}</b>${proj}</button>
   </div>
   ${notaPessoa(doMes(ym))}
