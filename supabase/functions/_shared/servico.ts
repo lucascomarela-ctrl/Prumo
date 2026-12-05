@@ -283,6 +283,35 @@ export async function importarHistorico(sb: SupabaseClient, linhas: LinhaHistori
   return { recebidas: linhas.length, novas, repetidas: tudo.length - novas, contaInvalida: linhas.length - tudo.length };
 }
 
+// ---------- Renda de outra pessoa da casa (visão Família) ----------
+// A renda de quem divide a casa (titular do tipo "pessoa") fica numa conta MANUAL própria, com o
+// titular em cada lançamento. O app só a usa na visão Família; na visão Pessoal ela não aparece.
+// Ids "planilha:renda-..." para nunca duplicar, ficar fora do fechamento e poder ser removida.
+// A projeção (valor e dia do salário que se repete até haver reajuste) fica em config "renda_pessoa".
+export const CONTA_RENDA = "renda-pessoa";
+export type LinhaRenda = { id: string; data: string; descricao: string; valor: number; categoria: string };
+export type ProjecaoRenda = { valor: number; dia: number; desde: string };
+
+export async function gravarRendaPessoa(sb: SupabaseClient, titular: string, linhas: LinhaRenda[], projecao: ProjecaoRenda | null) {
+  const agora = new Date().toISOString();
+  verificar(await sb.from("contas").upsert({ id: CONTA_RENDA, tipo: "MANUAL", nome: `Renda ${titular}`, instituicao: "Renda", atualizado_em: agora }), "gravar conta da renda");
+  let novas = 0;
+  for (let i = 0; i < linhas.length; i += 100) {
+    const lote = linhas.slice(i, i + 100).map((l) => ({
+      id: l.id, conta_id: CONTA_RENDA, data: l.data, descricao: l.descricao.slice(0, 300), valor: l.valor, direcao: "CREDIT", status: "POSTED",
+      categoria: l.categoria, origem_categoria: "manual", revisado_em: agora, etiquetado_em: agora,
+      titular, origem_titular: "manual", atualizado_em: agora,
+    }));
+    const existentes = verificar(await sb.from("transacoes").select("id").in("id", lote.map((l) => l.id)), "conferir duplicadas") as Array<{ id: string }>;
+    const jaTem = new Set(existentes.map((x) => x.id));
+    const inserir = lote.filter((l) => !jaTem.has(l.id));
+    if (inserir.length) verificar(await sb.from("transacoes").insert(inserir), "gravar renda");
+    novas += inserir.length;
+  }
+  if (projecao) verificar(await sb.from("config").upsert({ chave: "renda_pessoa", valor: { titular, conta: CONTA_RENDA, ...projecao }, atualizado_em: agora }), "gravar projeção da renda");
+  return { recebidas: linhas.length, novas, repetidas: linhas.length - novas, projecao };
+}
+
 export async function removerHistorico(sb: SupabaseClient, ids: string[]) {
   const daPlanilha = ids.filter((id) => id.startsWith("planilha:"));
   if (!daPlanilha.length) return { apagadas: 0 };
@@ -567,7 +596,7 @@ export async function corrigirCategoria(
 // Tudo o que o app precisa para montar as telas. O app calcula os painéis no aparelho,
 // então novas visões não exigem mudar o servidor.
 export async function dadosDoApp(sb: SupabaseClient, desde: string) {
-  const [contas, investimentos, categorias, itens, subcategorias, titulares, regrasTitular, metas, diario, invHist, fechamentos] = await Promise.all([
+  const [contas, investimentos, categorias, itens, subcategorias, titulares, regrasTitular, metas, diario, invHist, fechamentos, renda] = await Promise.all([
     sb.from("contas").select("id, tipo, subtipo, nome, instituicao, saldo, atualizado_em"),
     sb.from("investimentos").select("id, item_id, nome, tipo, saldo, dados, atualizado_em"),
     sb.from("categorias").select("nome, tipo, ordem, icone, essencial").order("ordem"),
@@ -579,6 +608,7 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string) {
     sb.from("diario").select("dia, zerou").gte("dia", desde).order("dia"),
     sb.from("investimentos_historico").select("investimento_id, dia, saldo").gte("dia", desde).order("dia").limit(20000),
     sb.from("fechamentos").select("dia, enviado_em, total, resumo").order("dia", { ascending: false }).limit(14),
+    sb.from("config").select("valor").eq("chave", "renda_pessoa").maybeSingle(),
   ]);
 
   // O PostgREST devolve no máximo 1000 linhas por página.
@@ -611,6 +641,7 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string) {
     diario: verificar(diario, "listar diário"),
     investimentosHistorico: verificar(invHist, "listar histórico dos investimentos"),
     fechamentos: verificar(fechamentos, "listar fechamentos"),
+    rendaPessoa: renda.data?.valor ?? null,
     transacoes,
   };
 }
