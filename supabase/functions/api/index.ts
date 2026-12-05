@@ -27,13 +27,19 @@
 //   POST /functions/v1/api  { "acao": "historico_remover", "ids": ["planilha:..."] }  (só ids da planilha)
 //   POST /functions/v1/api  { "acao": "historico", "linhas": [{ "id": "planilha:...", "conta": "...", "data": "2025-01-31", ... }] }
 //
-// Exige o cabeçalho X-Prumo-Chave igual a PRUMO_CHAVE_APP.
+//   POST /functions/v1/api  { "acao": "conta" }                        -> conta ligada (conta única), se houver
+//   POST /functions/v1/api  { "acao": "conta_ligar", "sessao": "..." } -> liga a conta (só com a chave do app)
+//   POST /functions/v1/api  { "acao": "conta_desligar" }               -> desliga a conta (só com a chave do app)
+//
+// Exige o cabeçalho X-Prumo-Chave igual a PRUMO_CHAVE_APP, ou "Authorization: Bearer <sessão>" da conta
+// ligada (conta única, ver _shared/conta.ts).
 
 import { tiposDeCategoria, novaCategoria, novaSubcategoria } from "../_shared/servico.ts";
 import { hojeBrasilia, somarDias } from "../_shared/datas.ts";
 import { analisarComIA } from "../_shared/analise.ts";
 import { sugerirMelhorias } from "../_shared/sugestoes.ts";
 import { lerExtrato } from "../_shared/extrato.ts";
+import { criarConferir, ligarConta, podeEntrar, sessaoDoCabecalho, type ContaLigada } from "../_shared/conta.ts";
 import { chavePublicaPush, enviarPush, inscreverPush, inscricaoValida, removerPush } from "../_shared/push.ts";
 import {
   acertar,
@@ -63,7 +69,7 @@ import {
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-Prumo-Chave",
+  "Access-Control-Allow-Headers": "Content-Type, X-Prumo-Chave, Authorization",
   "Access-Control-Max-Age": "86400",
 };
 
@@ -84,10 +90,36 @@ function base64ParaBytes(b64: string): Uint8Array {
   return out;
 }
 
+const conferirSessao = criarConferir(Deno.env.get("CONTAS_URL") || undefined);
+async function contaLigada(): Promise<ContaLigada | null> {
+  const { data } = await banco().from("config").select("valor").eq("chave", "conta").maybeSingle();
+  return data?.valor?.uid ? data.valor : null;
+}
+
 // deno-lint-ignore no-explicit-any
-async function executar(c: any) {
+async function executar(c: any, chaveOk = true) {
   const sb = banco();
   switch (c?.acao) {
+    case "conta": {
+      const atual = await contaLigada();
+      return { ligada: !!atual, email: atual?.email ?? null };
+    }
+
+    case "conta_ligar": {
+      const r = await ligarConta(chaveOk, String(c.sessao || ""), await contaLigada(), conferirSessao);
+      exigir(r.gravar, r.erro || "Não foi possível ligar a conta");
+      const { error } = await sb.from("config").upsert({ chave: "conta", valor: r.gravar, atualizado_em: new Date().toISOString() });
+      if (error) throw new Error(error.message);
+      return { ok: true, ligada: true, email: r.gravar!.email };
+    }
+
+    case "conta_desligar": {
+      exigir(chaveOk, "Para desligar a conta, conecte este aparelho com a chave do app.");
+      const { error } = await sb.from("config").delete().eq("chave", "conta");
+      if (error) throw new Error(error.message);
+      return { ok: true, ligada: false };
+    }
+
     case "dados": {
       const meses = Math.min(Math.max(Number(c.meses) || 13, 1), 36);
       return await dadosDoApp(sb, somarDias(hojeBrasilia(), -31 * meses));
@@ -296,11 +328,15 @@ async function executar(c: any) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return resposta({ erro: "método não permitido" }, 405);
-  if (!segredoValido(req.headers.get("x-prumo-chave"), "PRUMO_CHAVE_APP")) return resposta({ erro: "Chave de acesso inválida" }, 401);
+  const chaveOk = segredoValido(req.headers.get("x-prumo-chave"), "PRUMO_CHAVE_APP");
+  const sessao = sessaoDoCabecalho(req.headers.get("authorization"));
+  if (!(await podeEntrar(chaveOk, sessao, contaLigada, conferirSessao))) {
+    return resposta({ erro: sessao && !chaveOk ? "Esta conta não tem acesso a este app" : "Chave de acesso inválida" }, 401);
+  }
 
   const corpo = await req.json().catch(() => null);
   try {
-    return resposta(await executar(corpo));
+    return resposta(await executar(corpo, chaveOk));
   } catch (e) {
     if (e instanceof ErroDoUsuario) return resposta({ erro: e.message }, 400);
     console.error(String(e));
