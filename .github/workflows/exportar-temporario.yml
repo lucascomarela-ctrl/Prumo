@@ -4,6 +4,7 @@ name: Exportar dados (temporário, cifrado)
 # com uma chave pública de uso único. Nada em texto aberto no log. Removido depois do uso.
 
 on:
+  workflow_dispatch:
   push:
     branches: [claude/project-thread-1cjqt9]
     paths: [.github/workflows/exportar-temporario.yml]
@@ -35,13 +36,8 @@ jobs:
             --max-time 140 -d '{"acao":"dados","meses":36}' -o d.json
           echo "Tamanho: $(wc -c < d.json) bytes"
           openssl rand -hex 32 > k.txt
-          openssl enc -aes-256-cbc -pbkdf2 -salt -in d.json -out d.enc -pass file:k.txt
+          gzip -9 d.json && openssl enc -aes-256-cbc -pbkdf2 -salt -in d.json.gz -out d.enc -pass file:k.txt
           openssl pkeyutl -encrypt -pubin -inkey pub.pem -in k.txt -out k.enc
-          rm d.json k.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dados-cifrados
-          path: |
-            d.enc
-            k.enc
-          retention-days: 1
+          rm d.json.gz k.txt
+          echo "INICIO_K"; base64 -w0 k.enc; echo; echo "FIM_K"
+          echo "INICIO_D"; base64 -w0 d.enc; echo; echo "FIM_D"
