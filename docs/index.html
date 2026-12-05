@@ -1032,10 +1032,15 @@ function seletor(texto, ant, prox, podeProx, escolher = "") {
 // Salário líquido de referência do mês: o que entrou como "Salário" (todas as contas); se ainda não
 // entrou, a média dos 3 meses anteriores que tiveram salário.
 function salarioRef(ym) {
-  const doMesS = (m) => TXS().reduce((s, t) => s + (t.direcao === "CREDIT" && t.categoria === "Salário" && mesDe(t.data) === m ? t.valor : 0), 0);
-  const v = doMesS(ym); if (v > 0) return { v, media: false };
-  const ant = [1, 2, 3].map((n) => doMesS(somarMeses(ym, -n))).filter((x) => x > 0);
-  return { v: ant.length ? ant.reduce((s, x) => s + x, 0) / ant.length : 0, media: true };
+  // Cada renda (a sua e, na visão Família, a da pessoa) cai a seu tempo: a que ainda não entrou usa a própria média.
+  const parte = (txs) => {
+    const doMesS = (m) => txs.reduce((s, t) => s + (t.direcao === "CREDIT" && t.categoria === "Salário" && mesDe(t.data) === m ? t.valor : 0), 0);
+    const v = doMesS(ym); if (v > 0) return { v, media: false };
+    const ant = [1, 2, 3].map((n) => doMesS(somarMeses(ym, -n))).filter((x) => x > 0);
+    return { v: ant.length ? ant.reduce((s, x) => s + x, 0) / ant.length : 0, media: ant.length > 0 };
+  };
+  const a = parte(D.transacoes), b = familia() ? parte(VIRTUAIS) : { v: 0, media: false };
+  return { v: a.v + b.v, media: a.media || b.media };
 }
 function notaSalario(ym) {
   const s = salarioRef(ym);
