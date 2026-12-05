@@ -1,17 +1,17 @@
 {
-  "name": "Prumo",
-  "short_name": "Prumo",
+  "name": "Próspero",
+  "short_name": "Próspero",
   "description": "Controle de gastos pessoal do Lucas",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#2A2D27",
-  "theme_color": "#2A2D27",
+  "background_color": "#173A2F",
+  "theme_color": "#173A2F",
   "icons": [
-    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icone.svg", "sizes": "any", "type": "image/svg+xml" }
+    { "src": "icone-192.png?v=3", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone-512.png?v=3", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icone-maskable-512.png?v=3", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icone.svg?v=3", "sizes": "any", "type": "image/svg+xml" }
   ]
 }

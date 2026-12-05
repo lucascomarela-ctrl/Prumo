@@ -3,7 +3,7 @@
 
 import Anthropic from "npm:@anthropic-ai/sdk@1";
 
-const SISTEMA = `Você ajuda a melhorar um app pessoal de controle de gastos chamado Prumo, usado só pelo Lucas no celular.
+const SISTEMA = `Você ajuda a melhorar um app pessoal de controle de gastos chamado Próspero (antes Prumo), usado só pelo Lucas no celular.
 Recebe em JSON um resumo de como ele usou o app nos últimos dias: telas abertas, filtros mais usados, reclassificações (inclusive quando corrigiu a IA), confirmações e tempo de revisão.
 Proponha melhorias concretas no app que economizem toques e tempo dele, baseadas no padrão de uso.
 Regras:
