@@ -25,6 +25,7 @@
 //   POST /functions/v1/api  { "acao": "wallet_chave" }  -> endereço e token do atalho do Apple Wallet
 //   POST /functions/v1/api  { "acao": "sincronizar" }
 //   POST /functions/v1/api  { "acao": "historico_remover", "ids": ["planilha:..."] }  (só ids da planilha)
+//   POST /functions/v1/api  { "acao": "renda_pessoa", "titular": "...", "linhas": [{ "id": "planilha:renda-...", "data": "...", "descricao": "...", "valor": 1, "categoria": "Salário" }], "projecao": { "valor": 1, "dia": 30, "desde": "2026-12" } }
 //   POST /functions/v1/api  { "acao": "historico", "linhas": [{ "id": "planilha:...", "conta": "...", "data": "2025-01-31", ... }] }
 //
 //   POST /functions/v1/api  { "acao": "conta" }                        -> conta ligada (conta única), se houver
@@ -52,6 +53,7 @@ import {
   dadosDoApp,
   definirEssencial,
   importarHistorico,
+  gravarRendaPessoa,
   removerHistorico,
   expurgar,
   definirTitular,
@@ -276,6 +278,34 @@ async function executar(c: any, chaveOk = true) {
         };
       });
       return await importarHistorico(sb, linhas);
+    }
+
+    case "renda_pessoa": {
+      // Renda de quem divide a casa, para a visão Família. Só titular do tipo "pessoa".
+      const { data: tit } = await sb.from("titulares").select("nome, tipo").eq("nome", c.titular ?? "").maybeSingle();
+      exigir(tit && tit.tipo === "pessoa", "Pessoa não cadastrada");
+      const linhasIn = Array.isArray(c.linhas) ? c.linhas : [];
+      exigir(linhasIn.length <= 1000, "Mande até 1000 linhas");
+      const tipos = await tiposDeCategoria(sb);
+      // deno-lint-ignore no-explicit-any
+      const linhas = linhasIn.map((l: any) => {
+        const valor = Math.round(Math.abs(Number(l?.valor)) * 100) / 100;
+        exigir(typeof l?.id === "string" && l.id.startsWith("planilha:renda-") && l.id.length <= 80, "Id inválido");
+        exigir(/^\d{4}-\d{2}-\d{2}$/.test(String(l.data)), "Data inválida");
+        exigir(typeof l.descricao === "string" && l.descricao.trim(), "Descrição vazia");
+        exigir(Number.isFinite(valor) && valor > 0, "Valor inválido");
+        exigir(tipos[l.categoria] === "receita" || tipos[l.categoria] === "neutro", "Categoria inválida");
+        return { id: l.id, data: l.data, descricao: l.descricao.trim(), valor, categoria: l.categoria };
+      });
+      let projecao = null;
+      if (c.projecao) {
+        const valor = Math.round(Number(c.projecao.valor) * 100) / 100, dia = Number(c.projecao.dia);
+        exigir(Number.isFinite(valor) && valor >= 0 && Number.isInteger(dia) && dia >= 1 && dia <= 31, "Projeção inválida");
+        exigir(/^\d{4}-\d{2}$/.test(String(c.projecao.desde)), "Mês da projeção inválido");
+        projecao = { valor, dia, desde: String(c.projecao.desde) };
+      }
+      exigir(linhas.length || projecao, "Nada para gravar");
+      return await gravarRendaPessoa(sb, tit.nome, linhas, projecao);
     }
 
     case "historico_remover": {
