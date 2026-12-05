@@ -281,7 +281,8 @@ async function executar(c: any) {
     case "wallet_chave": {
       const { data } = await sb.from("config").select("valor").eq("chave", "wallet").maybeSingle();
       exigir(data?.valor?.token, "Token do Wallet ainda não criado. Publique as migrações");
-      return { token: data!.valor.token, url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/wallet` };
+      const { data: log } = await sb.from("config").select("valor").eq("chave", "wallet_log").maybeSingle();
+      return { token: data!.valor.token, tentativas: log?.valor?.itens ?? [], url: `${Deno.env.get("SUPABASE_URL")}/functions/v1/wallet` };
     }
 
     case "sincronizar":
