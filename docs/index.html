@@ -271,6 +271,7 @@ details summary{color:var(--faint);font-size:12.5px;margin-top:10px;cursor:point
 .txs.on .tx .nm{color:var(--acc-tx)}
 .caixa{flex:0 0 auto;width:26px;height:26px;border-radius:8px;border:1.5px solid var(--line2);background:var(--card2);color:var(--on-acc);font:700 15px/1 var(--fd);display:grid;place-items:center;padding:0}
 .txs.on .caixa{background:var(--acc);border-color:var(--acc)}
+.caixa.vazia{border-color:transparent;background:none}
 .barra-sel{position:sticky;bottom:0;margin:12px -4px 0;display:flex;align-items:center;gap:8px;background:var(--card3);border:1px solid var(--line2);border-radius:18px;padding:8px 8px 8px 14px;box-shadow:0 -6px 20px rgba(0,0,0,.25);z-index:5}
 .barra-sel span{font-size:13.5px;color:var(--dim);white-space:nowrap}
 .barra-sel b{color:var(--tx);font-family:var(--fd);font-size:17px}
@@ -522,7 +523,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-05-07";
+const VERSAO = "2026-12-05-08";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -617,6 +618,7 @@ async function api(acao, corpo = {}) {
 
 /* ============================ dados ============================ */
 let D = null;
+const CONTA_RENDA = "renda-pessoa"; // renda de quem divide a casa, só na visão Família
 let TIPO = {}, CONTA = {}, SUBS = {}, ROTULO = {}, TITS = [], TIT = {}, METAS = {}, META_INV = 0, DIARIO = [], RECEBE = new Set();
 try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); if (c && !CFG.exemplo) prepararDados(c); } catch (e) {}
 
@@ -638,6 +640,11 @@ function prepararDados(d) {
   for (const c of d.categorias || []) if (typeof c.essencial === "boolean") ESS_CAT[c.nome] = c.essencial;
   for (const x of d.subcategorias || []) if (typeof x.essencial === "boolean") ESS_SUB[chaveSub(x.categoria, x.nome)] = x.essencial;
   for (const t of d.transacoes) t.valor = Number(t.valor);
+  // Renda de quem divide a casa (conta "renda-pessoa"): fica fora da lista e só entra na visão Família.
+  const daRenda = d.transacoes.filter((t) => t.conta_id === CONTA_RENDA);
+  if (daRenda.length || !d.renda) { const ids = new Set(daRenda.map((t) => t.id)); d.renda = daRenda.concat((d.renda || []).filter((t) => !ids.has(t.id))); }
+  for (const t of d.renda) t.valor = Number(t.valor);
+  d.transacoes = d.transacoes.filter((t) => t.conta_id !== CONTA_RENDA);
   TITS = (d.titulares && d.titulares.length ? d.titulares : [{ nome: "Lucas", tipo: "proprio", ordem: 0 }, { nome: "Empresa", tipo: "empresa", ordem: 90 }]).slice();
   TITS.sort((a, b) => (a.ordem ?? 100) - (b.ordem ?? 100) || a.nome.localeCompare(b.nome, "pt-BR"));
   TIT = Object.fromEntries(TITS.map((t) => [t.nome, t]));
@@ -748,7 +755,7 @@ function totais(txs) {
   for (const t of txs) {
     if (!ehMeu(t)) continue;
     if (!t.categoria) { sem++; continue; }
-    if (envioDePessoa(t)) { ent += t.direcao === "CREDIT" ? t.valor : -t.valor; continue; }
+    if (envioDePessoa(t)) { if (!familia()) ent += t.direcao === "CREDIT" ? t.valor : -t.valor; continue; }
     const { tp, v } = assinado(t);
     if (tp === "despesa") {
       desp += v; cat.set(t.categoria, (cat.get(t.categoria) || 0) + v);
@@ -759,6 +766,55 @@ function totais(txs) {
   }
   return { ent, desp, cat, sub, sem };
 }
+/* ---------- visão Pessoal ou Família ---------- */
+// Pessoal (padrão): seus gastos, o cartão da pessoa no C6 e as suas entradas mais o que ela enviou.
+// Família: soma a renda inteira da pessoa (conta "renda-pessoa", gravada no servidor) e conta como
+// gasto pessoal dela o que sobrou da renda depois do que ela enviou (por mês). O que ela enviou deixa
+// de ser entrada, para não contar duas vezes. A sobra poupada é a mesma nas duas visões; só muda a base.
+// Sem reajuste informado, o salário dela se repete todo mês com o último valor (D.rendaPessoa).
+let VIRTUAIS = [];
+const temFamilia = () => !!(D && D.renda && D.renda.length);
+const familia = () => UI.base === "familia" && temFamilia();
+const ehVirtual = (t) => t.virtual === true;
+const catGastoPessoa = (nome) => `Gastos de ${nome}`;
+const ultimoDia = (ym) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5), 0)).getUTCDate();
+function montarVirtuais() {
+  VIRTUAIS = [];
+  if (!temFamilia()) return;
+  const proj = D.rendaPessoa, hoje = hojeISO(), atual = mesDe(hoje);
+  const linhas = D.renda.map((t) => ({ ...t, virtual: true }));
+  const nomes = [...new Set(linhas.map((t) => t.titular).filter((n) => TIT[n] && TIT[n].tipo === "pessoa"))];
+  if (proj && Number(proj.valor) > 0 && TIT[proj.titular]) {
+    const sal = linhas.filter((t) => t.titular === proj.titular && t.categoria === "Salário").map((t) => mesDe(t.data)).sort();
+    let m = sal.length ? somarMeses(sal[sal.length - 1], 1) : proj.desde;
+    if (proj.desde && proj.desde > m) m = proj.desde;
+    for (; m <= atual; m = somarMeses(m, 1)) {
+      const dia = String(Math.min(Number(proj.dia) || 30, ultimoDia(m))).padStart(2, "0");
+      linhas.push({ id: `v:prev:${proj.titular}:${m}`, conta_id: CONTA_RENDA, data: `${m}-${dia}`, descricao: "Salário previsto (repete o último)", valor: Number(proj.valor), direcao: "CREDIT", status: "POSTED", categoria: "Salário", titular: proj.titular, origem_categoria: "manual", revisado_em: `${m}-${dia}T12:00:00Z`, virtual: true, previsto: true });
+    }
+  }
+  // Gasto pessoal da pessoa no mês: renda dela (receitas) menos o que ela enviou, se sobrar.
+  for (const nome of nomes) {
+    const cat = catGastoPessoa(nome); TIPO[cat] = "despesa"; ICONE_CAT[cat] = ICONE_CAT[cat] || "👤";
+    const meses = new Map();
+    const mes = (m) => meses.get(m) || (meses.set(m, { renda: 0, enviou: 0, data: `${m}-01` }), meses.get(m));
+    for (const t of linhas) if (t.titular === nome && TIPO[t.categoria] === "receita") { const x = mes(mesDe(t.data)); x.renda += t.direcao === "CREDIT" ? t.valor : -t.valor; if (t.data > x.data) x.data = t.data; }
+    for (const t of D.transacoes) if (t.categoria === `Transferência ${nome}`) { const x = mes(mesDe(t.data)); x.enviou += t.direcao === "CREDIT" ? t.valor : -t.valor; }
+    for (const [m, x] of meses) {
+      const v = Math.round((x.renda - x.enviou) * 100) / 100; if (v <= 0.005) continue;
+      linhas.push({ id: `v:gasto:${nome}:${m}`, conta_id: CONTA_RENDA, data: x.data, descricao: `Gastos pessoais de ${nome} (renda menos o que enviou)`, valor: v, direcao: "DEBIT", status: "POSTED", categoria: cat, titular: nome, origem_categoria: "manual", revisado_em: x.data + "T12:00:00Z", virtual: true });
+    }
+  }
+  VIRTUAIS = linhas.sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0));
+}
+// Base das análises: na visão Família, as transações reais mais a renda e os gastos calculados da pessoa.
+const TXS = () => (familia() ? D.transacoes.concat(VIRTUAIS) : D.transacoes);
+function pilulaBase() {
+  if (!temFamilia()) return "";
+  return `<button class="pil on" onclick="trocarBase()" title="Pessoal: seus gastos com o cartão dela e as suas entradas com o que ela enviou. Família: toda a renda e todos os gastos da casa"><small>Visão</small><b>${familia() ? "Família" : "Pessoal"}</b></button>`;
+}
+function trocarBase() { UI.base = familia() ? "" : "familia"; SELECAO.clear(); registrarUso("filtro", { campo: "base", valor: UI.base || "pessoal" }); guardarUI(); render(); avisar(familia() ? "Visão Família: toda a renda e todos os gastos" : "Visão Pessoal"); }
+
 // Custos extraordinários: as categorias abaixo (ex.: casamento) e os gastos marcados um a um como
 // expurgados (reembolso pela empresa ou outra situação fora do comum). Ficam fora do Painel e do
 // Relatório por padrão (UI.pExtra liga de volta) e fora do Comparável no Detalhamento.
@@ -771,8 +827,8 @@ const temExtra = () => D && D.transacoes.some(ehExtra);
 const contaExtra = (t) => UI.pExtra || !ehExtra(t);
 // Filtro de origem do Painel (todas as contas ou uma só) e os extraordinários.
 const noPainel = (t) => daOrigem(t, UI.pConta) && contaExtra(t);
-const entre = (de, ate) => D.transacoes.filter((t) => t.data >= de && t.data <= ate && noPainel(t));
-const doMes = (ym) => D.transacoes.filter((t) => mesDe(t.data) === ym && noPainel(t));
+const entre = (de, ate) => TXS().filter((t) => t.data >= de && t.data <= ate && noPainel(t));
+const doMes = (ym) => TXS().filter((t) => mesDe(t.data) === ym && noPainel(t));
 
 // Quanto cada pessoa ou a empresa deve: compras dela no cartão, menos estornos, ainda não acertadas.
 function valorDevido(t) { return t.direcao === "DEBIT" ? t.valor : -t.valor; }
@@ -919,7 +975,7 @@ function fecharSplash() { if (SPLASH.fechado) return; SPLASH.fechado = true; $("
 /* ============================ estado de tela ============================ */
 let UI = { aba: "inicio", visao: "mes", ano: Number(hojeISO().slice(0, 4)), mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), conta: "", dono: "", busca: "", diaSel: null, acerto: "", histCat: "", histMes: null, dPer: "3m", dTipo: "", dCat: "", dSub: "", dSit: "", pConta: "" };
 try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY) || "{}"), { mes: mesDe(hojeISO()), semana: inicioSemana(hojeISO()), ano: Number(hojeISO().slice(0, 4)), diaSel: null, dCurva: "" }); } catch (e) {}
-const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ ...Object.fromEntries(Object.entries(UI).filter(([k]) => k.startsWith("rol_"))), histCat: UI.histCat, aba: ["inicio", "extrato", "invest", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dCurva: UI.dCurva, dSit: UI.dSit, dComp: UI.dComp, pExtra: UI.pExtra, pConta: UI.pConta })); } catch (e) {} };
+const guardarUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ ...Object.fromEntries(Object.entries(UI).filter(([k]) => k.startsWith("rol_"))), histCat: UI.histCat, aba: ["inicio", "extrato", "invest", "perfil"].includes(UI.aba) ? UI.aba : "inicio", conta: UI.conta, dono: UI.dono, visao: UI.visao, acerto: UI.acerto, dPer: UI.dPer, dOrd: UI.dOrd, dTipo: UI.dTipo, dCat: UI.dCat, dSub: UI.dSub, dCurva: UI.dCurva, dSit: UI.dSit, dComp: UI.dComp, pExtra: UI.pExtra, pConta: UI.pConta, base: UI.base })); } catch (e) {} };
 function lembrarRolagem(b) { UI["rol_" + b.dataset.rolagem] = Math.round(b.scrollLeft); clearTimeout(window._tr); window._tr = setTimeout(guardarUI, 300); }
 
 // Três abas (29/11/2026): Painel gerencial, Detalhamento (com a revisão) e Perfil.
@@ -945,6 +1001,7 @@ function render() {
   const el = $("app");
   $("topoJogo").innerHTML = D && configurado() ? pillsJogo(jogo()) : "";
   if (!configurado()) { el.innerHTML = telaConexao(); return; }
+  if (D) montarVirtuais();
   if (!D) { el.innerHTML = `<div class="vazio">${prumi("dorme", 60)}<div style="margin-top:8px">Carregando…</div></div>`; return; }
   el.innerHTML = ({ inicio: telaInicio, extrato: telaExtrato, invest: telaInvest, fechamento: telaFechamento, essencial: telaEssencial, acertos: () => `<button class="voltar" onclick="irPara('inicio')">${ic("esq", 18)} Painel</button>` + telaAcertos(), perfil: telaPerfil }[UI.aba] || telaInicio)();
   // A barra de filtros volta para onde estava (também depois de reabrir o app).
@@ -959,7 +1016,7 @@ function seletor(texto, ant, prox, podeProx, escolher = "") {
 // Salário líquido de referência do mês: o que entrou como "Salário" (todas as contas); se ainda não
 // entrou, a média dos 3 meses anteriores que tiveram salário.
 function salarioRef(ym) {
-  const doMesS = (m) => D.transacoes.reduce((s, t) => s + (t.direcao === "CREDIT" && t.categoria === "Salário" && mesDe(t.data) === m ? t.valor : 0), 0);
+  const doMesS = (m) => TXS().reduce((s, t) => s + (t.direcao === "CREDIT" && t.categoria === "Salário" && mesDe(t.data) === m ? t.valor : 0), 0);
   const v = doMesS(ym); if (v > 0) return { v, media: false };
   const ant = [1, 2, 3].map((n) => doMesS(somarMeses(ym, -n))).filter((x) => x > 0);
   return { v: ant.length ? ant.reduce((s, x) => s + x, 0) / ant.length : 0, media: true };
@@ -1014,7 +1071,7 @@ function marcaDono(t) {
 function alternar() {
   const vis = [["mes", "Mês"], ["semana", "Semana"], ["ano", "Ano"], ["hist", "Histórico"], ["analise", "Análise"]];
   return `<div class="seg topo">${vis.map(([v, n]) => `<button class="${UI.visao === v ? "on" : ""}" onclick="UI.visao='${v}';registrarUso('tela',{tela:'painel '+'${v}'});guardarUI();render()">${n}</button>`).join("")}</div>
-  <div class="pilulas" data-rolagem="painel" onscroll="lembrarRolagem(this)">${pilula("pConta")}${pilulaExtra()}</div>`;
+  <div class="pilulas" data-rolagem="painel" onscroll="lembrarRolagem(this)">${pilulaBase()}${pilula("pConta")}${pilulaExtra()}</div>`;
 }
 // Liga e desliga os custos extraordinários no Painel e no Relatório (padrão: fora).
 function pilulaExtra() {
@@ -1033,6 +1090,7 @@ function cartaoEssencial(txs) {
 }
 // O que cada pessoa mandou no mês primeiro paga o cartão dela; o que sobra é ajuda nas despesas da casa.
 function cartaoContribuicao(ym) {
+  if (familia()) return ""; // na Família a renda dela já entra inteira
   const linhas = TITS.filter((x) => x.tipo === "pessoa").map((x) => {
     const mandou = D.transacoes.filter((t) => t.direcao === "CREDIT" && t.categoria === catRecebe(x.nome) && mesDe(t.data) === ym).reduce((s, t) => s + t.valor, 0);
     const cartao = D.transacoes.filter((t) => conta3(t) && t.titular === x.nome && mesDe(t.data) === ym).reduce((s, t) => s + valorDevido(t), 0);
@@ -1075,7 +1133,7 @@ function cartaoInvestir(ym) {
   const pct = META_INV / 100, sal = salarioRef(ym), alvo = sal.v * pct, feito = aporteLiquido(doMes(ym));
   const ano = ym.slice(0, 4), meses = [];
   for (let m = ano + "-01"; m <= ym; m = somarMeses(m, 1)) meses.push(m);
-  const salAno = meses.reduce((s, m) => s + D.transacoes.reduce((x, t) => x + (t.direcao === "CREDIT" && t.categoria === "Salário" && mesDe(t.data) === m ? t.valor : 0), 0), 0);
+  const salAno = meses.reduce((s, m) => s + TXS().reduce((x, t) => x + (t.direcao === "CREDIT" && t.categoria === "Salário" && mesDe(t.data) === m ? t.valor : 0), 0), 0);
   const feitoAno = meses.reduce((s, m) => s + aporteLiquido(doMes(m)), 0), alvoAno = salAno * pct;
   const p = alvo > 0 ? Math.max(0, feito / alvo) : 0, cls = p >= 1 ? "verde" : p >= 0.5 ? "ouro" : "alto";
   const falta = alvo - feito;
@@ -1109,6 +1167,13 @@ function cartaoCurva(ym) {
 function verCategoria(c, sub = "", per = "") { verNoDetalhe({ tipo: "despesa", cat: c, sub, per }); }
 // Parte de pessoa (Lorena) dentro do período: cartão dela nos custos e o que ela enviou nas entradas.
 function notaPessoa(txs) {
+  if (familia()) {
+    let renda = 0, gasto = 0, prev = false;
+    for (const t of txs) if (ehVirtual(t)) { if (t.direcao === "CREDIT" && TIPO[t.categoria] === "receita") { renda += t.valor; prev = prev || !!t.previsto; } else if (t.direcao === "DEBIT") gasto += t.valor; }
+    const enviou = txs.reduce((s, t) => s + (envioDePessoa(t) ? (t.direcao === "CREDIT" ? t.valor : -t.valor) : 0), 0);
+    if (renda <= 0.005 && enviou <= 0.005) return "";
+    return `<div class="nota-pessoa"><span><i class="dot" style="background:var(--lor)"></i>Família${prev ? " (salário previsto)" : ""}</span><span>renda dela <b class="num">${brl(renda)}</b></span><span>enviou <b class="num">${brl(enviou)}</b></span><span>gastos dela <b class="num">${brl(gasto)}</b></span></div>`;
+  }
   let cartao = 0, enviou = 0;
   for (const t of txs) {
     if (compraDePessoa(t) && TIPO[t.categoria] === "despesa") cartao += t.direcao === "DEBIT" ? t.valor : -t.valor;
@@ -1312,7 +1377,7 @@ function metaLinha(t, comData, abc = "") {
   const cat = !t.categoria
     ? `<span class="mc sem">❔ a revisar</span>`
     : `<span class="mc" style="--h:${matizCat(t.categoria)}">${iconeCat(t.categoria)} <b>${esc(t.categoria)}</b>${t.subcategoria && t.subcategoria !== t.categoria ? ` › ${esc(t.subcategoria)}` : ""}${t.origem_categoria === "ia" ? ` <u>IA</u>` : ""}</span>`;
-  const resto = [nomeConta(t.conta_id), comData ? ddmm(t.data) : "", t.parcela || "", t.status === "PENDING" ? "pendente" : "", t.expurgado && !daPessoa(t) ? "expurgado" : ""].filter(Boolean).map(esc).join(" · ");
+  const resto = [nomeConta(t.conta_id), comData ? ddmm(t.data) : "", t.parcela || "", t.status === "PENDING" ? "pendente" : "", t.previsto ? "previsto" : "", t.expurgado && !daPessoa(t) ? "expurgado" : ""].filter(Boolean).map(esc).join(" · ");
   const wal = String(t.id).startsWith("wallet:") ? `<i class="abc wal" title="Avisado pelo Apple Wallet. Some quando o banco entregar o mesmo gasto">Wallet</i>` : "";
   return `<small class="meta">${dono}${cat}<span class="mo">${resto}${wal ? " " + wal : ""}${abc ? " " + abc : ""}</span></small>`;
 }
@@ -1354,7 +1419,7 @@ function periodoOk(t, per, c) {
 // (o que não entra no resumo), as compras de outras pessoas e da empresa (reembolsáveis) e as entradas
 // que pagam esses acertos (Reembolso, Transferência da pessoa).
 function comparavel(t) {
-  if (envioDePessoa(t)) return true;
+  if (envioDePessoa(t)) return !familia();
   if (tipoCod(t) === "neutro" || RECEBE.has(t.categoria) || ehExtra(t)) return false;
   if (!temDono(t)) return true;
   const d = TIT[donoDe(t)];
@@ -1378,12 +1443,12 @@ function contextoDetalhe() {
   const c = { hoje, ym, ant: somarMeses(ym, -1), q: (UI.busca || "").trim().toLowerCase(), curva: new Map() };
   // A curva é calculada sobre o período e os filtros marcados, sem contar a situação "A revisar":
   // assim, em "A revisar" + curva A, aparecem as pendentes que pesam no total.
-  const base = D.transacoes.filter((t) => passa(t, "_curva", c));
+  const base = TXS().filter((t) => passa(t, "_curva", c));
   c.curva = curvaABC(base);
   c.totSaidas = base.reduce((s, t) => s + (c.curva.has(t.id) ? t.valor : 0), 0);
   return c;
 }
-function filtrarDetalhe(sem, c = contextoDetalhe()) { return D.transacoes.filter((t) => passa(t, sem, c)); }
+function filtrarDetalhe(sem, c = contextoDetalhe()) { return TXS().filter((t) => passa(t, sem, c)); }
 // Ordem: data (padrão), maior valor ou menor valor.
 function listaDetalhe(c) {
   const ts = filtrarDetalhe(null, c), ord = UI.dOrd || "data";
@@ -1445,7 +1510,7 @@ function verNoDetalhe({ tipo = "", cat = "", sub = "", per = "" } = {}) {
   SELECAO.clear(); guardarUI(); irPara("extrato");
 }
 function itensFiltro(campo) {
-  if (campo === "pConta") return itensOrigem(D.transacoes, UI.pConta || "").map((x) => ({ ...x, n: null }));
+  if (campo === "pConta") return itensOrigem(TXS(), UI.pConta || "").map((x) => ({ ...x, n: null }));
   const c = contextoDetalhe(), pt = (a, b) => String(a).localeCompare(String(b), "pt-BR");
   const conta = (chave, ordem) => opcoesContadas(campo, c, chave, ordem);
   const total = filtrarDetalhe(campo, c).length;
@@ -1568,7 +1633,7 @@ function telaExtrato() {
     if (ord === "data" && t.data !== dia) { dia = t.data; html += `<div class="grupo"><span>${diaLongo(dia)}</span></div>`; }
     html += linhaDet(t, c.curva.get(t.id));
   }
-  const todasMarcadas = mostrar.length && mostrar.every((t) => SELECAO.has(t.id));
+  const todasMarcadas = mostrar.length && mostrar.every((t) => ehVirtual(t) || SELECAO.has(t.id));
   return `
   <input class="busca" type="search" placeholder="Buscar descrição ou valor" value="${esc(UI.busca || "")}" oninput="UI.busca=this.value;clearTimeout(window._tb);window._tb=setTimeout(()=>{const p=this.selectionStart;SELECAO.clear();render();const i=document.querySelector('.busca');i.focus();i.setSelectionRange(p,p)},250)">
   <div class="chips">
@@ -1578,7 +1643,7 @@ function telaExtrato() {
   </div>
   ${UI.dComp ? `<div class="dica-comp">Comparável: sem transferências entre contas, faturas e investimentos, e sem o que é da empresa (reembolsável); o cartão e os envios de ${esc(TITS.filter((x) => x.tipo === "pessoa").map((x) => x.nome).join(", ") || "pessoas")} contam${temExtra() ? `, nem os extraordinários (${esc([...EXTRAORDINARIAS].join(", "))} e gastos expurgados)` : ""}.</div>` : ""}
   <div class="pilulas" data-rolagem="det" onscroll="lembrarRolagem(this)">
-    ${pilula("dOrd")}${pilula("dPer")}${pilula("dCat")}${UI.dCat && UI.dCat !== "_sem" && (SUBS[UI.dCat] || []).length ? pilula("dSub") : ""}${pilula("conta")}${comDono ? pilula("dono") : ""}${pilula("dTipo")}
+    ${pilulaBase()}${pilula("dOrd")}${pilula("dPer")}${pilula("dCat")}${UI.dCat && UI.dCat !== "_sem" && (SUBS[UI.dCat] || []).length ? pilula("dSub") : ""}${pilula("conta")}${comDono ? pilula("dono") : ""}${pilula("dTipo")}
   </div>
   <div class="resumo-det"><span>${plural(txs.length, "transação", "transações")}${saidas ? ` · <button class="link num tot" onclick="abrirComposicao()">− ${brl(saidas)}</button>` : ""}${entradas ? ` · <b class="num up">+ ${brl(entradas)}</b>` : ""}${UI.dCurva && c.totSaidas && UI.dSit !== "revisar" ? ` · ${Math.round((saidas / c.totSaidas) * 100)}% das saídas` : ""}</span>
     <span>${ativos ? `<button class="link" onclick="limparFiltros()">Limpar filtros</button>` : ""}${mostrar.length ? `<button class="link" onclick="marcarTodas(${todasMarcadas ? 0 : 1})">${todasMarcadas ? "Desmarcar" : "Marcar todas"}</button>` : ""}</span></div>
@@ -1587,12 +1652,13 @@ function telaExtrato() {
   ${SELECAO.size ? `<div class="barra-sel"><span><b>${SELECAO.size}</b><i class="pal"> ${SELECAO.size === 1 ? "marcada" : "marcadas"}</i></span><button class="btn" onclick="confirmarSelecao(this)">Confirmar</button><button class="btn sec" onclick="reclassificarSelecao()">Reclassificar</button><button class="btn sec" onclick="expurgarSelecao()">${selecionadas().every((t) => t.expurgado) ? "Devolver" : "Expurgar"}</button><button class="x" aria-label="Desmarcar" onclick="SELECAO.clear();render()">✕</button></div>` : ""}`;
 }
 function linhaDet(t, curva) {
+  if (ehVirtual(t)) return `<div class="txs"><span class="caixa vazia" aria-hidden="true"></span>${corpoLinha(t, true, curva ? `<i class="abc abc-${curva}">${curva}</i>` : "")}</div>`;
   const on = SELECAO.has(t.id);
   const abc = curva ? `<i class="abc abc-${curva}">${curva}</i>` : "";
   return `<div class="txs ${on ? "on" : ""}"><button class="caixa" data-id="${esc(t.id)}" onclick="alternarSel(this.dataset.id)" aria-label="Marcar" aria-pressed="${on}">${on ? "✓" : ""}</button>${corpoLinha(t, true, abc)}</div>`;
 }
 function alternarSel(id) { SELECAO.has(id) ? SELECAO.delete(id) : SELECAO.add(id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
-function marcarTodas(on) { const ts = listaDetalhe(contextoDetalhe()).slice(0, 300); for (const t of ts) on ? SELECAO.add(t.id) : SELECAO.delete(t.id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
+function marcarTodas(on) { const ts = listaDetalhe(contextoDetalhe()).slice(0, 300).filter((t) => !ehVirtual(t)); for (const t of ts) on ? SELECAO.add(t.id) : SELECAO.delete(t.id); const y = $("app").scrollTop; render(); $("app").scrollTop = y; }
 const selecionadas = () => D.transacoes.filter((t) => SELECAO.has(t.id));
 function confirmarSelecao(b) {
   const ts = selecionadas().filter((t) => t.categoria);
@@ -1623,6 +1689,8 @@ function reclassificarSelecao() {
 let REV = null; // escolha em andamento no cartão de revisão
 let TX_ABERTA = null, APLICAR_PARECIDAS = true, SEL = { cat: null, sub: null, ess: null, dono: null, lembrar: "padrao" };
 function abrirTx(id) {
+  const v = VIRTUAIS.find((t) => t.id === id);
+  if (v) { avisar(v.previsto ? "Salário previsto: repete o último até você informar reajuste" : String(v.id).startsWith("v:gasto:") ? "Calculado: renda dela no mês menos o que ela enviou" : "Renda da visão Família: só leitura no app"); return; }
   TX_ABERTA = D.transacoes.find((t) => t.id === id); if (!TX_ABERTA) return;
   const t = TX_ABERTA;
   APLICAR_PARECIDAS = true;
@@ -2186,12 +2254,12 @@ function telaHistorico() {
   // anos completos ou até o mês atual, com comparação do mesmo período
   const hoje = hojeISO(), anoAtual = hoje.slice(0, 4), mesAtual = hoje.slice(5, 7);
   const anos = [...new Set(D.transacoes.map((t) => t.data.slice(0, 4)))].sort().reverse();
-  const doAno = (a, ateMes) => totais(D.transacoes.filter((t) => noPainel(t) && t.data.slice(0, 4) === a && (!ateMes || t.data.slice(5, 7) <= ateMes)));
+  const doAno = (a, ateMes) => totais(TXS().filter((t) => noPainel(t) && t.data.slice(0, 4) === a && (!ateMes || t.data.slice(5, 7) <= ateMes)));
   const linhasAno = anos.map((a) => { const t = doAno(a); return { a, ...t, parcial: a === anoAtual }; });
   const ytd = doAno(anoAtual, mesAtual), ytdAnt = doAno(String(+anoAtual - 1), mesAtual);
   const temAnt = ytdAnt.ent > 0 || ytdAnt.desp > 0;
   // categoria escolhida
-  const cats = [...new Set(D.transacoes.filter((t) => TIPO[t.categoria] === "despesa").map((t) => t.categoria))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const cats = [...new Set(TXS().filter((t) => TIPO[t.categoria] === "despesa").map((t) => t.categoria))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   const cat = CHIP_HIST();
   const serieCat = serie.map((m) => ({ ym: m.ym, v: cat ? m.cat.get(cat) || 0 : m.desp }));
   const maxC = Math.max(1, ...serieCat.map((x) => x.v));
@@ -2242,7 +2310,7 @@ function analisarFinancas() {
   });
   // gastos do período por estabelecimento (só despesas suas)
   const desde90 = somarDias(hojeISO(), -90), desde120 = somarMeses(atual, -4) + "-01";
-  const minhas = D.transacoes.filter((t) => ehMeu(t) && contaExtra(t) && t.direcao === "DEBIT" && TIPO[t.categoria] === "despesa");
+  const minhas = TXS().filter((t) => ehMeu(t) && contaExtra(t) && t.direcao === "DEBIT" && TIPO[t.categoria] === "despesa");
   const porLocal = new Map();
   for (const t of minhas) if (t.data >= desde90) { const k = padraoDesc(t.descricao) || t.descricao; const o = porLocal.get(k) || { k, v: 0, n: 0, cat: t.categoria }; o.v += t.valor; o.n++; porLocal.set(k, o); }
   const locais = [...porLocal.values()].sort((a, b) => b.v - a.v).slice(0, 8);
@@ -3223,7 +3291,7 @@ function sair(btn) {
 function usarExemplo() { CFG = { exemplo: true }; PUSH.estado = "?"; JOGO_VISTO = null; prepararDados(gerarExemplo()); guardarJogo(jogo()); irPara("inicio"); avisar("Modo exemplo: dados inventados"); }
 function gerarExemplo() {
   let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const cats = [["Supermercado","despesa"],["Alimentação","despesa"],["Transporte","despesa"],["Moradia","despesa"],["Contas de Casa","despesa"],["Saúde","despesa"],["Educação","despesa"],["Diversão","despesa"],["Coisas para casa","despesa"],["Vestuário","despesa"],["Presentes","despesa"],["Gatos","despesa"],["Outros","despesa"],["Salário","receita"],["Rendimentos","receita"],["Reembolso","receita"],["Benefícios","receita"],["Outras receitas","receita"],["Transferência entre contas","neutro"],["Pagamento de fatura","neutro"],["Investimentos","neutro"]].map(([nome, tipo], i) => ({ nome, tipo, ordem: i }));
+  const cats = [["Supermercado","despesa"],["Alimentação","despesa"],["Transporte","despesa"],["Moradia","despesa"],["Contas de Casa","despesa"],["Saúde","despesa"],["Educação","despesa"],["Diversão","despesa"],["Coisas para casa","despesa"],["Vestuário","despesa"],["Presentes","despesa"],["Gatos","despesa"],["Outros","despesa"],["Salário","receita"],["Rendimentos","receita"],["Reembolso","receita"],["Benefícios","receita"],["Outras receitas","receita"],["Transferência Ana","receita"],["Transferência entre contas","neutro"],["Pagamento de fatura","neutro"],["Investimentos","neutro"]].map(([nome, tipo], i) => ({ nome, tipo, ordem: i }));
   const subcategorias = [["Supermercado","Supermercado"],["Alimentação","Restaurantes"],["Alimentação","Delivery"],["Alimentação","Padaria"],["Transporte","Combustível"],["Transporte","Uber e 99"],["Contas de Casa","Energia"],["Contas de Casa","Assinaturas"],["Diversão","Cinema"],["Diversão","Viagens"],["Saúde","Farmácia"],["Vestuário","Roupas"],["Gatos","Ração"]].map(([categoria, nome]) => ({ categoria, nome }));
   const contas = [
     { id: "c6c", tipo: "BANK", subtipo: "CHECKING_ACCOUNT", nome: "Conta corrente", instituicao: "C6 Bank", saldo: 4210.55 },
@@ -3231,6 +3299,7 @@ function gerarExemplo() {
     { id: "itau", tipo: "BANK", subtipo: "CHECKING_ACCOUNT", nome: "Conta corrente", instituicao: "Itaú", saldo: 1890.1 },
     { id: "nu", tipo: "CREDIT", subtipo: "CREDIT_CARD", nome: "Nubank", instituicao: "MeuPluggy", saldo: 860.3 },
     { id: "btg", tipo: "BANK", subtipo: "CHECKING_ACCOUNT", nome: "BTG Banking", instituicao: "BTG", saldo: 950 },
+    { id: "renda-pessoa", tipo: "MANUAL", subtipo: null, nome: "Renda Ana", instituicao: "Renda", saldo: null },
   ];
   const titulares = [{ nome: "Lucas", tipo: "proprio", ordem: 0 }, { nome: "Ana", tipo: "pessoa", ordem: 50 }, { nome: "Empresa", tipo: "empresa", ordem: 90 }];
   // [descrição, categoria, subcategoria, essencial, conta, final, dono, mín, máx, chance por dia, origem]
@@ -3254,6 +3323,9 @@ function gerarExemplo() {
     }
     const dia = d.slice(8);
     if (dia === "05") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "SALARIO", valor: 14500, direcao: "CREDIT", status: "POSTED", categoria: "Salário" });
+    if (dia === "08" && i < 70) tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "PIX RECEBIDO ANA", valor: 5000, direcao: "CREDIT", status: "POSTED", categoria: "Transferência Ana", revisado_em: d + "T12:00:00Z" });
+    // Renda da Ana (visão Família) até o mês passado; o mês atual vem da projeção.
+    if (dia === "28" && mesDe(d) < mesDe(hoje)) tx.push({ id: "planilha:renda-ex" + cod, codigo: cod++, conta_id: "renda-pessoa", data: d, descricao: "REMUNERACAO/SALARIO", valor: 9200, direcao: "CREDIT", status: "POSTED", categoria: "Salário", titular: "Ana", origem_titular: "manual", revisado_em: d + "T12:00:00Z" });
     if (dia === "10") { tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "ALUGUEL", valor: 3200, direcao: "DEBIT", status: "POSTED", categoria: "Moradia" }); tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "c6c", data: d, descricao: "PAGAMENTO FATURA C6", valor: 2800, direcao: "DEBIT", status: "POSTED", categoria: "Pagamento de fatura" }); }
     if (dia === "06") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "btg", data: d, descricao: "APLICACAO CDB", valor: 1500, direcao: "DEBIT", status: "POSTED", categoria: "Investimentos", origem_categoria: "regra" });
     if (dia === "15") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "EDP ESCELSA", valor: 280 + Math.round(rnd() * 90), direcao: "DEBIT", status: "POSTED", categoria: "Contas de Casa", subcategoria: "Energia", essencial: true, origem_categoria: "regra" });
@@ -3275,7 +3347,8 @@ function gerarExemplo() {
   const fechamentos = [{ dia: somarDias(hoje, -1), enviado_em: somarDias(hoje, -1) + "T22:31:00Z", total: 6, resumo: {} }];
   const diario = []; for (let i = 1; i <= 5; i++) diario.push({ dia: somarDias(hoje, -i), zerou: true });
   return { geradoEm: new Date().toISOString(), contas, investimentos, investimentosHistorico, fechamentos, categorias: cats, subcategorias, itens: [{ id: "btg", instituicao: "BTG" }, { id: "nu", instituicao: "Nubank" }],
-    titulares, regrasTitular: [{ tipo: "cartao", valor: "2290", titular: "Ana" }], metas: [{ categoria: "Alimentação", teto: 1500 }, { categoria: "Vestuário", teto: 400 }, { categoria: "Investimentos", teto: 25 }], diario, transacoes: tx };
+    titulares, regrasTitular: [{ tipo: "cartao", valor: "2290", titular: "Ana" }], metas: [{ categoria: "Alimentação", teto: 1500 }, { categoria: "Vestuário", teto: 400 }, { categoria: "Investimentos", teto: 25 }], diario, transacoes: tx,
+    rendaPessoa: { titular: "Ana", conta: "renda-pessoa", valor: 9200, dia: 30, desde: mesDe(hoje) } };
 }
 async function exemploApi(acao, c) {
   if (acao === "dados") { D = D || gerarExemplo(); return D; }
