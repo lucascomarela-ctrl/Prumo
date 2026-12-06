@@ -540,7 +540,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-05-10";
+const VERSAO = "2026-12-06-01";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -621,16 +621,35 @@ try { CFG = JSON.parse(localStorage.getItem(CFG_KEY) || "{}") || {}; } catch (e)
 })();
 const configurado = () => CFG.exemplo || (CFG.ref && (CFG.chave || (CFG.conta && CFG.conta.refresh)));
 
+// Todo pedido tem prazo: no iPhone, um pedido feito antes de o app ir para o fundo pode ficar
+// parado para sempre ao voltar, e o app ficaria "carregando" sem fim.
+const PRAZO_LONGO = new Set(["sincronizar", "analise", "sugestoes", "importar", "historico", "push_teste"]);
 async function api(acao, corpo = {}) {
   if (CFG.exemplo) return exemploApi(acao, corpo);
-  const r = await fetch(`https://${CFG.ref}.supabase.co/functions/v1/api`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...(CFG.chave ? { "X-Prumo-Chave": CFG.chave } : { Authorization: "Bearer " + (await contaAcesso()) }) },
-    body: JSON.stringify({ acao, ...corpo }),
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
-  return j;
+  const ctl = new AbortController(), prazo = setTimeout(() => ctl.abort(), PRAZO_LONGO.has(acao) ? 120e3 : acao === "dados" && !corpo.recentes ? 60e3 : 25e3);
+  try {
+    const r = await fetch(`https://${CFG.ref}.supabase.co/functions/v1/api`, {
+      method: "POST", cache: "no-store", signal: ctl.signal,
+      headers: { "Content-Type": "application/json", ...(CFG.chave ? { "X-Prumo-Chave": CFG.chave } : { Authorization: "Bearer " + (await contaAcesso()) }) },
+      body: JSON.stringify({ acao, ...corpo }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+    return j;
+  } catch (e) {
+    if (e.name === "AbortError") throw new Error("O servidor demorou para responder");
+    throw e;
+  } finally { clearTimeout(prazo); }
+}
+// Guarda os dados no aparelho. Se passar do limite do navegador, guarda só os últimos 13 meses;
+// se nem assim couber, apaga o guardado para não abrir com dados velhos na próxima vez.
+function guardarCache(d) {
+  if (CFG.exemplo) return;
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); return; } catch (e) {}
+  try {
+    const desde = somarDias(hojeISO(), -400);
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ ...d, investimentosHistorico: [], transacoes: d.transacoes.filter((t) => t.data >= desde) }));
+  } catch (e) { try { localStorage.removeItem(CACHE_KEY); } catch (x) {} }
 }
 
 /* ============================ conta única ============================ */
@@ -673,7 +692,7 @@ async function contaEntrou(sessao, ref) {
   try {
     const d = await api("dados", { meses: 36 });
     gravarCfg();
-    prepararDados(d); try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
+    prepararDados(d); d.completoEm = d.geradoEm; guardarCache(d);
     avisar("Conectado"); irPara("inicio"); registrarDia();
   } catch (e) { CFG = antes; throw e; }
 }
@@ -985,22 +1004,53 @@ function casarCom(valor, pend) {
   return null;
 }
 
+// Atualiza em duas etapas: primeiro só o recente (últimos 45 dias e o que chegou nos últimos 10),
+// que é rápido e traz os lançamentos novos para validar; depois, se a última carga completa tiver
+// mais de 30 minutos, os 36 meses em segundo plano. Só a chamada mais nova aplica o resultado.
+const ATU = { n: 0, carregando: false, erro: null };
+const ultimaCompleta = () => (D && D.completoEm ? Date.parse(D.completoEm) : 0);
+function juntarRecentes(r) {
+  const p = r.parcial, ids = new Set(r.transacoes.map((t) => t.id));
+  // Tira do que já está no aparelho tudo o que cai na janela do servidor (inclusive o que sumiu lá,
+  // como avisos do Wallet já conciliados) e põe a versão nova.
+  const fica = (t) => !ids.has(t.id) && !(t.data >= p.data || (t.criado_em || "") >= p.criado);
+  const { parcial, ...resto } = r;
+  return { ...D, ...resto, investimentosHistorico: D.investimentosHistorico || [], completoEm: D.completoEm,
+    transacoes: D.transacoes.filter(fica).concat(r.transacoes), renda: (D.renda || []).filter(fica) };
+}
 async function atualizar(sincronizar = false) {
   if (!configurado()) return;
+  const n = ++ATU.n, vale = () => n === ATU.n;
   const b = $("bSync").firstElementChild; b && b.classList.add("girando");
+  ATU.carregando = true; ATU.erro = null;
+  if (UI.aba === "fechamento") render();
   try {
     await ENVIO.p; // espera o que ainda está sendo gravado, para não trazer dados velhos
     if (sincronizar) { await api("sincronizar"); }
-    const d = await api("dados", { meses: 36 });
-    prepararDados(d);
-    if (!CFG.exemplo) try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
+    let completa = !D;
+    if (D && !CFG.exemplo) {
+      const r = await api("dados", { recentes: true, meses: 36 });
+      if (!vale()) return;
+      if (r.parcial) { const d = juntarRecentes(r); prepararDados(d); guardarCache(d); }
+      else { prepararDados(r); r.completoEm = r.geradoEm; guardarCache(r); }
+      ATU.carregando = false;
+      registrarDia(); render(); conferirConquistas(); prontoSplash();
+      completa = !!r.parcial && (sincronizar || Date.now() - ultimaCompleta() > 30 * 60e3);
+    }
+    if (completa) {
+      const d = await api("dados", { meses: 36 });
+      if (!vale()) return;
+      prepararDados(d); d.completoEm = d.geradoEm; guardarCache(d);
+      registrarDia(); render(); conferirConquistas();
+    }
     if (sincronizar) avisar("Atualizado");
-    registrarDia();
-    render();
-    conferirConquistas();
   } catch (e) {
-    avisar(e.message === "Failed to fetch" ? "Sem conexão com o servidor" : e.message);
-  } finally { b && b.classList.remove("girando"); marcarEnvio(); prontoSplash(); }
+    if (!vale()) return;
+    ATU.erro = e.message === "Failed to fetch" ? "Sem conexão com o servidor" : e.message;
+    avisar(ATU.erro);
+  } finally {
+    if (vale()) { ATU.carregando = false; b && b.classList.remove("girando"); marcarEnvio(); prontoSplash(); if (UI.aba === "fechamento") render(); }
+  }
 }
 
 /* ============================ fila de revisão ============================ */
@@ -3042,6 +3092,8 @@ function telaFechamento() {
   const ts = novosParaValidar().sort((a, b) => (chegouEm(b) || "").localeCompare(chegouEm(a) || "") || (a.data < b.data ? 1 : -1));
   const ult = (D.fechamentos || [])[0];
   const topo = `<button class="voltar" onclick="irPara('inicio')">${ic("esq", 18)} Painel</button>`;
+  if (!ts.length && ATU.carregando) return topo + falaPrumi("dorme", "Buscando os lançamentos novos no servidor…");
+  if (!ts.length && ATU.erro) return topo + falaPrumi("preoc", `Não consegui buscar os lançamentos novos agora (${esc(ATU.erro)}). Toque em atualizar, no alto, para tentar de novo.`);
   if (!ts.length) return topo + falaPrumi("feliz", "Nada esperando validação. Os lançamentos novos aparecem aqui com a minha pré-classificação, e o alerta chega por volta das 19h30.") +
     (ult ? `<div class="sub" style="text-align:center">Último fechamento: ${esc(diaLongo(ult.dia))}, ${plural(ult.total, "lançamento", "lançamentos")}.</div>` : "");
   const dias = new Map();
@@ -3467,7 +3519,7 @@ async function salvarCfg(btn) {
   try {
     const d = await api("dados", { meses: 36 });
     localStorage.setItem(CFG_KEY, JSON.stringify(CFG));
-    prepararDados(d); try { localStorage.setItem(CACHE_KEY, JSON.stringify(d)); } catch (e) {}
+    prepararDados(d); d.completoEm = d.geradoEm; guardarCache(d);
     avisar("Conectado"); irPara("inicio"); registrarDia();
   } catch (e) { CFG = antes; btn.disabled = false; avisar(e.message === "Failed to fetch" ? "Não achei o servidor. Confira o código do projeto." : e.message); }
 }
@@ -3572,12 +3624,19 @@ if (D && configurado() && !CFG.exemplo) { setTimeout(() => { if (!SPLASH.fechado
 })();
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
   navigator.serviceWorker.register("sw.js").then(conferirPush, conferirPush);
-  navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.tela === "fechamento" && D) irPara("fechamento"); });
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (!(e.data && e.data.tela === "fechamento") || !D) return;
+    irPara("fechamento");
+    if (configurado() && !CFG.exemplo) atualizar(); // veio pela notificação: busca já o que chegou
+  });
 } else conferirPush();
 montarSplash();
 render();
 if (configurado() && !CFG.exemplo) atualizar(); else prontoSplash();
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && configurado() && !CFG.exemplo && D && Date.now() - Date.parse(D.geradoEm) > 10 * 60e3) atualizar(); });
+// Ao voltar para o app (inclusive restaurado da memória pelo iPhone), busca o recente se passou de 1 minuto.
+function aoVoltar() { if (document.visibilityState === "visible" && configurado() && !CFG.exemplo && D && (ATU.erro || Date.now() - Date.parse(D.geradoEm) > 60e3)) atualizar(); }
+document.addEventListener("visibilitychange", aoVoltar);
+window.addEventListener("pageshow", (e) => { if (e.persisted) aoVoltar(); });
 </script>
 </body>
 </html>
