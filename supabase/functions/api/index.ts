@@ -1,6 +1,7 @@
 // API do app de celular. Uma rota só, com a ação no corpo:
 //
 //   POST /functions/v1/api  { "acao": "dados", "meses": 13 }
+//   POST /functions/v1/api  { "acao": "dados", "recentes": true }  -> só os últimos 45 dias e o que chegou nos últimos 10
 //   POST /functions/v1/api  { "acao": "categoria", "id": "...", "categoria": "Mercado", "regra": true }
 //   POST /functions/v1/api  { "acao": "titular", "id": "...", "titular": "Empresa", "regra": "padrao" | "cartao" | null }
 //   POST /functions/v1/api  { "acao": "cartao", "final": "1234", "titular": "Empresa" }
@@ -124,6 +125,11 @@ async function executar(c: any, chaveOk = true) {
 
     case "dados": {
       const meses = Math.min(Math.max(Number(c.meses) || 13, 1), 36);
+      // Carga rápida ao abrir: lançamentos dos últimos 45 dias e tudo o que chegou nos últimos 10.
+      if (c.recentes === true) {
+        const hoje = hojeBrasilia();
+        return await dadosDoApp(sb, somarDias(hoje, -31 * meses), { data: somarDias(hoje, -45), criado: somarDias(hoje, -10) });
+      }
       return await dadosDoApp(sb, somarDias(hojeBrasilia(), -31 * meses));
     }
 

@@ -595,7 +595,9 @@ export async function corrigirCategoria(
 
 // Tudo o que o app precisa para montar as telas. O app calcula os painéis no aparelho,
 // então novas visões não exigem mudar o servidor.
-export async function dadosDoApp(sb: SupabaseClient, desde: string) {
+// `recentes`: carga rápida para abrir o app (só as transações com data ou chegada a partir de
+// `recentes.data` / `recentes.criado`, sem o histórico dos investimentos). O app junta com o que já tem.
+export async function dadosDoApp(sb: SupabaseClient, desde: string, recentes?: { data: string; criado: string }) {
   const [contas, investimentos, categorias, itens, subcategorias, titulares, regrasTitular, metas, diario, invHist, fechamentos, renda] = await Promise.all([
     sb.from("contas").select("id, tipo, subtipo, nome, instituicao, saldo, atualizado_em"),
     sb.from("investimentos").select("id, item_id, nome, tipo, saldo, dados, atualizado_em"),
@@ -606,7 +608,9 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string) {
     sb.from("regras_titular").select("tipo, valor, titular"),
     sb.from("metas").select("categoria, teto"),
     sb.from("diario").select("dia, zerou").gte("dia", desde).order("dia"),
-    sb.from("investimentos_historico").select("investimento_id, dia, saldo").gte("dia", desde).order("dia").limit(20000),
+    recentes
+      ? Promise.resolve({ data: [], error: null })
+      : sb.from("investimentos_historico").select("investimento_id, dia, saldo").gte("dia", desde).order("dia").limit(20000),
     sb.from("fechamentos").select("dia, enviado_em, total, resumo").order("dia", { ascending: false }).limit(14),
     sb.from("config").select("valor").eq("chave", "renda_pessoa").maybeSingle(),
   ]);
@@ -614,11 +618,12 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string) {
   // O PostgREST devolve no máximo 1000 linhas por página.
   const transacoes: unknown[] = [];
   for (let de = 0; de < 50000; de += 1000) {
+    let q = sb
+      .from("transacoes")
+      .select("id, codigo, conta_id, data, descricao, valor, direcao, status, categoria, subcategoria, essencial, grupo, origem_categoria, parcela, final_cartao, titular, origem_titular, acertado_em, revisado_em, expurgado, criado_em");
+    q = recentes ? q.or(`data.gte.${recentes.data},criado_em.gte.${recentes.criado}`) : q.gte("data", desde);
     const pagina = verificar(
-      await sb
-        .from("transacoes")
-        .select("id, codigo, conta_id, data, descricao, valor, direcao, status, categoria, subcategoria, essencial, grupo, origem_categoria, parcela, final_cartao, titular, origem_titular, acertado_em, revisado_em, expurgado, criado_em")
-        .gte("data", desde)
+      await q
         .order("data", { ascending: false })
         .order("codigo", { ascending: false })
         .range(de, de + 999),
@@ -630,6 +635,7 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string) {
 
   return {
     geradoEm: new Date().toISOString(),
+    ...(recentes ? { parcial: recentes } : {}),
     contas: verificar(contas, "listar contas"),
     investimentos: verificar(investimentos, "listar investimentos"),
     categorias: verificar(categorias, "listar categorias"),
