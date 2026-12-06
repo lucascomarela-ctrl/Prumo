@@ -540,7 +540,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-06-01";
+const VERSAO = "2026-12-06-02";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -626,7 +626,7 @@ const configurado = () => CFG.exemplo || (CFG.ref && (CFG.chave || (CFG.conta &&
 const PRAZO_LONGO = new Set(["sincronizar", "analise", "sugestoes", "importar", "historico", "push_teste"]);
 async function api(acao, corpo = {}) {
   if (CFG.exemplo) return exemploApi(acao, corpo);
-  const ctl = new AbortController(), prazo = setTimeout(() => ctl.abort(), PRAZO_LONGO.has(acao) ? 120e3 : acao === "dados" && !corpo.recentes ? 60e3 : 25e3);
+  const ctl = new AbortController(), prazo = setTimeout(() => ctl.abort(), PRAZO_LONGO.has(acao) ? 120e3 : acao === "dados" ? 60e3 : 25e3);
   try {
     const r = await fetch(`https://${CFG.ref}.supabase.co/functions/v1/api`, {
       method: "POST", cache: "no-store", signal: ctl.signal,
