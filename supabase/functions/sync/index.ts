@@ -5,6 +5,7 @@
 // POST /functions/v1/sync {"acao":"categorizar"} -> só dono e categoria das pendentes
 // POST /functions/v1/sync {"acao":"fechamento"}  -> alerta do fechamento do dia no celular (1 por dia)
 // POST /functions/v1/sync {"acao":"atualizar_bancos"} -> pede aos bancos dados novos (chegam minutos depois)
+// POST /functions/v1/sync {"acao":"sumidas","dias":60,"aplicar":false} -> confere (ou limpa) pendentes que a Pluggy recriou com outro id
 //
 // Também é chamada pelo agendador do próprio banco (pg_cron), com o cabeçalho X-Prumo-Cron
 // igual ao token guardado na tabela config (gerado no banco, nunca no repositório).
@@ -12,7 +13,7 @@
 // Exige o cabeçalho X-Prumo-Segredo. Chamado pelo GitHub Actions.
 
 import { fechamentoDoDia } from "../_shared/push.ts";
-import { atribuirTitulares, banco, pedirAtualizacoes, categorizarPendentes, completarEtiquetas, env, json, pluggy, pluggyConfigurada, segredoValido, sincronizarTudo } from "../_shared/servico.ts";
+import { atribuirTitulares, banco, pedirAtualizacoes, categorizarPendentes, completarEtiquetas, env, json, pluggy, pluggyConfigurada, revisarSumidas, segredoValido, sincronizarTudo } from "../_shared/servico.ts";
 
 const EVENTOS_PLUGGY = [
   "item/created",
@@ -77,6 +78,10 @@ Deno.serve(async (req) => {
   try {
     if (corpo?.acao === "configurar") return json(await configurar());
     if (corpo?.acao === "atualizar_bancos") return json({ pedidos: await pedirAtualizacoes(banco()) });
+    if (corpo?.acao === "sumidas") {
+      const dias = Math.min(Math.max(Number(corpo?.dias) || 60, 5), 180);
+      return json({ dias, aplicar: corpo?.aplicar === true, contas: await revisarSumidas(banco(), dias, corpo?.aplicar === true) });
+    }
     if (corpo?.acao === "fechamento") return json(await fechamentoDoDia(banco(), corpo?.forcar === true));
     // Só dono e categoria, sem buscar nada na Pluggy: para zerar pendentes na hora.
     if (corpo?.acao === "categorizar") { const sb = banco(); const titulares = await atribuirTitulares(sb); const categorizacao = await categorizarPendentes(sb); return json({ titulares, categorizacao, etiquetas: await completarEtiquetas(sb, categorizacao.ia < 100 ? 400 : 100) }); }

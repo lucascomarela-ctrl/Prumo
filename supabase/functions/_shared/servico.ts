@@ -11,6 +11,7 @@ import { hojeBrasilia } from "./datas.ts";
 import { filtrarDuplicadas, type TxComparavel } from "./duplicadas.ts";
 import { conciliar as conciliarCom, escolherConta, lerValor, repetidosWallet } from "./wallet.ts";
 import { nomeCurtoConta, type ContaFechamento } from "./fechamento.ts";
+import { CAMPOS_MARCAS, casarSumidas, marcasParaPassar, sumidasDaJanela, type Marcas, type TxSumida } from "./sumidas.ts";
 
 export function env(nome: string, obrigatoria = true): string {
   const v = Deno.env.get(nome) ?? "";
@@ -169,6 +170,7 @@ async function semRepetirContaAntiga(sb: SupabaseClient, contaId: string, itemId
 export async function sincronizarItem(sb: SupabaseClient, p: Pluggy, itemId: string, dias = 10) {
   const contas = await atualizarItem(sb, p, itemId);
   let total = 0;
+  const sumidas: Array<{ sumidas: number; ignorado?: string }> = [];
   const ultimas: Array<{ conta: string; recebidas: number; maisRecente: string | null }> = [];
   for (const c of contas) {
     const { count } = await sb.from("transacoes").select("id", { count: "exact", head: true }).eq("conta_id", c.id);
@@ -180,9 +182,127 @@ export async function sincronizarItem(sb: SupabaseClient, p: Pluggy, itemId: str
     ultimas.push({ conta: `${c.type === "CREDIT" ? "cartão" : "conta"} ${c.marketingName || c.name}`.slice(0, 40), recebidas: txs.length, maisRecente: txs.reduce((m, t) => (t.date > m ? t.date : m), "").slice(0, 16) || null });
     if (nova && txs.length) txs = await semRepetirContaAntiga(sb, c.id, itemId, txs, de);
     total += await gravarTransacoes(sb, txs);
+    if (!nova) sumidas.push(await guardarSumidasDaConta(sb, c.id, txs, de));
   }
+  const reaproveitadas = await reaproveitarMarcas(sb, contas.map((c) => c.id));
   const it = ultimoItem.get(itemId);
-  return { itemId, banco: it?.banco ?? null, contas: contas.length, transacoes: total, status: it?.status ?? null, execucao: it?.executionStatus ?? null, bancoAtualizouEm: it?.lastUpdatedAt ?? null, ultimas };
+  const nSumidas = sumidas.reduce((n, x) => n + x.sumidas, 0);
+  return { itemId, banco: it?.banco ?? null, contas: contas.length, transacoes: total, sumidas: nSumidas, reaproveitadas, status: it?.status ?? null, execucao: it?.executionStatus ?? null, bancoAtualizouEm: it?.lastUpdatedAt ?? null, ultimas };
+}
+
+// ---------- Lançamentos que somem e voltam com outro id ----------
+// O C6 apaga a compra pendente e a recria com id novo. O que a Pluggy não entrega mais sai de
+// transacoes, mas fica guardado em transacoes_sumidas com as marcas do Lucas, e a revisão passa
+// para o lançamento novo equivalente (reaproveitarMarcas). Ver sumidas.ts.
+
+const COLS_SUMIDA = `id, conta_id, data, valor, direcao, descricao, status, ${CAMPOS_MARCAS}`;
+type LinhaSumida = TxSumida & Marcas & Record<string, unknown>;
+
+// Guarda e tira de transacoes os lançamentos dados. Nunca mexe em Wallet e planilha.
+export async function guardarSumidas(sb: SupabaseClient, linhas: LinhaSumida[], motivo: string): Promise<number> {
+  const ls = linhas.filter((l) => !l.id.startsWith("wallet:") && !l.id.startsWith("planilha:"));
+  if (!ls.length) return 0;
+  const agora = new Date().toISOString();
+  const marcas = (l: LinhaSumida) => Object.fromEntries(CAMPOS_MARCAS.split(", ").map((k) => [k, l[k] ?? null]));
+  for (let i = 0; i < ls.length; i += 200) {
+    const lote = ls.slice(i, i + 200);
+    verificar(
+      await sb.from("transacoes_sumidas").upsert(lote.map((l) => ({
+        id: l.id, conta_id: l.conta_id, data: l.data, valor: l.valor, direcao: l.direcao, descricao: l.descricao, status: l.status ?? null,
+        marcas: marcas(l), linha: l, motivo, sumiu_em: agora, passou_para: null, passou_em: null,
+      }))),
+      "guardar lançamentos sumidos",
+    );
+    verificar(await sb.from("transacoes").delete().in("id", lote.map((l) => l.id)).not("id", "like", "wallet:%").not("id", "like", "planilha:%"), "tirar lançamentos sumidos");
+  }
+  return ls.length;
+}
+
+// Webhook transactions/deleted: guarda antes de apagar, pelo mesmo caminho.
+export async function guardarSumidasPorId(sb: SupabaseClient, ids: string[], motivo: string): Promise<number> {
+  if (!ids.length) return 0;
+  const linhas = verificar(await sb.from("transacoes").select("*").in("id", ids), "ler lançamentos apagados na Pluggy") as LinhaSumida[];
+  return guardarSumidas(sb, linhas, motivo);
+}
+
+// Pendentes da conta, na janela pedida à Pluggy, que a Pluggy não entregou mais.
+async function guardarSumidasDaConta(sb: SupabaseClient, contaId: string, txs: PluggyTransacao[], de: string, aplicar = true) {
+  if (!txs.length) return { sumidas: 0, ignorado: "a Pluggy não entregou nada nesta conta" };
+  const noBanco = verificar(
+    await sb.from("transacoes").select("*").eq("conta_id", contaId).eq("status", "PENDING").gte("data", de).limit(5000),
+    "ler pendentes da conta",
+  ) as LinhaSumida[];
+  const sumidas = sumidasDaJanela(noBanco, new Set(txs.map((t) => t.id)), de);
+  // Trava de segurança: se sumir quase tudo, é mais provável a Pluggy ter falhado do que o banco ter apagado.
+  if (sumidas.length > 5 && sumidas.length > txs.length) {
+    console.error(`Conta ${contaId}: ${sumidas.length} pendentes sumiram e só ${txs.length} vieram; nada foi tirado`);
+    return { sumidas: 0, ignorado: `${sumidas.length} sumiram e só ${txs.length} vieram` };
+  }
+  return { sumidas: aplicar ? await guardarSumidas(sb, sumidas, "sumiu da Pluggy") : sumidas.length };
+}
+
+// Passa categoria, dono e revisão dos sumidos (dos últimos 90 dias, ainda sem destino) para os
+// lançamentos novos equivalentes que ainda não foram conferidos.
+export async function reaproveitarMarcas(sb: SupabaseClient, contaIds: string[], aplicar = true): Promise<number> {
+  if (!contaIds.length) return 0;
+  const limite = new Date(Date.now() - 90 * 86400000).toISOString();
+  verificar(await sb.from("transacoes_sumidas").delete().lt("sumiu_em", limite), "limpar sumidos antigos");
+  const sumidas = verificar(
+    await sb.from("transacoes_sumidas").select("id, conta_id, data, valor, direcao, descricao, marcas").in("conta_id", contaIds).is("passou_para", null).order("data").limit(2000),
+    "ler sumidos",
+  ) as Array<TxSumida & { marcas: Marcas }>;
+  if (!sumidas.length) return 0;
+  const de = new Date(Date.parse(sumidas[0].data + "T12:00:00Z") - 2 * 86400000).toISOString().slice(0, 10);
+  const ate = new Date(Date.parse(sumidas[sumidas.length - 1].data + "T12:00:00Z") + 6 * 86400000).toISOString().slice(0, 10);
+  const atuais = verificar(
+    await sb.from("transacoes").select(`id, conta_id, data, valor, direcao, descricao, ${CAMPOS_MARCAS}`).in("conta_id", contaIds).is("revisado_em", null).gte("data", de).lte("data", ate).limit(5000),
+    "ler lançamentos atuais",
+  ) as Array<TxSumida & Marcas>;
+  const porId = new Map(atuais.map((a) => [a.id, a]));
+  const sumPorId = new Map(sumidas.map((x) => [x.id, x]));
+  const pares = casarSumidas(sumidas, atuais);
+  if (!aplicar) return pares.length;
+  const agora = new Date().toISOString();
+  for (const p of pares) {
+    const campos = marcasParaPassar(sumPorId.get(p.sumida)!.marcas ?? {}, porId.get(p.atual)!);
+    if (Object.keys(campos).length) verificar(await sb.from("transacoes").update(campos).eq("id", p.atual), "passar marcas do lançamento sumido");
+    verificar(await sb.from("transacoes_sumidas").update({ passou_para: p.atual, passou_em: agora }).eq("id", p.sumida), "anotar destino do sumido");
+  }
+  return pares.length;
+}
+
+// Conferência (e limpeza única) numa janela maior que a da sincronização. Só números na resposta.
+export async function revisarSumidas(sb: SupabaseClient, diasJanela: number, aplicar: boolean) {
+  const r: unknown[] = [];
+  if (!pluggyConfigurada()) return r;
+  const p = pluggy();
+  const de = new Date(Date.now() - diasJanela * 86400000).toISOString().slice(0, 10);
+  for (const itemId of itensConfigurados()) {
+    try {
+      const contas = await p.contas(itemId);
+      for (const c of contas) {
+        const txs = await p.transacoesDesde(c.id, de);
+        const noBanco = verificar(await sb.from("transacoes").select(`id, conta_id, data, valor, direcao, descricao, status, ${CAMPOS_MARCAS}`).eq("conta_id", c.id).gte("data", de).limit(5000), "ler a conta") as Array<TxSumida & Marcas>;
+        const somem = sumidasDaJanela(noBanco, new Set(txs.map((t) => t.id)), de);
+        const idsSomem = new Set(somem.map((t) => t.id));
+        const pares = casarSumidas(somem, noBanco.filter((t) => !idsSomem.has(t.id) && !t.revisado_em));
+        const conferidas = new Set(somem.filter((t) => t.revisado_em).map((t) => t.id));
+        const g = await guardarSumidasDaConta(sb, c.id, txs, de, aplicar);
+        r.push({
+          conta: `${c.type === "CREDIT" ? "cartão" : "conta"} ${c.marketingName || c.name}`.trim().slice(0, 40),
+          pluggy: txs.length, noBanco: noBanco.length, pendentesNoBanco: noBanco.filter((t) => t.status === "PENDING").length,
+          sumidas: somem.length, sumidasConferidas: conferidas.size, casam: pares.length, casamConferidas: pares.filter((x) => conferidas.has(x.sumida)).length,
+          postadasQueSumiram: noBanco.filter((t) => t.status !== "PENDING" && !t.id.includes(":") && t.data > de && !txs.some((x) => x.id === t.id)).length,
+          tiradas: aplicar ? g.sumidas : 0, ignorado: g.ignorado ?? null,
+        });
+      }
+      const casam = await reaproveitarMarcas(sb, contas.map((c) => c.id), aplicar);
+      r.push({ itemId, reaproveitadas: casam });
+    } catch (e) {
+      r.push({ itemId, erro: String(e).slice(0, 200) });
+    }
+  }
+  return r;
 }
 
 // ---------- Extratos importados (OFX/CSV) ----------

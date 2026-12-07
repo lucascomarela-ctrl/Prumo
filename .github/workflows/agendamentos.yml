@@ -15,7 +15,7 @@ on:
       tarefa:
         description: "O que rodar"
         type: choice
-        options: [sincronizar, atualizar_bancos, categorizar, fechamento, configurar]
+        options: [sincronizar, atualizar_bancos, categorizar, fechamento, configurar, sumidas_conferir, sumidas_limpar]
         default: sincronizar
 
 jobs:
@@ -52,6 +52,8 @@ jobs:
           }
           case "$TAREFA" in
             configurar) chamar '{"acao":"configurar"}' ;;
+            sumidas_conferir) chamar '{"acao":"sumidas","dias":60}' ;;
+            sumidas_limpar) chamar '{"acao":"sumidas","dias":60,"aplicar":true}' ;;
             atualizar_bancos) chamar '{"acao":"atualizar_bancos"}' ;;
             categorizar) categorizar ;;
             fechamento)
