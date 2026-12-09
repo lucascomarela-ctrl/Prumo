@@ -82,6 +82,21 @@ Deno.serve(async (req) => {
       const dias = Math.min(Math.max(Number(corpo?.dias) || 60, 5), 180);
       return json({ dias, aplicar: corpo?.aplicar === true, contas: await revisarSumidas(banco(), dias, corpo?.aplicar === true) });
     }
+    // Diagnóstico da revisão: só contagens por hora (Brasília), sem descrições nem valores.
+    if (corpo?.acao === "diagnostico_revisao") {
+      const sb = banco();
+      const desde = new Date(Date.now() - 4 * 86400000).toISOString();
+      const hora = (iso: string) => new Date(Date.parse(iso) - 3 * 3600e3).toISOString().slice(5, 13).replace("T", " ") + "h";
+      const contar = (lista: string[]) => lista.reduce((m: Record<string, number>, k) => ((m[k] = (m[k] ?? 0) + 1), m), {});
+      const { data: uso } = await sb.from("uso").select("em, evento").gte("em", desde).order("em").limit(5000);
+      const { data: rev } = await sb.from("transacoes").select("revisado_em").gte("revisado_em", desde).limit(5000);
+      const { data: novos } = await sb.from("transacoes").select("criado_em, revisado_em, origem_categoria").gte("criado_em", desde).not("id", "like", "planilha:%").limit(5000);
+      return json({
+        uso: contar((uso ?? []).filter((u: { evento: string }) => u.evento !== "tela" && u.evento !== "filtro").map((u: { em: string; evento: string }) => `${hora(u.em)} ${u.evento}`)),
+        revisadas: contar((rev ?? []).map((r: { revisado_em: string }) => hora(r.revisado_em))),
+        novos: { total: novos?.length ?? 0, semRevisao: (novos ?? []).filter((t: { revisado_em: string | null }) => !t.revisado_em).length },
+      });
+    }
     if (corpo?.acao === "fechamento") return json(await fechamentoDoDia(banco(), corpo?.forcar === true));
     // Só dono e categoria, sem buscar nada na Pluggy: para zerar pendentes na hora.
     if (corpo?.acao === "categorizar") { const sb = banco(); const titulares = await atribuirTitulares(sb); const categorizacao = await categorizarPendentes(sb); return json({ titulares, categorizacao, etiquetas: await completarEtiquetas(sb, categorizacao.ia < 100 ? 400 : 100) }); }
