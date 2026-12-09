@@ -52,7 +52,7 @@ export interface LancWallet { id: string; conta_id: string; data: string; valor:
 export interface CandidataBanco extends LancWallet { }
 
 const palavras = (s: string) => new Set(normalizar(s).replace(/[^a-z0-9 ]/g, " ").split(" ").filter((p) => p.length >= 3));
-function parecido(a: string, b: string): number {
+export function parecido(a: string, b: string): number {
   const x = palavras(a), y = palavras(b);
   if (!x.size || !y.size) return 0;
   let n = 0;

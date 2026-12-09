@@ -8,8 +8,10 @@ import {
   categorizarPendentes,
   conciliarWallet,
   gravarTransacoes,
+  guardarSumidasPorId,
   json,
   pluggy,
+  reaproveitarMarcas,
   segredoValido,
 } from "../_shared/servico.ts";
 
@@ -53,6 +55,8 @@ async function processar(ev: Evento) {
         const txs = await p.paginar(link);
         const n = await gravarTransacoes(sb, txs);
         console.log(`transactions/created: ${n} transações gravadas`);
+        // Pendente recriada com outro id: o novo herda a categoria, o dono e a revisão do antigo.
+        await reaproveitarMarcas(sb, [...new Set(txs.map((t: PluggyTransacao) => t.accountId))]).catch((e) => console.error("reaproveitar marcas", String(e)));
         await conciliarWallet(sb).catch((e) => console.error("conciliar wallet", String(e)));
         await categorizarPendentes(sb);
       }
@@ -69,7 +73,8 @@ async function processar(ev: Evento) {
 
     case "transactions/deleted": {
       if (ev.transactionIds?.length) {
-        await sb.from("transacoes").delete().in("id", ev.transactionIds);
+        // Guarda com as marcas antes de tirar, para passar ao lançamento que a Pluggy criar no lugar.
+        await guardarSumidasPorId(sb, ev.transactionIds, "apagada na Pluggy");
       }
       break;
     }
