@@ -540,7 +540,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-06-02";
+const VERSAO = "2026-12-09-01";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -624,17 +624,19 @@ const configurado = () => CFG.exemplo || (CFG.ref && (CFG.chave || (CFG.conta &&
 // Todo pedido tem prazo: no iPhone, um pedido feito antes de o app ir para o fundo pode ficar
 // parado para sempre ao voltar, e o app ficaria "carregando" sem fim.
 const PRAZO_LONGO = new Set(["sincronizar", "analise", "sugestoes", "importar", "historico", "push_teste"]);
-async function api(acao, corpo = {}) {
+async function api(acao, corpo = {}, gravacao = false) {
   if (CFG.exemplo) return exemploApi(acao, corpo);
   const ctl = new AbortController(), prazo = setTimeout(() => ctl.abort(), PRAZO_LONGO.has(acao) ? 120e3 : acao === "dados" ? 60e3 : 25e3);
   try {
+    const body = JSON.stringify({ acao, ...corpo });
     const r = await fetch(`https://${CFG.ref}.supabase.co/functions/v1/api`, {
-      method: "POST", cache: "no-store", signal: ctl.signal,
+      // keepalive: a gravação segue mesmo se o iPhone mandar o app para o fundo logo depois do toque.
+      method: "POST", cache: "no-store", signal: ctl.signal, keepalive: gravacao && body.length < 60000,
       headers: { "Content-Type": "application/json", ...(CFG.chave ? { "X-Prumo-Chave": CFG.chave } : { Authorization: "Bearer " + (await contaAcesso()) }) },
-      body: JSON.stringify({ acao, ...corpo }),
+      body,
     });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+    if (!r.ok) { const e = new Error(j.erro || `Erro ${r.status}`); e.recusado = r.status === 400; throw e; }
     return j;
   } catch (e) {
     if (e.name === "AbortError") throw new Error("O servidor demorou para responder");
@@ -785,6 +787,7 @@ function decodificarHtml(s) {
 }
 function prepararDados(d) {
   D = d;
+  reaplicarFila(d);
   // Alguns bancos mandam o texto com entidades HTML ("&amp;amp;"): decodifica uma vez aqui.
   for (const t of d.transacoes || []) if (t.descricao && t.descricao.includes("&")) t.descricao = decodificarHtml(t.descricao);
   TIPO = Object.fromEntries((d.categorias || []).map((c) => [c.nome, c.tipo]));
@@ -1025,7 +1028,7 @@ async function atualizar(sincronizar = false) {
   ATU.carregando = true; ATU.erro = null;
   if (UI.aba === "fechamento") render();
   try {
-    await ENVIO.p; // espera o que ainda está sendo gravado, para não trazer dados velhos
+    await descarregarFila(); // manda o que está na fila antes, para não trazer dados velhos
     if (sincronizar) { await api("sincronizar"); }
     let completa = !D;
     if (D && !CFG.exemplo) {
@@ -2096,19 +2099,66 @@ function escolherCat(c) {
 }
 // Gravação em segundo plano: a tela muda na hora e os pedidos vão ao servidor em fila, na ordem.
 // Se algum falhar, o app avisa e recarrega do servidor para não ficar diferente do banco.
-const ENVIO = { p: Promise.resolve(), pend: 0 };
+// Fila de gravação guardada no aparelho (07/12/2026): cada conferência entra na fila do localStorage
+// antes de ir ao servidor e só sai de lá quando o servidor confirma. Se o iPhone suspender o app, a
+// rede cair ou o app recarregar, a fila continua e é mandada na próxima abertura ou volta ao app;
+// enquanto isso, os dados que chegam do servidor recebem por cima o que ainda está na fila (reaplicarFila).
+const FILA_KEY = "prumo-fila-v1";
+const ENVIO = { p: Promise.resolve(), rodando: false, t: 0, avisou: false };
+const filaGuardada = () => { try { const f = JSON.parse(localStorage.getItem(FILA_KEY) || "[]"); return Array.isArray(f) ? f : []; } catch (e) { return []; } };
+const gravarFila = (f) => { try { localStorage.setItem(FILA_KEY, JSON.stringify(f)); } catch (e) {} };
 function enviar(acao, corpo) {
-  ENVIO.pend++; marcarEnvio();
-  ENVIO.p = ENVIO.p.then(() => api(acao, corpo)).catch((e) => {
-    avisar(`Não consegui salvar (${e.message === "Failed to fetch" ? "sem conexão" : e.message}). Recarregando.`);
-    ENVIO.falhou = true;
-  }).finally(() => {
-    ENVIO.pend--; marcarEnvio();
-    if (!ENVIO.pend && ENVIO.falhou) { ENVIO.falhou = false; atualizar(); }
-  });
+  if (CFG.exemplo) { api(acao, corpo).catch(() => {}); return; }
+  const f = filaGuardada();
+  f.push({ k: Date.now() + "-" + Math.random().toString(36).slice(2, 8), acao, corpo, em: new Date().toISOString() });
+  gravarFila(f);
+  descarregarFila();
 }
-function marcarEnvio() { const b = $("bSync") && $("bSync").firstElementChild; if (b) b.classList.toggle("girando", ENVIO.pend > 0); }
-window.addEventListener("beforeunload", (e) => { if (ENVIO.pend) { e.preventDefault(); e.returnValue = ""; } });
+function descarregarFila() {
+  if (ENVIO.rodando || CFG.exemplo || !configurado()) return ENVIO.p;
+  ENVIO.rodando = true; clearTimeout(ENVIO.t); marcarEnvio();
+  ENVIO.p = (async () => {
+    let recusou = false;
+    try {
+      for (;;) {
+        const op = filaGuardada()[0]; if (!op) break;
+        try { await api(op.acao, op.corpo, true); }
+        catch (e) {
+          if (!e.recusado) {
+            // Sem rede ou servidor lento: fica guardado e tenta de novo daqui a pouco.
+            if (!ENVIO.avisou) { ENVIO.avisou = true; avisar("Sem conexão agora: guardei no aparelho e mando assim que der"); }
+            ENVIO.t = setTimeout(descarregarFila, 30e3);
+            break;
+          }
+          recusou = true; avisar(`O servidor recusou uma gravação (${e.message})`);
+        }
+        gravarFila(filaGuardada().filter((x) => x.k !== op.k));
+        ENVIO.avisou = false;
+      }
+    } finally { ENVIO.rodando = false; marcarEnvio(); }
+    if (recusou) atualizar();
+  })();
+  return ENVIO.p;
+}
+// Põe nos dados vindos do servidor (ou do cache) o que ainda está na fila, para nada voltar a "Para conferir".
+function reaplicarFila(d) {
+  const f = filaGuardada(); if (!f.length || !d || !Array.isArray(d.transacoes)) return;
+  const porId = new Map(d.transacoes.map((t) => [t.id, t]));
+  for (const { acao, corpo: c = {}, em } of f) {
+    for (const id of c.ids || (c.id ? [c.id] : [])) {
+      const t = porId.get(id); if (!t) continue;
+      if (acao === "confirmar") {
+        if (t.origem_categoria === "ia") Object.assign(t, { origem_categoria: "manual", revisado_em: t.revisado_em || em });
+        else if (c.todas && t.categoria && !t.revisado_em) t.revisado_em = em;
+      } else if (acao === "aplicar" || acao === "categoria") {
+        Object.assign(t, { categoria: c.categoria, subcategoria: c.subcategoria ?? null, essencial: typeof c.essencial === "boolean" ? c.essencial : null, origem_categoria: "manual", revisado_em: em });
+      } else if (acao === "titular") Object.assign(t, { titular: c.titular, origem_titular: "manual", revisado_em: em });
+      else if (acao === "expurgar") t.expurgado = c.expurgar !== false;
+    }
+  }
+}
+function marcarEnvio() { const b = $("bSync") && $("bSync").firstElementChild; if (b) b.classList.toggle("girando", ENVIO.rodando); }
+window.addEventListener("online", () => descarregarFila());
 // Grava categoria e dono. Aplica nas idênticas aqui mesmo, com a mesma regra do servidor
 // (mesmo nome do estabelecimento e ainda não corrigidas à mão), e manda o pedido em segundo plano.
 function gravarRevisao(t, s, regraCat) {
@@ -3634,7 +3684,10 @@ montarSplash();
 render();
 if (configurado() && !CFG.exemplo) atualizar(); else prontoSplash();
 // Ao voltar para o app (inclusive restaurado da memória pelo iPhone), busca o recente se passou de 1 minuto.
-function aoVoltar() { if (document.visibilityState === "visible" && configurado() && !CFG.exemplo && D && (ATU.erro || Date.now() - Date.parse(D.geradoEm) > 60e3)) atualizar(); }
+function aoVoltar() {
+  if (document.visibilityState !== "visible" || !configurado() || CFG.exemplo) return;
+  if (D && (ATU.erro || Date.now() - Date.parse(D.geradoEm) > 60e3)) atualizar(); else descarregarFila();
+}
 document.addEventListener("visibilitychange", aoVoltar);
 window.addEventListener("pageshow", (e) => { if (e.persisted) aoVoltar(); });
 </script>
