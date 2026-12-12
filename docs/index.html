@@ -228,6 +228,8 @@ details.mais[open] summary::before{content:"▾ "}
 #painel .origtx{font-size:11.5px;color:var(--faint);margin-top:2px;overflow-wrap:anywhere}
 .lado{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btn{display:block;width:100%;min-height:50px;border-radius:16px;border:0;background:var(--acc);color:var(--on-acc);font:700 17px/1 var(--fd);letter-spacing:.3px;margin-top:16px}
+.btn-lk{display:block;width:100%;min-height:44px;margin-top:8px;background:none;border:0;color:var(--tx);font:inherit;font-size:15px;text-decoration:underline}
+.btn-lk:disabled{opacity:.55}
 .btn.sec{background:var(--card2);color:var(--tx);border:1px solid var(--line2)}
 .btn.perigo{background:var(--red-soft);color:var(--down)}
 .btn:disabled{opacity:.5}
@@ -737,12 +739,13 @@ async function entrarConta(btn) {
 async function esqueciSenha(btn) {
   const email = $("ctEmail").value.trim();
   if (!email) { msgConta("Escreva o seu e-mail acima e toque de novo em Esqueci a senha."); $("ctEmail").focus(); return; }
-  btn.disabled = true; msgConta("Enviando o e-mail…");
+  const bs = (btn.closest("form") || btn.parentElement).querySelectorAll("button");
+  bs.forEach((b) => (b.disabled = true)); msgConta("Enviando o e-mail…");
   try {
     await contasPost("conta/recuperar", { email, voltar: location.origin + "/jardim-digital/" });
     msgConta("Se houver conta com " + email + ", o e-mail chega em instantes. O link abre o Jardim Digital para criar a senha nova. Depois volte aqui e entre.");
-  } catch (e) { msgConta(/aguarde/.test(String(e?.message)) ? "Aguarde um minuto antes de pedir outro e-mail." : "Não consegui enviar agora. Tente de novo em instantes."); }
-  btn.disabled = false;
+  } catch (e) { msgConta(/aguarde/.test(String(e?.message)) ? "Aguarde um minuto antes de pedir outro e-mail." : /inválido/.test(String(e?.message)) ? "Confira o e-mail digitado." : "Não consegui enviar agora. Tente de novo em instantes."); }
+  bs.forEach((b) => (b.disabled = false));
 }
 async function entrarGoogle(btn) {
   const ref = refDaTela();
@@ -773,7 +776,7 @@ function cartaoConta(dentro) {
     <label class="campo">Senha<input id="ctSenha" name="senha" type="password" autocomplete="current-password" enterkeyhint="go"></label>
     <div id="ctMsg" class="aviso" role="alert" style="display:none"></div>`;
   const google = (rotulo) => `<button type="button" class="btn sec" id="ctGoogle" style="${GOOGLE_LIGADO ? "" : "display:none"}" onclick="entrarGoogle(this)">${rotulo}</button>`;
-  const esqueci = `<button type="button" class="btn sec" onclick="esqueciSenha(this)">Esqueci a senha</button>`;
+  const esqueci = `<button type="button" class="btn-lk" onclick="esqueciSenha(this)">Esqueci a senha</button>`;
   const form = (h) => `<form onsubmit="entrarConta(this.querySelector('button[type=submit]'));return false">${h}</form>`;
   if (!configurado()) { conferirGoogle(); return `<div class="card"><h2>Entrar com a conta</h2>
     <div class="sub">Se você já liberou a sua conta em outro aparelho, informe o código do projeto e entre com ela. Não precisa da chave.</div>
