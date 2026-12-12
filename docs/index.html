@@ -556,7 +556,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-11-01";
+const VERSAO = "2026-12-12-01";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -733,6 +733,17 @@ async function entrarConta(btn) {
   try { const j = await contasPost("conta/entrar", { email, senha }); await contaEntrou(j.sessao, ref); }
   catch (e) { btn.disabled = false; btn.textContent = rotulo; msgConta(fraseConta(e)); }
 }
+// Esqueci a senha: o e-mail leva ao Jardim Digital (dono da conta), que pede a senha nova; ela vale aqui também.
+async function esqueciSenha(btn) {
+  const email = $("ctEmail").value.trim();
+  if (!email) { msgConta("Escreva o seu e-mail acima e toque de novo em Esqueci a senha."); $("ctEmail").focus(); return; }
+  btn.disabled = true; msgConta("Enviando o e-mail…");
+  try {
+    await contasPost("conta/recuperar", { email, voltar: location.origin + "/jardim-digital/" });
+    msgConta("Se houver conta com " + email + ", o e-mail chega em instantes. O link abre o Jardim Digital para criar a senha nova. Depois volte aqui e entre.");
+  } catch (e) { msgConta(/aguarde/.test(String(e?.message)) ? "Aguarde um minuto antes de pedir outro e-mail." : "Não consegui enviar agora. Tente de novo em instantes."); }
+  btn.disabled = false;
+}
 async function entrarGoogle(btn) {
   const ref = refDaTela();
   if (!CFG.chave && !/^[a-z0-9]{10,40}$/.test(ref)) { msgConta("Informe o código do projeto."); $("ctRef")?.focus(); return; }
@@ -762,11 +773,12 @@ function cartaoConta(dentro) {
     <label class="campo">Senha<input id="ctSenha" name="senha" type="password" autocomplete="current-password" enterkeyhint="go"></label>
     <div id="ctMsg" class="aviso" role="alert" style="display:none"></div>`;
   const google = (rotulo) => `<button type="button" class="btn sec" id="ctGoogle" style="${GOOGLE_LIGADO ? "" : "display:none"}" onclick="entrarGoogle(this)">${rotulo}</button>`;
+  const esqueci = `<button type="button" class="btn sec" onclick="esqueciSenha(this)">Esqueci a senha</button>`;
   const form = (h) => `<form onsubmit="entrarConta(this.querySelector('button[type=submit]'));return false">${h}</form>`;
   if (!configurado()) { conferirGoogle(); return `<div class="card"><h2>Entrar com a conta</h2>
     <div class="sub">Se você já liberou a sua conta em outro aparelho, informe o código do projeto e entre com ela. Não precisa da chave.</div>
     ${form(`<label class="campo">Código do projeto<input id="ctRef" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="abcdefghijklmnop" enterkeyhint="next"></label>
-    ${campos}<button type="submit" class="btn">Entrar</button>${google("Entrar com Google")}`)}</div>`; }
+    ${campos}<button type="submit" class="btn">Entrar</button>${google("Entrar com Google")}${esqueci}`)}</div>`; }
   if (!dentro) return "";
   if (CFG.conta && !CFG.chave) return `<div class="card"><h2>Minha conta de acesso</h2><div class="sub">Este aparelho está conectado com a conta <b>${esc(CFG.conta.email || "")}</b>.</div></div>`;
   if (CFG.contaEmail) return `<div class="card"><h2>Minha conta de acesso</h2>
@@ -775,7 +787,7 @@ function cartaoConta(dentro) {
   conferirGoogle();
   return `<div class="card"><h2>Minha conta de acesso</h2>
     <div class="sub">Libere a sua conta (a mesma do Jardim Digital e do Treino) para entrar em outros aparelhos sem a chave do app. Só a conta liberada aqui tem acesso.</div>
-    ${form(`${campos}<button type="submit" class="btn">Liberar minha conta</button>${google("Liberar com Google")}`)}</div>`;
+    ${form(`${campos}<button type="submit" class="btn">Liberar minha conta</button>${google("Liberar com Google")}${esqueci}`)}</div>`;
 }
 // Volta do Google: a sessão chega no fim do endereço (#access_token=...). Lê, limpa o endereço e segue.
 setTimeout(async () => {
