@@ -228,6 +228,8 @@ details.mais[open] summary::before{content:"▾ "}
 #painel .origtx{font-size:11.5px;color:var(--faint);margin-top:2px;overflow-wrap:anywhere}
 .lado{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btn{display:block;width:100%;min-height:50px;border-radius:16px;border:0;background:var(--acc);color:var(--on-acc);font:700 17px/1 var(--fd);letter-spacing:.3px;margin-top:16px}
+.btn-lk{display:block;width:100%;min-height:44px;margin-top:8px;background:none;border:0;color:var(--tx);font:inherit;font-size:15px;text-decoration:underline}
+.btn-lk:disabled{opacity:.55}
 .btn.sec{background:var(--card2);color:var(--tx);border:1px solid var(--line2)}
 .btn.perigo{background:var(--red-soft);color:var(--down)}
 .btn:disabled{opacity:.5}
@@ -556,7 +558,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-11-01";
+const VERSAO = "2026-12-12-01";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -733,6 +735,18 @@ async function entrarConta(btn) {
   try { const j = await contasPost("conta/entrar", { email, senha }); await contaEntrou(j.sessao, ref); }
   catch (e) { btn.disabled = false; btn.textContent = rotulo; msgConta(fraseConta(e)); }
 }
+// Esqueci a senha: o e-mail leva ao Jardim Digital (dono da conta), que pede a senha nova; ela vale aqui também.
+async function esqueciSenha(btn) {
+  const email = $("ctEmail").value.trim();
+  if (!email) { msgConta("Escreva o seu e-mail acima e toque de novo em Esqueci a senha."); $("ctEmail").focus(); return; }
+  const bs = (btn.closest("form") || btn.parentElement).querySelectorAll("button");
+  bs.forEach((b) => (b.disabled = true)); msgConta("Enviando o e-mail…");
+  try {
+    await contasPost("conta/recuperar", { email, voltar: location.origin + "/jardim-digital/" });
+    msgConta("Se houver conta com " + email + ", o e-mail chega em instantes. O link abre o Jardim Digital para criar a senha nova. Depois volte aqui e entre.");
+  } catch (e) { msgConta(/aguarde/.test(String(e?.message)) ? "Aguarde um minuto antes de pedir outro e-mail." : /inválido/.test(String(e?.message)) ? "Confira o e-mail digitado." : "Não consegui enviar agora. Tente de novo em instantes."); }
+  bs.forEach((b) => (b.disabled = false));
+}
 async function entrarGoogle(btn) {
   const ref = refDaTela();
   if (!CFG.chave && !/^[a-z0-9]{10,40}$/.test(ref)) { msgConta("Informe o código do projeto."); $("ctRef")?.focus(); return; }
@@ -762,11 +776,12 @@ function cartaoConta(dentro) {
     <label class="campo">Senha<input id="ctSenha" name="senha" type="password" autocomplete="current-password" enterkeyhint="go"></label>
     <div id="ctMsg" class="aviso" role="alert" style="display:none"></div>`;
   const google = (rotulo) => `<button type="button" class="btn sec" id="ctGoogle" style="${GOOGLE_LIGADO ? "" : "display:none"}" onclick="entrarGoogle(this)">${rotulo}</button>`;
+  const esqueci = `<button type="button" class="btn-lk" onclick="esqueciSenha(this)">Esqueci a senha</button>`;
   const form = (h) => `<form onsubmit="entrarConta(this.querySelector('button[type=submit]'));return false">${h}</form>`;
   if (!configurado()) { conferirGoogle(); return `<div class="card"><h2>Entrar com a conta</h2>
     <div class="sub">Se você já liberou a sua conta em outro aparelho, informe o código do projeto e entre com ela. Não precisa da chave.</div>
     ${form(`<label class="campo">Código do projeto<input id="ctRef" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="abcdefghijklmnop" enterkeyhint="next"></label>
-    ${campos}<button type="submit" class="btn">Entrar</button>${google("Entrar com Google")}`)}</div>`; }
+    ${campos}<button type="submit" class="btn">Entrar</button>${google("Entrar com Google")}${esqueci}`)}</div>`; }
   if (!dentro) return "";
   if (CFG.conta && !CFG.chave) return `<div class="card"><h2>Minha conta de acesso</h2><div class="sub">Este aparelho está conectado com a conta <b>${esc(CFG.conta.email || "")}</b>.</div></div>`;
   if (CFG.contaEmail) return `<div class="card"><h2>Minha conta de acesso</h2>
@@ -775,7 +790,7 @@ function cartaoConta(dentro) {
   conferirGoogle();
   return `<div class="card"><h2>Minha conta de acesso</h2>
     <div class="sub">Libere a sua conta (a mesma do Jardim Digital e do Treino) para entrar em outros aparelhos sem a chave do app. Só a conta liberada aqui tem acesso.</div>
-    ${form(`${campos}<button type="submit" class="btn">Liberar minha conta</button>${google("Liberar com Google")}`)}</div>`;
+    ${form(`${campos}<button type="submit" class="btn">Liberar minha conta</button>${google("Liberar com Google")}${esqueci}`)}</div>`;
 }
 // Volta do Google: a sessão chega no fim do endereço (#access_token=...). Lê, limpa o endereço e segue.
 setTimeout(async () => {
