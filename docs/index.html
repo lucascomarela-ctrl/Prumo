@@ -558,7 +558,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-12-01";
+const VERSAO = "2026-12-15-01";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -602,6 +602,23 @@ const somarDias = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTC
 const inicioSemana = (iso) => { const d = new Date(iso + "T12:00:00Z"); return somarDias(iso, -((d.getUTCDay() + 6) % 7)); };
 const mesDe = (iso) => iso.slice(0, 7);
 const somarMeses = (ym, n) => { let [a, m] = ym.split("-").map(Number); m += n; while (m < 1) { m += 12; a--; } while (m > 12) { m -= 12; a++; } return `${a}-${String(m).padStart(2, "0")}`; };
+// Mês de competência (pedido do Lucas, 15/12/2026): o salário que cai no fim do mês (do penúltimo dia útil em diante,
+// para tolerar feriado ou pagamento um dia antes) é a renda do mês seguinte. Vale para o dele e o da pessoa da casa.
+// 31/12 não conta como dia útil (bancos fechados ao público). Todo o resto fica no mês da data.
+const UTEIS_FIM = new Map();
+function inicioFimDoMes(ym) {
+  if (UTEIS_FIM.has(ym)) return UTEIS_FIM.get(ym);
+  const ult = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5), 0)).getUTCDate(), uteis = [];
+  for (let d = ult; d >= ult - 9 && uteis.length < 2; d--) {
+    const dw = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 1, d)).getUTCDay();
+    if (dw === 0 || dw === 6 || (ym.slice(5) === "12" && d === 31)) continue;
+    uteis.push(d);
+  }
+  const ini = `${ym}-${String(uteis[uteis.length - 1]).padStart(2, "0")}`;
+  UTEIS_FIM.set(ym, ini); return ini;
+}
+const salarioDoMesSeguinte = (t) => t.categoria === "Salário" && t.direcao === "CREDIT" && t.data.slice(0, 10) >= inicioFimDoMes(mesDe(t.data));
+const mesT = (t) => salarioDoMesSeguinte(t) ? somarMeses(mesDe(t.data), 1) : mesDe(t.data);
 const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 const DIAS = ["seg","ter","qua","qui","sex","sáb","dom"];
 const nomeMes = (ym) => { const m = MESES[Number(ym.slice(5)) - 1]; return `${m[0].toUpperCase()}${m.slice(1)} ${ym.slice(0, 4)}`; };
@@ -988,7 +1005,7 @@ function montarVirtuais() {
     const cat = catGastoPessoa(nome); TIPO[cat] = "despesa"; ICONE_CAT[cat] = ICONE_CAT[cat] || "👤";
     const meses = new Map();
     const mes = (m) => meses.get(m) || (meses.set(m, { renda: 0, enviou: 0, data: `${m}-01` }), meses.get(m));
-    for (const t of linhas) if (t.titular === nome && TIPO[t.categoria] === "receita") { const x = mes(mesDe(t.data)); x.renda += t.direcao === "CREDIT" ? t.valor : -t.valor; if (t.data > x.data) x.data = t.data; }
+    for (const t of linhas) if (t.titular === nome && TIPO[t.categoria] === "receita") { const m = mesT(t), x = mes(m); x.renda += t.direcao === "CREDIT" ? t.valor : -t.valor; if (mesDe(t.data) === m && t.data > x.data) x.data = t.data; }
     for (const t of D.transacoes) if (t.categoria === `Transferência ${nome}`) { const x = mes(mesDe(t.data)); x.enviou += t.direcao === "CREDIT" ? t.valor : -t.valor; }
     for (const [m, x] of meses) {
       const v = Math.round((x.renda - x.enviou) * 100) / 100; if (v <= 0.005) continue;
@@ -1018,7 +1035,9 @@ const contaExtra = (t) => UI.pExtra || !ehExtra(t);
 // Filtro de origem do Painel (todas as contas ou uma só) e os extraordinários.
 const noPainel = (t) => daOrigem(t, UI.pConta) && contaExtra(t) && essNoPainel(t);
 const entre = (de, ate) => TXS().filter((t) => t.data >= de && t.data <= ate && noPainel(t));
-const doMes = (ym) => TXS().filter((t) => mesDe(t.data) === ym && noPainel(t));
+const doMes = (ym) => TXS().filter((t) => mesT(t) === ym && noPainel(t));
+// Ano pelo mês de competência, até a data limite (o salário do fim de dezembro já é do ano seguinte).
+const doAnoAte = (a, ate) => TXS().filter((t) => mesT(t).slice(0, 4) === String(a) && t.data <= ate && noPainel(t));
 
 // Quanto cada pessoa ou a empresa deve: compras dela no cartão, menos estornos, ainda não acertadas.
 function valorDevido(t) { return t.direcao === "DEBIT" ? t.valor : -t.valor; }
@@ -1239,7 +1258,7 @@ function seletor(texto, ant, prox, podeProx, escolher = "") {
 function salarioRef(ym) {
   // Cada renda (a sua e, na visão Família, a da pessoa) cai a seu tempo: a que ainda não entrou usa a própria média.
   const parte = (txs) => {
-    const doMesS = (m) => txs.reduce((s, t) => s + (t.direcao === "CREDIT" && t.categoria === "Salário" && mesDe(t.data) === m ? t.valor : 0), 0);
+    const doMesS = (m) => txs.reduce((s, t) => s + (t.direcao === "CREDIT" && t.categoria === "Salário" && mesT(t) === m ? t.valor : 0), 0);
     const v = doMesS(ym); if (v > 0) return { v, media: false };
     const ant = [1, 2, 3].map((n) => doMesS(somarMeses(ym, -n))).filter((x) => x > 0);
     return { v: ant.length ? ant.reduce((s, x) => s + x, 0) / ant.length : 0, media: ant.length > 0 };
@@ -1366,7 +1385,7 @@ function cartaoInvestir(ym) {
   const pct = META_INV / 100, sal = salarioRef(ym), alvo = sal.v * pct, feito = aporteLiquido(doMes(ym));
   const ano = ym.slice(0, 4), meses = [];
   for (let m = ano + "-01"; m <= ym; m = somarMeses(m, 1)) meses.push(m);
-  const salAno = meses.reduce((s, m) => s + TXS().reduce((x, t) => x + (t.direcao === "CREDIT" && t.categoria === "Salário" && mesDe(t.data) === m ? t.valor : 0), 0), 0);
+  const salAno = meses.reduce((s, m) => s + TXS().reduce((x, t) => x + (t.direcao === "CREDIT" && t.categoria === "Salário" && mesT(t) === m ? t.valor : 0), 0), 0);
   const feitoAno = meses.reduce((s, m) => s + aporteLiquido(doMes(m)), 0), alvoAno = salAno * pct;
   const p = alvo > 0 ? Math.max(0, feito / alvo) : 0, cls = p >= 1 ? "verde" : p >= 0.5 ? "ouro" : "alto";
   const falta = alvo - feito;
@@ -1607,7 +1626,7 @@ function metaLinha(t, comData, abc = "") {
   const cat = !t.categoria
     ? `<span class="mc sem">❔ a revisar</span>`
     : `<span class="mc" style="--h:${matizCat(t.categoria)}">${iconeCat(t.categoria)} <b>${esc(t.categoria)}</b>${t.subcategoria && t.subcategoria !== t.categoria ? ` › ${esc(t.subcategoria)}` : ""}${t.origem_categoria === "ia" ? ` <u>IA</u>` : ""}</span>`;
-  const resto = [nomeConta(t.conta_id), comData ? ddmm(t.data) : "", t.parcela || "", t.status === "PENDING" ? "pendente" : "", t.previsto ? "previsto" : "", t.expurgado && !daPessoa(t) ? "expurgado" : ""].filter(Boolean).map(esc).join(" · ");
+  const resto = [nomeConta(t.conta_id), comData ? ddmm(t.data) : "", t.parcela || "", t.status === "PENDING" ? "pendente" : "", t.previsto ? "previsto" : "", mesT(t) !== mesDe(t.data) ? "renda de " + MESES[Number(mesT(t).slice(5)) - 1].slice(0, 3) : "", t.expurgado && !daPessoa(t) ? "expurgado" : ""].filter(Boolean).map(esc).join(" · ");
   const ek = essCod(t), ess = ek === "e" || ek === "n" ? `<i class="abc ess-${ek}" title="${NOME_ESS[ek]}">${ek === "e" ? "essencial" : "não essencial"}</i>` : "";
   const wal = String(t.id).startsWith("wallet:") ? `<i class="abc wal" title="Avisado pelo Apple Wallet. Some quando o banco entregar o mesmo gasto">Wallet</i>` : "";
   return `<small class="meta">${dono}${cat}<span class="mo">${resto}${ess ? " " + ess : ""}${wal ? " " + wal : ""}${abc ? " " + abc : ""}</span></small>`;
@@ -1634,14 +1653,14 @@ function curvaABC(ts) {
   return m;
 }
 function periodoOk(t, per, c) {
-  if (per === "mes") return mesDe(t.data) === c.ym;
-  if (per === "mesant") return mesDe(t.data) === c.ant;
+  if (per === "mes") return mesT(t) === c.ym;
+  if (per === "mesant") return mesT(t) === c.ant;
   if (per === "3m") return t.data >= somarDias(c.hoje, -92);
   if (per === "12m") return t.data >= somarDias(c.hoje, -365);
   // Períodos vindos do Painel: mês (m:AAAA-MM), semana (s:data de início) e ano (a:AAAA).
-  if (per.startsWith("m:")) return mesDe(t.data) === per.slice(2);
+  if (per.startsWith("m:")) return mesT(t) === per.slice(2);
   if (per.startsWith("s:")) return t.data >= per.slice(2) && t.data <= somarDias(per.slice(2), 6);
-  if (per.startsWith("a:")) return t.data.slice(0, 4) === per.slice(2);
+  if (per.startsWith("a:")) return mesT(t).slice(0, 4) === per.slice(2);
   return true;
 }
 // Cada filtro pode ser ignorado (sem), para montar as opções em cascata: a lista de um filtro
@@ -2544,7 +2563,7 @@ function telaHistorico() {
   // anos completos ou até o mês atual, com comparação do mesmo período
   const hoje = hojeISO(), anoAtual = hoje.slice(0, 4), mesAtual = hoje.slice(5, 7);
   const anos = [...new Set(D.transacoes.map((t) => t.data.slice(0, 4)))].sort().reverse();
-  const doAno = (a, ateMes) => totais(TXS().filter((t) => noPainel(t) && t.data.slice(0, 4) === a && (!ateMes || t.data.slice(5, 7) <= ateMes)));
+  const doAno = (a, ateMes) => totais(TXS().filter((t) => noPainel(t) && mesT(t).slice(0, 4) === a && (!ateMes || mesT(t).slice(5, 7) <= ateMes)));
   const linhasAno = anos.map((a) => { const t = doAno(a); return { a, ...t, parcial: a === anoAtual }; });
   const ytd = doAno(anoAtual, mesAtual), ytdAnt = doAno(String(+anoAtual - 1), mesAtual);
   const temAnt = ytdAnt.ent > 0 || ytdAnt.desp > 0;
@@ -3012,8 +3031,8 @@ function telaAno() {
   const hoje = hojeISO(), anoAt = Number(hoje.slice(0, 4)), a = UI.ano, atual = a === anoAt;
   // Ano em andamento compara com o mesmo período do ano anterior.
   const ate = atual ? hoje.slice(5) : "12-31";
-  const txs = entre(`${a}-01-01`, `${a}-${ate}`), t = totais(txs);
-  const tAnt = totais(entre(`${a - 1}-01-01`, `${a - 1}-${ate}`));
+  const txs = doAnoAte(a, `${a}-${ate}`), t = totais(txs);
+  const tAnt = totais(doAnoAte(a - 1, `${a - 1}-${ate}`));
   const temAnt = tAnt.desp > 0 || tAnt.ent > 0;
   const nMeses = atual ? Number(hoje.slice(5, 7)) : 12;
   const porMes = MESES.map((m, i) => { const ym = `${a}-${String(i + 1).padStart(2, "0")}`; return { ym, m, v: ym <= mesDe(hoje) ? totais(doMes(ym)).desp : 0, ant: totais(doMes(`${a - 1}-${String(i + 1).padStart(2, "0")}`)).desp }; });
@@ -3040,7 +3059,7 @@ function telaAno() {
     ${temAnt ? `<div class="legenda"><span><i class="q"></i>${a}</span><span><i class="q" style="background:var(--card3)"></i>${a - 1}</span></div>` : ""}
   </div>
   <div class="card"><h2>Por categoria <small>vs ${esc(rotAnt)}</small></h2>${barrasCategorias(t.cat, tAnt.cat, rotAnt, 0, t.sub, "a" + a)}</div>
-  ${semFiltroEss(() => { const r = essTotais(entre(`${a - 1}-01-01`, `${a - 1}-${ate}`)); return cartaoEssencial(entre(`${a}-01-01`, `${a}-${ate}`), temAnt ? { ...r, ano: true, rot: rotAnt } : null); })}
+  ${semFiltroEss(() => { const r = essTotais(doAnoAte(a - 1, `${a - 1}-${ate}`)); return cartaoEssencial(doAnoAte(a, `${a}-${ate}`), temAnt ? { ...r, ano: true, rot: rotAnt } : null); })}
   ${maiores.length ? `<div class="card"><h2>Maiores gastos do ano</h2>${maiores.map((x) => corpoLinha(x, true, "")).join("")}</div>` : ""}`;
 }
 function variacaoAno(atual, ref, maiorEhBom) {
@@ -3632,10 +3651,13 @@ function gerarExemplo() {
         acertado_em: temD && dono && i > 40 ? somarDias(d, 8) + "T12:00:00Z" : null, revisado_em: velho && i < 20 && (orig === "ia" || temD) ? somarDias(d, 1) + "T12:00:00Z" : null });
     }
     const dia = d.slice(8);
-    if (dia === "05") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "SALARIO", valor: 14500, direcao: "CREDIT", status: "POSTED", categoria: "Salário" });
+    // Salário no último dia útil do mês (conta como renda do mês seguinte).
+    const utilD = (x) => { const w = new Date(x + "T12:00:00Z").getUTCDay(); return w !== 0 && w !== 6 && x.slice(5) !== "12-31"; };
+    let ultU = `${mesDe(d)}-${String(ultimoDia(mesDe(d))).padStart(2, "0")}`; while (!utilD(ultU)) ultU = somarDias(ultU, -1);
+    if (d === ultU) tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "SALARIO", valor: 14500, direcao: "CREDIT", status: "POSTED", categoria: "Salário" });
     if (dia === "08" && i < 70) tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "PIX RECEBIDO ANA", valor: 5000, direcao: "CREDIT", status: "POSTED", categoria: "Transferência Ana", revisado_em: d + "T12:00:00Z" });
     // Renda da Ana (visão Família) até o mês passado; o mês atual vem da projeção.
-    if (dia === "28" && mesDe(d) < mesDe(hoje)) tx.push({ id: "planilha:renda-ex" + cod, codigo: cod++, conta_id: "renda-pessoa", data: d, descricao: "REMUNERACAO/SALARIO", valor: 9200, direcao: "CREDIT", status: "POSTED", categoria: "Salário", titular: "Ana", origem_titular: "manual", revisado_em: d + "T12:00:00Z" });
+    if (dia === String(Math.min(30, ultimoDia(mesDe(d)))) && mesDe(d) < mesDe(hoje)) tx.push({ id: "planilha:renda-ex" + cod, codigo: cod++, conta_id: "renda-pessoa", data: d, descricao: "REMUNERACAO/SALARIO", valor: 9200, direcao: "CREDIT", status: "POSTED", categoria: "Salário", titular: "Ana", origem_titular: "manual", revisado_em: d + "T12:00:00Z" });
     if (dia === "10") { tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "ALUGUEL", valor: 3200, direcao: "DEBIT", status: "POSTED", categoria: "Moradia" }); tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "c6c", data: d, descricao: "PAGAMENTO FATURA C6", valor: 2800, direcao: "DEBIT", status: "POSTED", categoria: "Pagamento de fatura" }); }
     if (dia === "06") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "btg", data: d, descricao: "APLICACAO CDB", valor: 1500, direcao: "DEBIT", status: "POSTED", categoria: "Investimentos", origem_categoria: "regra" });
     if (dia === "15") tx.push({ id: "ex" + cod, codigo: cod++, conta_id: "itau", data: d, descricao: "EDP ESCELSA", valor: 280 + Math.round(rnd() * 90), direcao: "DEBIT", status: "POSTED", categoria: "Contas de Casa", subcategoria: "Energia", essencial: true, origem_categoria: "regra" });
