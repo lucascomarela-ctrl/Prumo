@@ -558,7 +558,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-15-01";
+const VERSAO = "2026-12-23-01";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -1253,22 +1253,34 @@ function seletor(texto, ant, prox, podeProx, escolher = "") {
   return `<div class="periodo"><button onclick="${ant}" aria-label="Anterior">${ic("esq")}</button>${escolher ? `<button class="rot" onclick="${escolher}" aria-label="Escolher período: ${texto}">${texto} <i>▾</i></button>` : `<b>${texto}</b>`}<button onclick="${prox}" aria-label="Próximo" ${podeProx ? "" : "disabled"}>${ic("dir")}</button></div>`;
 }
 // Barras horizontais de uma cor só. O traço cinza marca a média do período de comparação.
-// Salário líquido de referência do mês: o que entrou como "Salário" (todas as contas); se ainda não
-// entrou, a média dos 3 meses anteriores que tiveram salário.
-function salarioRef(ym) {
-  // Cada renda (a sua e, na visão Família, a da pessoa) cai a seu tempo: a que ainda não entrou usa a própria média.
-  const parte = (txs) => {
-    const doMesS = (m) => txs.reduce((s, t) => s + (t.direcao === "CREDIT" && t.categoria === "Salário" && mesT(t) === m ? t.valor : 0), 0);
-    const v = doMesS(ym); if (v > 0) return { v, media: false };
-    const ant = [1, 2, 3].map((n) => doMesS(somarMeses(ym, -n))).filter((x) => x > 0);
-    return { v: ant.length ? ant.reduce((s, x) => s + x, 0) / ant.length : 0, media: ant.length > 0 };
-  };
-  const a = parte(D.transacoes), b = familia() ? parte(VIRTUAIS) : { v: 0, media: false };
-  return { v: a.v + b.v, media: a.media || b.media };
+// Salário recorrente (pedido do Lucas, 23/12/2026): base das metas e dos percentuais. Fica fora o que entra a mais
+// na categoria "Salário" (13º, férias, PLR). Anda mês a mês a partir do nível inicial (mediana dos 6 primeiros meses):
+// vale o crédito mais próximo do nível, entre 90% e 115% dele, para acompanhar reajuste; sem nenhum assim (salário
+// reduzido por férias, ou ainda não entrou), o nível continua. Três pagamentos de fim de mês seguidos parecidos
+// entre si (até 10%) viram o novo nível, para mudanças maiores de salário.
+const SALARIO_MIN = 0.9, SALARIO_MAX = 1.15;
+function salarioRecorrente(txs, ym) {
+  const creditos = new Map();
+  for (const t of txs) if (t.direcao === "CREDIT" && t.categoria === "Salário") { const m = mesT(t); if (!creditos.has(m)) creditos.set(m, []); creditos.get(m).push({ v: t.valor, fim: salarioDoMesSeguinte(t) }); }
+  const meses = [...creditos.keys()].sort(); if (!meses.length || ym < meses[0]) return 0;
+  // Pagamento principal do mês: o do fim do mês (dia do salário); sem ele, o maior.
+  const principal = (m) => { const cs = creditos.get(m), fim = cs.filter((c) => c.fim); return Math.max(...(fim.length ? fim : cs).map((c) => c.v)); };
+  const ini = meses.slice(0, 6).map(principal).sort((a, b) => a - b);
+  let nivel = ini[ini.length >> 1], seguidos = [];
+  for (const m of meses) {
+    if (m > ym) break;
+    const v = principal(m); seguidos = [...seguidos, v].slice(-3);
+    const perto = creditos.get(m).map((c) => c.v).filter((x) => x >= nivel * SALARIO_MIN && x <= nivel * SALARIO_MAX).sort((a, b) => Math.abs(a - nivel) - Math.abs(b - nivel));
+    if (perto.length) nivel = perto[0];
+    else if (seguidos.length === 3 && Math.max(...seguidos) <= Math.min(...seguidos) * 1.1) nivel = v;
+  }
+  return nivel;
 }
+// Cada renda (a sua e, na visão Família, a da pessoa) tem o próprio salário recorrente.
+const salarioRef = (ym) => salarioRecorrente(D.transacoes, ym) + (familia() ? salarioRecorrente(VIRTUAIS, ym) : 0);
 function notaSalario(ym) {
   const s = salarioRef(ym);
-  return s.v > 0 ? `<div class="barras-sal">Percentual sobre o salário líquido do mês: <b class="num">${brl(s.v)}</b>${s.media ? " (média, ainda não entrou)" : ""}</div>` : "";
+  return s > 0 ? `<div class="barras-sal">Percentual sobre o salário recorrente: <b class="num">${brl(s)}</b> (sem 13º, férias e PLR)</div>` : "";
 }
 const pctSal = (v, base) => { const p = (v / base) * 100; return `${p < 10 ? p.toFixed(1).replace(".", ",") : Math.round(p)}%`; };
 // Categorias abertas para ver as subcategorias (vale para Mês, Semana e Histórico).
@@ -1382,14 +1394,14 @@ function aporteLiquido(ts) { return ts.reduce((s, t) => s + (t.categoria === "In
 function verAportes() { verNoDetalhe({ cat: "Investimentos" }); UI.dComp = false; guardarUI(); render(); }
 function cartaoInvestir(ym) {
   if (!META_INV) return "";
-  const pct = META_INV / 100, sal = salarioRef(ym), alvo = sal.v * pct, feito = aporteLiquido(doMes(ym));
+  const pct = META_INV / 100, sal = salarioRef(ym), alvo = sal * pct, feito = aporteLiquido(doMes(ym));
   const ano = ym.slice(0, 4), meses = [];
   for (let m = ano + "-01"; m <= ym; m = somarMeses(m, 1)) meses.push(m);
-  const salAno = meses.reduce((s, m) => s + TXS().reduce((x, t) => x + (t.direcao === "CREDIT" && t.categoria === "Salário" && mesT(t) === m ? t.valor : 0), 0), 0);
+  const salAno = meses.reduce((s, m) => s + salarioRef(m), 0);
   const feitoAno = meses.reduce((s, m) => s + aporteLiquido(doMes(m)), 0), alvoAno = salAno * pct;
   const p = alvo > 0 ? Math.max(0, feito / alvo) : 0, cls = p >= 1 ? "verde" : p >= 0.5 ? "ouro" : "alto";
   const falta = alvo - feito;
-  const txt = alvo <= 0 ? "Sem salário de referência ainda." : falta > 0.5 ? `Faltam <b class="num">${brl(falta)}</b> para ${pctBR(META_INV, 0)} do salário${sal.media ? " (média, o salário do mês ainda não entrou)" : ""}.` : `Meta batida: ${pctSal(feito, sal.v)} do salário investido.`;
+  const txt = alvo <= 0 ? "Sem salário de referência ainda." : falta > 0.5 ? `Faltam <b class="num">${brl(falta)}</b> para ${pctBR(META_INV, 0)} do salário recorrente de ${brl(sal)}.` : `Meta batida: ${pctSal(feito, sal)} do salário recorrente investido.`;
   return `<button class="card" style="display:block;width:100%;text-align:left" onclick="verAportes()"><h2>Investir ${pctBR(META_INV, 0)} do salário <small>aportes menos resgates</small></h2>
     <div class="lin" style="display:flex;justify-content:space-between;font-size:14px"><span style="color:var(--tx2)">No mês</span><b class="num fd" style="font-size:15.5px">${brl(feito)} <span class="faint" style="font-weight:500">de ${brl(alvo)}</span></b></div>
     <div class="xp ${cls}"><i style="width:${Math.min(100, p * 100)}%"></i></div>
@@ -1524,7 +1536,7 @@ function telaMes() {
   ${cartaoRevisao()}
   ${cartaoInvestir(ym)}
   ${cartaoMetas(t, ym)}
-  <div class="card"><h2>Por categoria <small>vs média 3 meses</small></h2>${notaSalario(ym)}${barrasCategorias(t.cat, media, "média 3 meses", salarioRef(ym).v, t.sub, "m" + ym)}</div>
+  <div class="card"><h2>Por categoria <small>vs média 3 meses</small></h2>${notaSalario(ym)}${barrasCategorias(t.cat, media, "média 3 meses", salarioRef(ym), t.sub, "m" + ym)}</div>
   ${cartaoCurva(ym)}`;
 }
 // Média de essencial e não essencial nos 3 meses anteriores com dados; no mês em andamento, só até o mesmo dia.
@@ -1570,7 +1582,7 @@ function telaSemana() {
     <div class="dias">${porDia.map((q, i) => `<button class="dia ${UI.diaSel === q.d ? "sel" : ""}" data-d="${q.d}" onclick="UI.diaSel=UI.diaSel===this.dataset.d?null:this.dataset.d;render()" aria-label="${DIAS[i]} ${brl(q.v)}"><div class="col" style="height:${(q.v / maxDia) * 118}px"></div><small>${DIAS[i]}</small></button>`).join("")}</div>
     <div class="dica">${sel ? `${diaLongo(sel.d)}: <b class="num">${brl(sel.v)}</b>` : `média diária: ${brl(t.desp / 7)}`}</div>
   </div>
-  <div class="card"><h2>Por categoria <small>vs média 4 semanas</small></h2>${notaSalario(mesDe(ini))}${barrasCategorias(t.cat, media, "média 4 semanas", salarioRef(mesDe(ini)).v, t.sub, "s" + ini)}</div>
+  <div class="card"><h2>Por categoria <small>vs média 4 semanas</small></h2>${notaSalario(mesDe(ini))}${barrasCategorias(t.cat, media, "média 4 semanas", salarioRef(mesDe(ini)), t.sub, "s" + ini)}</div>
   ${semFiltroEss(() => { const ants = [1, 2, 3, 4].map((k) => essTotais(entre(somarDias(ini, -7 * k), somarDias(ini, -7 * k + 6)))); return cartaoEssencial(entre(ini, fim), { e: ants.reduce((s, x) => s + x.e, 0) / 4, n: ants.reduce((s, x) => s + x.n, 0) / 4, rot: "a média de 4 semanas" }); })}
   ${maiores.length ? `<div class="card"><h2>Maiores gastos</h2>${maiores.map(linhaTx).join("")}</div>` : ""}`;
 }
@@ -2895,7 +2907,7 @@ function abrirMeta(c) {
 }
 function abrirMetaInv() {
   $("painelC").innerHTML = `<h3>Meta de investimento</h3>
-    <div class="sub">Quanto do salário líquido do mês vai para investimento. O Painel compara com os aportes menos os resgates da categoria Investimentos.</div>
+    <div class="sub">Quanto do salário recorrente (sem 13º, férias e PLR) vai para investimento. O Painel compara com os aportes menos os resgates da categoria Investimentos.</div>
     <label class="campo">Percentual do salário<input id="mPct" inputmode="decimal" placeholder="25" value="${META_INV ? String(META_INV).replace(".", ",") : ""}" autocomplete="off"></label>
     <button class="btn" onclick="salvarMetaInv(this)">Salvar</button>
     ${META_INV ? `<button class="btn perigo" onclick="salvarMetaInv(this,true)">Tirar meta</button>` : ""}
