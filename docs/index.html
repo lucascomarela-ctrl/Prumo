@@ -558,7 +558,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-23-01";
+const VERSAO = "2026-12-28-01";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -3400,6 +3400,86 @@ function faixaVenc(d) {
   return anos <= 1 ? [1, "Até 1 ano"] : anos <= 3 ? [2, "1 a 3 anos"] : anos <= 5 ? [3, "3 a 5 anos"] : [4, "Mais de 5 anos"];
 }
 
+/* ============================ patrimônio fora dos bancos: FGTS e previdência ============================ */
+// Saldos dos extratos (D.patrimonio, ação "patrimonio"). O FGTS anda sozinho todo mês a partir do último extrato:
+// depósito de 8% do salário bruto do mês anterior até o dia 20 (adiantado se cair em fim de semana), metade do 13º nas
+// competências de novembro e dezembro, e juros no dia 21 sobre o saldo antes do depósito. A distribuição de
+// resultados (julho) não é prevista. O bruto acompanha o salário recorrente que cai na conta.
+const FGTS_ALIQ = 0.08, DECIMO_FGTS = { "11": 0.5, "12": 0.5 };
+const cent = (v) => Math.round(v * 100) / 100;
+function diaDepositoFgts(ym) {
+  const dia = ym + "-20", dw = new Date(dia + "T12:00:00Z").getUTCDay();
+  return somarDias(dia, dw === 6 ? -1 : dw === 0 ? -2 : 0);
+}
+// Bruto na data do extrato, corrigido só quando o salário recorrente muda mais de 2%.
+function brutoFgts(item, ym) {
+  const ref = salarioRecorrente(D.transacoes, mesDe(item.data)), agora = salarioRecorrente(D.transacoes, ym);
+  const f = ref > 0 && agora > 0 ? agora / ref : 1;
+  return item.bruto * (Math.abs(f - 1) > 0.02 ? f : 1);
+}
+// Movimentos previstos depois do extrato, até o dia "ate" (inclusive).
+function preverFgts(item, ate) {
+  const movs = []; let saldo = item.saldo;
+  for (let ym = mesDe(item.data); ym + "-01" <= ate; ym = somarMeses(ym, 1)) {
+    const antes = saldo, comp = somarMeses(ym, -1), dDep = diaDepositoFgts(ym), dJam = ym + "-21";
+    let dep = 0, jam = 0;
+    if (item.bruto && dDep > item.data && dDep <= ate) dep = cent(brutoFgts(item, ym) * FGTS_ALIQ * (1 + (DECIMO_FGTS[comp.slice(5)] || 0)));
+    if (item.jam && dJam > item.data && dJam <= ate) jam = cent(antes * item.jam);
+    if (!dep && !jam) continue;
+    saldo = cent(saldo + dep + jam);
+    movs.push({ ym, dia: dDep, dep, jam, saldo });
+  }
+  return { movs, saldo };
+}
+function patrimonioFora() {
+  const hoje = hojeISO();
+  return (D.patrimonio || []).map((i) => { const p = i.grupo === "fgts" ? preverFgts(i, hoje) : { movs: [], saldo: i.saldo }; return { ...i, atual: p.saldo, movs: p.movs }; });
+}
+const dataBR = (iso) => `${ddmm(iso)}/${iso.slice(0, 4)}`;
+function cartaoPatrimonio(totalInv) {
+  const fora = patrimonioFora(); if (!fora.length) return "";
+  const soma = (g) => fora.filter((i) => i.grupo === g).reduce((s, i) => s + i.atual, 0);
+  const partes = [["Investimentos", totalInv, CORES_INV[0]], ["Previdência", soma("previdencia"), CORES_INV[1]], ["FGTS", soma("fgts"), CORES_INV[2]]].filter(([, v]) => v > 0);
+  const tot = partes.reduce((s, [, v]) => s + v, 0);
+  return `<div class="card" id="cPatrimonio"><h2>Patrimônio total <small>com previdência e FGTS</small></h2>
+    <div class="inv-tot num">${brl(tot)}</div>
+    ${tot > 0 ? `<div class="inv-bar">${partes.map(([n, v, c]) => `<i style="width:${(v / tot) * 100}%;background:${c}" title="${n}"></i>`).join("")}</div>
+    <div class="inv-leg">${partes.map(([n, v, c]) => `<span><i style="background:${c}"></i>${n}</span><small class="num">${pctBR((v / tot) * 100, 1)}</small><b class="num">${brl(v)}</b>`).join("")}</div>` : ""}</div>`;
+}
+function cartaoFgts() {
+  const cs = patrimonioFora().filter((i) => i.grupo === "fgts"); if (!cs.length) return "";
+  const soma = (f) => cs.reduce((s, i) => s + f(i), 0), hoje = hojeISO();
+  const total = soma((i) => i.atual), dep = soma((i) => i.movs.reduce((s, m) => s + m.dep, 0)), jam = soma((i) => i.movs.reduce((s, m) => s + m.jam, 0));
+  const ext = cs.map((i) => i.data).sort()[0];
+  // Próximos 12 meses: as contas somadas, mês a mês.
+  const fim = somarDias(somarMeses(mesDe(hoje), 13) + "-01", -1), prox = new Map();
+  for (const i of cs) for (const m of preverFgts(i, fim).movs) {
+    if (m.ym + "-21" <= hoje) continue;
+    const x = prox.get(m.ym) || { ym: m.ym, dia: m.dia, dep: 0, jam: 0, saldo: 0 };
+    x.dep += m.dep; x.jam += m.jam; x.saldo += m.saldo; prox.set(m.ym, x);
+  }
+  // Conta sem movimento previsto no mês (sem juros nem depósito) entra com o saldo parado.
+  for (const x of prox.values()) for (const i of cs) if (!i.jam && !i.bruto) x.saldo += i.atual;
+  const lista = [...prox.values()].sort((a, b) => (a.ym < b.ym ? -1 : 1)), p = lista.find((x) => x.dep && x.dia > hoje);
+  return `<div class="card" id="cFgts"><h2>FGTS <small>${dep || jam ? "saldo estimado" : "extrato de " + dataBR(ext)}</small></h2>
+    <div class="inv-tot num">${brl(total)}</div>
+    ${cs.map((i) => `<div class="mrow"><span>${esc(i.nome)}</span><b class="num">${brl(i.atual)}</b></div>`).join("")}
+    ${dep || jam ? `<div class="grupo">Desde o extrato de ${dataBR(ext)}</div>
+      <div class="mrow"><span>Saldo do extrato</span><b class="num">${brl(soma((i) => i.saldo))}</b></div>
+      <div class="mrow"><span>Depósitos previstos</span><b class="num">+ ${brl(dep)}</b></div>
+      <div class="mrow"><span>Juros estimados</span><b class="num">+ ${brl(jam)}</b></div>` : ""}
+    ${p ? `<div class="sub">Próximo depósito previsto: <b class="num">${brl(p.dep)}</b> em ${dataBR(p.dia)}.</div>` : ""}
+    ${lista.length ? `<details><summary>Ver previsão dos próximos meses</summary><table class="tab"><tr><th>Mês</th><th>Depósito</th><th>Juros</th><th>Saldo</th></tr>${lista.map((m) => `<tr><td>${MESES[Number(m.ym.slice(5)) - 1].slice(0, 3)}/${m.ym.slice(2, 4)}</td><td class="num">${brl(m.dep)}</td><td class="num">${brl(m.jam)}</td><td class="num">${brl(m.saldo)}</td></tr>`).join("")}</table>
+      <div class="sub">Depósito de 8% do salário bruto, com metade do 13º em dezembro e metade em janeiro. Juros pela média do último extrato. A distribuição de lucros do FGTS não entra na previsão.</div></details>` : ""}</div>`;
+}
+function cartaoPrevidencia() {
+  const ps = patrimonioFora().filter((i) => i.grupo === "previdencia"); if (!ps.length) return "";
+  return `<div class="card" id="cPrev"><h2>Previdência privada <small>extrato de ${dataBR(ps.map((i) => i.data).sort()[0])}</small></h2>
+    <div class="inv-tot num">${brl(ps.reduce((s, i) => s + i.atual, 0))}</div>
+    ${ps.map((i) => `<div class="mrow"><span>${esc(i.nome)}${i.nota ? `<small style="display:block;color:var(--faint)">${esc(i.nota)}</small>` : ""}</span><b class="num">${brl(i.atual)}</b></div>`).join("")}
+    <div class="sub">Valor bruto, antes do imposto de renda no resgate. Muda quando chega um extrato novo.</div></div>`;
+}
+
 function telaInvest() {
   const inv = (D.investimentos || []).filter((i) => Number(i.saldo || 0) !== 0 || (i.dados && i.dados.status !== "TOTAL_WITHDRAWAL"));
   const total = inv.reduce((s, i) => s + Number(i.saldo || 0), 0);
@@ -3414,7 +3494,8 @@ function telaInvest() {
     <div class="legenda"><span><i class="q" style="background:var(--acc)"></i>aportes</span><span><i class="q" style="background:#5E9BF0"></i>resgates</span></div>
     <div class="dica" id="dicaMov">toque num mês</div>
     <details><summary>Ver como tabela</summary><table class="tab"><tr><th>Mês</th><th>Aportes</th><th>Resgates</th><th>Líquido</th></tr>${meses.slice().reverse().filter((m) => m.ap || m.rs).map((m) => `<tr><td>${MESES[Number(m.ym.slice(5)) - 1].slice(0, 3)}/${m.ym.slice(2, 4)}</td><td class="num">${brl(m.ap)}</td><td class="num">${brl(m.rs)}</td><td class="num">${brl(m.ap - m.rs)}</td></tr>`).join("")}</table></details></div>` : "";
-  if (!inv.length) return falaPrumi("dorme", "Os bancos ainda não mandaram seus investimentos pela conexão. Assim que a Pluggy trouxer as posições (BTG e outros), elas aparecem aqui com a evolução dia a dia.") + cartaoMov;
+  const foraBancos = cartaoFgts() + cartaoPrevidencia();
+  if (!inv.length) return cartaoPatrimonio(0) + foraBancos + falaPrumi("dorme", "Os bancos ainda não mandaram seus investimentos pela conexão. Assim que a Pluggy trouxer as posições (BTG e outros), elas aparecem aqui com a evolução dia a dia.") + cartaoMov;
 
   // Alocação em várias dimensões: o Lucas troca a dimensão nas pílulas.
   const dims = { tipo: ["Tipo", (i) => TIPO_INV[i.tipo] || i.tipo || "Outros"], inst: ["Instituição", instDoInvest], idx: ["Indexador", (i) => INDEXADOR(i.dados || {})], venc: ["Vencimento", (i) => faixaVenc(i.dados || {})[1]] };
@@ -3440,7 +3521,7 @@ function telaInvest() {
     const pts = serie.filter((p) => p.dia >= desde);
     const a = analisePeriodo(serie, per[2]);
     const linhaA = (rot, v, cls = "") => `<div class="mrow"><span>${rot}</span><b class="num ${cls}">${v}</b></div>`;
-    evol = `<div class="card"><h2>Evolução do patrimônio <small>${pts.length >= 2 ? `${ddmm(pts[0].dia)} a ${ddmm(fim.dia)}` : ""}</small></h2>
+    evol = `<div class="card"><h2>Evolução dos investimentos <small>${pts.length >= 2 ? `${ddmm(pts[0].dia)} a ${ddmm(fim.dia)}` : ""}</small></h2>
       <div class="chips">${PER_INV.map(([k, n]) => `<button class="chip ${per[0] === k ? "on" : ""}" onclick="UI.invPer='${k}';const y=$('app').scrollTop;render();$('app').scrollTop=y">${n}</button>`).join("")}</div>
       ${pts.length >= 2 ? graficoLinha("pat", pts) : `<div class="vazio">Ainda não há dois dias de saldos neste período.</div>`}
       ${a ? `<div class="grupo">De onde veio a variação${a.parcial ? " (desde o início do histórico)" : ""}</div>
@@ -3454,7 +3535,7 @@ function telaInvest() {
     // Comparação dos períodos lado a lado.
     const comp = PER_INV.slice(0, 4).map(([, n, dd]) => [n, analisePeriodo(serie, dd)]).filter(([, x]) => x && !x.parcial);
     if (comp.length) evol += `<div class="card"><h2>Comparação por período</h2><table class="tab"><tr><th>Período</th><th>Variação</th><th>Aportes líq.</th><th>Rendimento</th><th>%</th></tr>${comp.map(([n, x]) => `<tr><td>${n}</td><td class="num">${brlCurto(x.fim.v - x.ini.v).replace(/R\$\s*/, "")}</td><td class="num">${brlCurto(x.liq).replace(/R\$\s*/, "")}</td><td class="num ${x.rend >= 0 ? "up" : "down"}">${brlCurto(x.rend).replace(/R\$\s*/, "")}</td><td class="num">${x.pct === null ? "" : pctBR(x.pct * 100, 1)}</td></tr>`).join("")}</table><div class="sub">Valores em reais.</div></div>`;
-  } else evol = `<div class="card"><h2>Evolução do patrimônio</h2><div class="sub">Começo a guardar uma foto dos saldos a cada sincronização (desde 01/12/2026). O gráfico e a análise por período aparecem a partir do segundo dia e ficam mais ricos com o tempo.</div></div>`;
+  } else evol = `<div class="card"><h2>Evolução dos investimentos</h2><div class="sub">Começo a guardar uma foto dos saldos a cada sincronização (desde 01/12/2026). O gráfico e a análise por período aparecem a partir do segundo dia e ficam mais ricos com o tempo.</div></div>`;
 
   // Rentabilidade de cada aplicação: rendimento sobre o valor aplicado (informado pelo banco).
   const rent = inv.map((i) => { const d = i.dados || {}, ap = numOuNada(d.amountOriginal), saldo = Number(i.saldo || 0), l = numOuNada(d.amountProfit) ?? (ap !== null ? saldo - ap : null); return { i, ap, l, p: ap && l !== null ? l / ap : null, r12: numOuNada(d.lastTwelveMonthsRate) }; }).filter((x) => x.p !== null || x.r12 !== null);
@@ -3504,10 +3585,11 @@ function telaInvest() {
       <div class="det">${campos.map(([k, v]) => `<div>${k}<b>${v}</b></div>`).join("")}</div></details>`;
   }).join("");
 
-  return `<div class="card"><h2>Patrimônio investido <small>${atual ? "atualizado " + new Date(atual).toLocaleDateString("pt-BR") : ""}</small></h2>
+  return `${cartaoPatrimonio(total)}<div class="card"><h2>${foraBancos ? "Investimentos nos bancos" : "Patrimônio investido"} <small>${atual ? "atualizado " + new Date(atual).toLocaleDateString("pt-BR") : ""}</small></h2>
       <div class="inv-tot num">${brl(total)}</div>
       <div class="sub">${plural(inv.length, "aplicação", "aplicações")} em ${plural(new Set(inv.map(instDoInvest)).size, "instituição", "instituições")}.</div>
       ${tiles.length ? `<div class="tiles">${tiles.join("")}</div>` : ""}</div>
+    ${foraBancos}
     ${evol}
     ${alocacao}
     ${cartaoRent}
@@ -3692,6 +3774,12 @@ function gerarExemplo() {
   const diario = []; for (let i = 1; i <= 5; i++) diario.push({ dia: somarDias(hoje, -i), zerou: true });
   return { geradoEm: new Date().toISOString(), contas, investimentos, investimentosHistorico, fechamentos, categorias: cats, subcategorias, itens: [{ id: "btg", instituicao: "BTG" }, { id: "nu", instituicao: "Nubank" }],
     titulares, regrasTitular: [{ tipo: "cartao", valor: "2290", titular: "Ana" }], metas: [{ categoria: "Alimentação", teto: 1500 }, { categoria: "Vestuário", teto: 400 }, { categoria: "Investimentos", teto: 25 }], diario, transacoes: tx,
+    patrimonio: [
+      { id: "fgts-atual", grupo: "fgts", nome: "FGTS conta atual", instituicao: "Caixa", saldo: 20000, data: somarMeses(mesDe(hoje), -2) + "-25", jam: 0.004, bruto: 10000 },
+      { id: "fgts-anterior", grupo: "fgts", nome: "FGTS conta anterior", instituicao: "Caixa", saldo: 30000, data: somarMeses(mesDe(hoje), -2) + "-25", jam: 0.004 },
+      { id: "prev-vgbl", grupo: "previdencia", nome: "VGBL", instituicao: "Seguradora", saldo: 40000, data: somarMeses(mesDe(hoje), -2) + "-25" },
+      { id: "prev-pgbl-empresa", grupo: "previdencia", nome: "PGBL, parte da empresa", instituicao: "Seguradora", saldo: 15000, data: somarMeses(mesDe(hoje), -2) + "-25", nota: "Liberada conforme o contrato" },
+    ],
     rendaPessoa: { titular: "Ana", conta: "renda-pessoa", valor: 9200, dia: 30, desde: mesDe(hoje) } };
 }
 async function exemploApi(acao, c) {

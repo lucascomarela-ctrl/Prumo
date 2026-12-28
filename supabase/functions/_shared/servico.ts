@@ -1,5 +1,6 @@
 // Operações compartilhadas pelas funções: banco de dados e Pluggy.
 
+import { juntarPatrimonio, type ItemPatrimonio } from "./patrimonio.ts";
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { categorizar, padraoDaDescricao, Regra } from "./categorizar.ts";
 import { mesclarCategorias } from "./categorias.ts";
@@ -432,6 +433,14 @@ export async function gravarRendaPessoa(sb: SupabaseClient, titular: string, lin
   return { recebidas: linhas.length, novas, repetidas: linhas.length - novas, projecao };
 }
 
+// FGTS e previdência (fora dos bancos): grava o saldo do último extrato de cada item.
+export async function gravarPatrimonio(sb: SupabaseClient, novos: ItemPatrimonio[], remover: string[]) {
+  const atual = verificar(await sb.from("config").select("valor").eq("chave", "patrimonio").maybeSingle(), "ler patrimônio") as { valor: { itens?: ItemPatrimonio[] } } | null;
+  const itens = juntarPatrimonio(atual?.valor?.itens ?? [], novos, remover);
+  verificar(await sb.from("config").upsert({ chave: "patrimonio", valor: { itens }, atualizado_em: new Date().toISOString() }), "gravar patrimônio");
+  return { itens };
+}
+
 export async function removerHistorico(sb: SupabaseClient, ids: string[]) {
   const daPlanilha = ids.filter((id) => id.startsWith("planilha:"));
   if (!daPlanilha.length) return { apagadas: 0 };
@@ -718,7 +727,7 @@ export async function corrigirCategoria(
 // `recentes`: carga rápida para abrir o app (só as transações com data ou chegada a partir de
 // `recentes.data` / `recentes.criado`, sem o histórico dos investimentos). O app junta com o que já tem.
 export async function dadosDoApp(sb: SupabaseClient, desde: string, recentes?: { data: string; criado: string }) {
-  const [contas, investimentos, categorias, itens, subcategorias, titulares, regrasTitular, metas, diario, invHist, fechamentos, renda] = await Promise.all([
+  const [contas, investimentos, categorias, itens, subcategorias, titulares, regrasTitular, metas, diario, invHist, fechamentos, renda, patrimonio] = await Promise.all([
     sb.from("contas").select("id, tipo, subtipo, nome, instituicao, saldo, atualizado_em"),
     sb.from("investimentos").select("id, item_id, nome, tipo, saldo, dados, atualizado_em"),
     sb.from("categorias").select("nome, tipo, ordem, icone, essencial").order("ordem"),
@@ -733,6 +742,7 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string, recentes?: {
       : sb.from("investimentos_historico").select("investimento_id, dia, saldo").gte("dia", desde).order("dia").limit(20000),
     sb.from("fechamentos").select("dia, enviado_em, total, resumo").order("dia", { ascending: false }).limit(14),
     sb.from("config").select("valor").eq("chave", "renda_pessoa").maybeSingle(),
+    sb.from("config").select("valor").eq("chave", "patrimonio").maybeSingle(),
   ]);
 
   // O PostgREST devolve no máximo 1000 linhas por página.
@@ -768,6 +778,7 @@ export async function dadosDoApp(sb: SupabaseClient, desde: string, recentes?: {
     investimentosHistorico: verificar(invHist, "listar histórico dos investimentos"),
     fechamentos: verificar(fechamentos, "listar fechamentos"),
     rendaPessoa: renda.data?.valor ?? null,
+    patrimonio: patrimonio.data?.valor?.itens ?? [],
     transacoes,
   };
 }
