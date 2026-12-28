@@ -9,7 +9,8 @@ export interface ItemPatrimonio {
   saldo: number;
   data: string; // data do extrato
   jam?: number; // FGTS: juros e atualização por mês (0,004 = 0,4%)
-  bruto?: number; // FGTS: salário bruto que gera os depósitos (só na conta que os recebe)
+  bruto?: number; // salário bruto que gera os depósitos (só no item que os recebe)
+  aliquota?: number; // previdência: parte do bruto depositada por mês (0,1 = 10%); o FGTS é sempre 8%
   nota?: string;
 }
 
@@ -31,8 +32,12 @@ export function lerItemPatrimonio(x: any): ItemPatrimonio | string {
     item.jam = x.jam;
   }
   if (x.bruto != null) {
-    if (x.grupo !== "fgts" || typeof x.bruto !== "number" || !(x.bruto > 0 && x.bruto < 1e6)) return "Salário bruto inválido";
+    if (typeof x.bruto !== "number" || !(x.bruto > 0 && x.bruto < 1e6)) return "Salário bruto inválido";
     item.bruto = x.bruto;
+  }
+  if (x.grupo === "previdencia" && (x.bruto != null || x.aliquota != null)) {
+    if (x.bruto == null || typeof x.aliquota !== "number" || !(x.aliquota > 0 && x.aliquota <= 0.5)) return "Contribuição da previdência inválida";
+    item.aliquota = x.aliquota;
   }
   const nota = texto(x.nota, 200);
   if (nota) item.nota = nota;

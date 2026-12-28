@@ -17,7 +17,11 @@ test("recusa dados errados", () => {
   assert.equal(lerItemPatrimonio({ ...base, saldo: null }), "Saldo inválido");
   assert.equal(lerItemPatrimonio({ ...base, data: "2026-02-31" }), "Data inválida");
   assert.equal(lerItemPatrimonio({ ...base, jam: 0.4 }), "Juros do FGTS inválidos");
-  assert.equal(lerItemPatrimonio({ ...base, grupo: "previdencia", jam: undefined }), "Salário bruto inválido");
+  const prev = { ...base, grupo: "previdencia", jam: undefined };
+  assert.equal(lerItemPatrimonio(prev), "Contribuição da previdência inválida");
+  assert.equal(lerItemPatrimonio({ ...prev, bruto: undefined, aliquota: 0.1 }), "Contribuição da previdência inválida");
+  assert.equal(lerItemPatrimonio({ ...prev, aliquota: 10 }), "Contribuição da previdência inválida");
+  assert.equal((lerItemPatrimonio({ ...prev, aliquota: 0.1 }) as ItemPatrimonio).aliquota, 0.1);
 });
 
 test("extrato novo troca o item de mesmo id e mantém os outros", () => {

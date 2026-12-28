@@ -558,7 +558,7 @@ const INICIO_APP = Date.now();
 if (navigator.standalone === true) document.documentElement.classList.add("ios-app");
 /* Versão do app. O app instalado no iPhone pode guardar a página antiga; ao abrir ou voltar ao app,
    ele busca a página sem cache e, se a versão publicada for outra, recarrega uma vez. */
-const VERSAO = "2026-12-28-01";
+const VERSAO = "2026-12-28-02";
 async function conferirVersao() {
   if (location.protocol === "file:") return;
   try {
@@ -3412,7 +3412,7 @@ function diaDepositoFgts(ym) {
   return somarDias(dia, dw === 6 ? -1 : dw === 0 ? -2 : 0);
 }
 // Bruto na data do extrato, corrigido só quando o salário recorrente muda mais de 2%.
-function brutoFgts(item, ym) {
+function brutoEm(item, ym) {
   const ref = salarioRecorrente(D.transacoes, mesDe(item.data)), agora = salarioRecorrente(D.transacoes, ym);
   const f = ref > 0 && agora > 0 ? agora / ref : 1;
   return item.bruto * (Math.abs(f - 1) > 0.02 ? f : 1);
@@ -3423,7 +3423,7 @@ function preverFgts(item, ate) {
   for (let ym = mesDe(item.data); ym + "-01" <= ate; ym = somarMeses(ym, 1)) {
     const antes = saldo, comp = somarMeses(ym, -1), dDep = diaDepositoFgts(ym), dJam = ym + "-21";
     let dep = 0, jam = 0;
-    if (item.bruto && dDep > item.data && dDep <= ate) dep = cent(brutoFgts(item, ym) * FGTS_ALIQ * (1 + (DECIMO_FGTS[comp.slice(5)] || 0)));
+    if (item.bruto && dDep > item.data && dDep <= ate) dep = cent(brutoEm(item, ym) * FGTS_ALIQ * (1 + (DECIMO_FGTS[comp.slice(5)] || 0)));
     if (item.jam && dJam > item.data && dJam <= ate) jam = cent(antes * item.jam);
     if (!dep && !jam) continue;
     saldo = cent(saldo + dep + jam);
@@ -3431,9 +3431,24 @@ function preverFgts(item, ate) {
   }
   return { movs, saldo };
 }
+// Previdência: contribuição mensal (parte do bruto) no primeiro dia útil do mês. O rendimento só entra com extrato novo.
+function diaContribuicao(ym) {
+  let d = ym + (ym.slice(5) === "01" ? "-02" : "-01");
+  while ([0, 6].includes(new Date(d + "T12:00:00Z").getUTCDay())) d = somarDias(d, 1);
+  return d;
+}
+function preverPrevidencia(item, ate) {
+  const movs = []; let saldo = item.saldo;
+  if (item.bruto && item.aliquota) for (let ym = mesDe(item.data); ym + "-01" <= ate; ym = somarMeses(ym, 1)) {
+    const dia = diaContribuicao(ym); if (dia <= item.data || dia > ate) continue;
+    const dep = cent(brutoEm(item, ym) * item.aliquota);
+    saldo = cent(saldo + dep); movs.push({ ym, dia, dep, jam: 0, saldo });
+  }
+  return { movs, saldo };
+}
 function patrimonioFora() {
   const hoje = hojeISO();
-  return (D.patrimonio || []).map((i) => { const p = i.grupo === "fgts" ? preverFgts(i, hoje) : { movs: [], saldo: i.saldo }; return { ...i, atual: p.saldo, movs: p.movs }; });
+  return (D.patrimonio || []).map((i) => { const p = (i.grupo === "fgts" ? preverFgts : preverPrevidencia)(i, hoje); return { ...i, atual: p.saldo, movs: p.movs }; });
 }
 const dataBR = (iso) => `${ddmm(iso)}/${iso.slice(0, 4)}`;
 function cartaoPatrimonio(totalInv) {
@@ -3474,10 +3489,18 @@ function cartaoFgts() {
 }
 function cartaoPrevidencia() {
   const ps = patrimonioFora().filter((i) => i.grupo === "previdencia"); if (!ps.length) return "";
-  return `<div class="card" id="cPrev"><h2>Previdência privada <small>extrato de ${dataBR(ps.map((i) => i.data).sort()[0])}</small></h2>
+  const hoje = hojeISO(), ext = dataBR(ps.map((i) => i.data).sort()[0]), dep = ps.reduce((s, i) => s + i.movs.reduce((x, m) => x + m.dep, 0), 0);
+  // Próxima contribuição de todos os planos que recebem.
+  const prox = ps.map((i) => preverPrevidencia(i, somarDias(hoje, 40)).movs.find((m) => m.dia > hoje)).filter(Boolean);
+  const dia = prox.map((m) => m.dia).sort()[0], valor = prox.filter((m) => m.dia === dia).reduce((s, m) => s + m.dep, 0);
+  return `<div class="card" id="cPrev"><h2>Previdência privada <small>${dep ? "saldo estimado" : "extrato de " + ext}</small></h2>
     <div class="inv-tot num">${brl(ps.reduce((s, i) => s + i.atual, 0))}</div>
     ${ps.map((i) => `<div class="mrow"><span>${esc(i.nome)}${i.nota ? `<small style="display:block;color:var(--faint)">${esc(i.nota)}</small>` : ""}</span><b class="num">${brl(i.atual)}</b></div>`).join("")}
-    <div class="sub">Valor bruto, antes do imposto de renda no resgate. Muda quando chega um extrato novo.</div></div>`;
+    ${dep ? `<div class="grupo">Desde o extrato de ${ext}</div>
+      <div class="mrow"><span>Saldo do extrato</span><b class="num">${brl(ps.reduce((s, i) => s + i.saldo, 0))}</b></div>
+      <div class="mrow"><span>Contribuições previstas</span><b class="num">+ ${brl(dep)}</b></div>` : ""}
+    ${prox.length ? `<div class="sub">Próxima contribuição prevista: <b class="num">${brl(valor)}</b> em ${dataBR(dia)}.</div>` : ""}
+    <div class="sub">Valor bruto, antes do imposto de renda no resgate. O rendimento entra quando chega um extrato novo.</div></div>`;
 }
 
 function telaInvest() {
@@ -3777,8 +3800,8 @@ function gerarExemplo() {
     patrimonio: [
       { id: "fgts-atual", grupo: "fgts", nome: "FGTS conta atual", instituicao: "Caixa", saldo: 20000, data: somarMeses(mesDe(hoje), -2) + "-25", jam: 0.004, bruto: 10000 },
       { id: "fgts-anterior", grupo: "fgts", nome: "FGTS conta anterior", instituicao: "Caixa", saldo: 30000, data: somarMeses(mesDe(hoje), -2) + "-25", jam: 0.004 },
-      { id: "prev-vgbl", grupo: "previdencia", nome: "VGBL", instituicao: "Seguradora", saldo: 40000, data: somarMeses(mesDe(hoje), -2) + "-25" },
-      { id: "prev-pgbl-empresa", grupo: "previdencia", nome: "PGBL, parte da empresa", instituicao: "Seguradora", saldo: 15000, data: somarMeses(mesDe(hoje), -2) + "-25", nota: "Liberada conforme o contrato" },
+      { id: "prev-vgbl", grupo: "previdencia", nome: "VGBL", instituicao: "Seguradora", saldo: 40000, bruto: 10000, aliquota: 0.1, data: somarMeses(mesDe(hoje), -2) + "-25" },
+      { id: "prev-pgbl-empresa", grupo: "previdencia", nome: "PGBL, parte da empresa", instituicao: "Seguradora", saldo: 15000, bruto: 10000, aliquota: 0.1, data: somarMeses(mesDe(hoje), -2) + "-25", nota: "Liberada conforme o contrato" },
     ],
     rendaPessoa: { titular: "Ana", conta: "renda-pessoa", valor: 9200, dia: 30, desde: mesDe(hoje) } };
 }
