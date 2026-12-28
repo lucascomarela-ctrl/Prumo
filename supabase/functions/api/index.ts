@@ -27,6 +27,7 @@
 //   POST /functions/v1/api  { "acao": "sincronizar" }
 //   POST /functions/v1/api  { "acao": "historico_remover", "ids": ["planilha:..."] }  (só ids da planilha)
 //   POST /functions/v1/api  { "acao": "renda_pessoa", "titular": "...", "linhas": [{ "id": "planilha:renda-...", "data": "...", "descricao": "...", "valor": 1, "categoria": "Salário" }], "projecao": { "valor": 1, "dia": 30, "desde": "2026-12" } }
+//   POST /functions/v1/api  { "acao": "patrimonio", "itens": [{ "id": "fgts-atual", "grupo": "fgts", "nome": "...", "instituicao": "Caixa", "saldo": 1, "data": "2026-12-28", "jam": 0.004, "bruto": 1 }], "remover": [] }
 //   POST /functions/v1/api  { "acao": "historico", "linhas": [{ "id": "planilha:...", "conta": "...", "data": "2025-01-31", ... }] }
 //
 //   POST /functions/v1/api  { "acao": "conta" }                        -> conta ligada (conta única), se houver
@@ -40,6 +41,7 @@ import { tiposDeCategoria, novaCategoria, novaSubcategoria } from "../_shared/se
 import { hojeBrasilia, somarDias } from "../_shared/datas.ts";
 import { analisarComIA } from "../_shared/analise.ts";
 import { sugerirMelhorias } from "../_shared/sugestoes.ts";
+import { lerItemPatrimonio, type ItemPatrimonio } from "../_shared/patrimonio.ts";
 import { lerExtrato } from "../_shared/extrato.ts";
 import { criarConferir, ligarConta, podeEntrar, sessaoDoCabecalho, type ContaLigada } from "../_shared/conta.ts";
 import { chavePublicaPush, enviarPush, inscreverPush, inscricaoValida, removerPush } from "../_shared/push.ts";
@@ -55,6 +57,7 @@ import {
   definirEssencial,
   importarHistorico,
   gravarRendaPessoa,
+  gravarPatrimonio,
   removerHistorico,
   expurgar,
   definirTitular,
@@ -312,6 +315,16 @@ async function executar(c: any, chaveOk = true) {
       }
       exigir(linhas.length || projecao, "Nada para gravar");
       return await gravarRendaPessoa(sb, tit.nome, linhas, projecao);
+    }
+
+    case "patrimonio": {
+      // FGTS e previdência: saldo do extrato. O mesmo id troca o saldo anterior.
+      const entrada = Array.isArray(c.itens) ? c.itens : [], remover = Array.isArray(c.remover) ? c.remover.map(String) : [];
+      exigir((entrada.length || remover.length) && entrada.length <= 30 && remover.length <= 30, "Nada para gravar");
+      const itens = entrada.map(lerItemPatrimonio);
+      const erro = itens.find((i: ItemPatrimonio | string) => typeof i === "string");
+      exigir(!erro, String(erro));
+      return await gravarPatrimonio(sb, itens as ItemPatrimonio[], remover);
     }
 
     case "historico_remover": {
